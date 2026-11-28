@@ -50,7 +50,7 @@ resume cursor (the last id from the previous page), and a `limit`.
 |---|---|
 | `memory` | In-memory map. Lossy on restart; fine for tests. |
 | `fs` | Local filesystem with `<base>/<ns>/<2-char-shard>/<id>` layout and atomic temp-file-then-rename writes. Metadata in a sibling `.json`. |
-| `s3` | minio-go. Works against AWS S3, MinIO, Cloudflare R2, any S3-compatible store. Per-object metadata in `x-amz-meta-*` headers. |
+| `s3` | Uses the minio-go client library. Works against any S3-compatible store (for example AWS S3, Cloudflare R2, SeaweedFS or Garage). Per-object metadata in `x-amz-meta-*` headers. |
 
 The service supports an optional `metaPatcher` interface so the FS and
 memory drivers persist the post-stream SHA-256 + size into their metadata
