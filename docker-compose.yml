@@ -1,5 +1,5 @@
 # One-command local mindd with a real backend stack: Postgres (pgvector,
-# so the semantic block works) + MinIO (S3-compatible artifacts).
+# so the semantic block works) + SeaweedFS (S3-compatible artifacts).
 #
 #   docker compose up --build            # start the stack
 #   TOKEN=$(docker compose run --rm token)   # mint a dev capability token
@@ -27,31 +27,29 @@ services:
     ports:
       - "5432:5432"
 
-  minio:
-    image: minio/minio:latest
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
+  # SeaweedFS: an actively maintained, Apache-2.0 S3-compatible store. Run
+  # without an identities config, its S3 gateway does not check credentials,
+  # so the MINDD_S3_* keys below are placeholders the driver signs with.
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.55
+    command: server -s3 -dir=/data -ip.bind=0.0.0.0 -volume.max=50 -master.volumeSizeLimitMB=1024
     healthcheck:
-      test: ["CMD-SHELL", "mc ready local || exit 1"]
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8333/ || exit 1"]
       interval: 2s
       timeout: 3s
-      retries: 20
+      retries: 30
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "8333:8333" # S3 API
 
   # One-shot: create the bucket mindd expects, then exit.
-  minio-setup:
-    image: minio/mc:latest
+  seaweedfs-setup:
+    image: chrislusf/seaweedfs:4.55
     depends_on:
-      minio:
+      seaweedfs:
         condition: service_healthy
     entrypoint: >
       /bin/sh -c "
-        mc alias set local http://minio:9000 minioadmin minioadmin &&
-        mc mb --ignore-existing local/mindd &&
+        echo 's3.bucket.create -name mindd' | weed shell -master=seaweedfs:9333 &&
         echo 'bucket ready'
       "
 
@@ -61,12 +59,12 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      minio-setup:
+      seaweedfs-setup:
         condition: service_completed_successfully
     environment:
       MINDD_PG_DSN: "postgres://mindd:mindd@postgres:5432/mindd?sslmode=disable"
-      MINDD_S3_ACCESS_KEY: minioadmin
-      MINDD_S3_SECRET_KEY: minioadmin
+      MINDD_S3_ACCESS_KEY: mindd
+      MINDD_S3_SECRET_KEY: mindd-secret
     volumes:
       - ./configs/compose.yaml:/etc/mindd/config.yaml:ro
     ports:

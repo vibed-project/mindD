@@ -1,11 +1,11 @@
-# mindd config for docker-compose (Postgres + MinIO).
+# mindd config for docker-compose (Postgres + SeaweedFS).
 #
 # DEV KEYPAIR — DO NOT USE IN PRODUCTION. The matching secret is passed to the
 # `token` helper service in docker-compose.yml.
 #
 # Unlike configs/example.yaml this binds 0.0.0.0 so the listeners are reachable
 # from the host and sibling containers, and it backs every durable block with
-# Postgres + artifacts with MinIO (S3).
+# Postgres + artifacts in SeaweedFS (S3-compatible).
 
 server:
   grpc:
@@ -44,7 +44,7 @@ backends:
   - name: blob-s3
     driver: s3
     options:
-      endpoint: minio:9000       # the compose service name
+      endpoint: seaweedfs:8333   # the compose service name
       bucket: mindd
       use_ssl: false
       access_key_env: MINDD_S3_ACCESS_KEY
