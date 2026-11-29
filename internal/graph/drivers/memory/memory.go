@@ -5,10 +5,12 @@ package memory
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/vibed-project/mindD/internal/graph"
+	"github.com/vibed-project/mindD/internal/lineage"
 )
 
 // nsData holds one namespace's nodes, edges, and adjacency. out[n] is the set
@@ -81,10 +83,11 @@ func (d *Driver) UpsertNodes(_ context.Context, namespace string, nodes []graph.
 	s := d.space(namespace)
 	for _, n := range nodes {
 		stored := graph.Node{
-			ID:        n.ID,
-			Labels:    cloneStrings(n.Labels),
-			Props:     cloneMap(n.Props),
-			CreatedAt: n.CreatedAt,
+			ID:          n.ID,
+			Labels:      cloneStrings(n.Labels),
+			Props:       cloneMap(n.Props),
+			CreatedAt:   n.CreatedAt,
+			DerivedFrom: slices.Clone(n.DerivedFrom),
 		}
 		if stored.CreatedAt.IsZero() {
 			if existing, ok := s.nodes[n.ID]; ok {
@@ -110,6 +113,7 @@ func (d *Driver) UpsertEdges(_ context.Context, namespace string, edges []graph.
 			ID: e.ID, Type: e.Type, From: e.From, To: e.To,
 			Props: cloneMap(e.Props), CreatedAt: e.CreatedAt,
 			ValidFrom: e.ValidFrom, ValidTo: e.ValidTo,
+			DerivedFrom: slices.Clone(e.DerivedFrom),
 		}
 		if stored.CreatedAt.IsZero() {
 			stored.CreatedAt = d.now().UTC()
@@ -262,6 +266,62 @@ func (d *Driver) Traverse(_ context.Context, namespace string, opts graph.Traver
 	return sub, nil
 }
 
+// DerivedNodes returns the nodes derived from opts.Ref, in id order.
+func (d *Driver) DerivedNodes(_ context.Context, namespace string, opts graph.DerivedOptions) ([]graph.Node, error) {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	s := d.ns[namespace]
+	if s == nil {
+		return nil, nil
+	}
+	var ids []string
+	for id, n := range s.nodes {
+		if id > opts.StartAfter && lineage.Names(n.DerivedFrom, opts.Ref) {
+			ids = append(ids, id)
+		}
+	}
+	var out []graph.Node
+	for _, id := range firstSorted(ids, opts.Limit) {
+		out = append(out, cloneNode(s.nodes[id]))
+	}
+	return out, nil
+}
+
+// DerivedEdges returns the edges derived from opts.Ref, in id order.
+func (d *Driver) DerivedEdges(_ context.Context, namespace string, opts graph.DerivedOptions) ([]graph.Edge, error) {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	s := d.ns[namespace]
+	if s == nil {
+		return nil, nil
+	}
+	asOf := opts.AsOf
+	if asOf.IsZero() {
+		asOf = d.now()
+	}
+	var ids []string
+	for id, e := range s.edges {
+		if id > opts.StartAfter && lineage.Names(e.DerivedFrom, opts.Ref) &&
+			(opts.IncludeInvalidated || e.ValidAt(asOf)) {
+			ids = append(ids, id)
+		}
+	}
+	var out []graph.Edge
+	for _, id := range firstSorted(ids, opts.Limit) {
+		out = append(out, cloneEdge(s.edges[id]))
+	}
+	return out, nil
+}
+
+// firstSorted sorts ids and returns at most limit of them (0 = all).
+func firstSorted(ids []string, limit uint32) []string {
+	slices.Sort(ids)
+	if limit > 0 && uint64(limit) < uint64(len(ids)) {
+		ids = ids[:limit]
+	}
+	return ids
+}
+
 func (d *Driver) DeleteNode(_ context.Context, namespace, id string, cascade bool) (bool, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -397,10 +457,12 @@ func cloneMap(m map[string]string) map[string]string {
 func cloneNode(n graph.Node) graph.Node {
 	n.Labels = cloneStrings(n.Labels)
 	n.Props = cloneMap(n.Props)
+	n.DerivedFrom = slices.Clone(n.DerivedFrom)
 	return n
 }
 
 func cloneEdge(e graph.Edge) graph.Edge {
 	e.Props = cloneMap(e.Props)
+	e.DerivedFrom = slices.Clone(e.DerivedFrom)
 	return e
 }

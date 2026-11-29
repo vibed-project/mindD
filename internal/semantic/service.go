@@ -11,6 +11,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/vibed-project/mindD/internal/auth"
+	"github.com/vibed-project/mindD/internal/lineage"
 
 	semanticv1 "github.com/vibed-project/mindD/gen/mindd/semantic/v1"
 )
@@ -18,6 +19,10 @@ import (
 const Block = "semantic"
 
 const defaultTopK = 10
+
+// opListDerived labels ListDerived's metrics. It is not a capability op: the
+// call needs semantic.search.
+const opListDerived auth.Op = "semantic.list_derived"
 
 // maxMultiGetIDs bounds one MultiGet.
 const maxMultiGetIDs = 256
@@ -61,9 +66,10 @@ func (s *Service) Upsert(ctx context.Context, req *semanticv1.UpsertRequest) (*s
 		return nil, err
 	}
 	pbRecs := req.GetRecords()
+	derivedFrom := make([][]lineage.Ref, len(pbRecs))
 	for i, r := range pbRecs {
-		if err := checkRecordFields(r); err != nil {
-			return nil, err
+		if derivedFrom[i], err = lineage.ListFromProto(r.GetDerivedFrom()); err != nil {
+			return nil, status.Errorf(codes.InvalidArgument, "records[%d].%v", i, err)
 		}
 		if _, ok := modalityFromProto(r.GetModality()); !ok {
 			return nil, status.Errorf(codes.InvalidArgument, "records[%d]: unknown modality %d", i, r.GetModality())
@@ -135,6 +141,7 @@ func (s *Service) Upsert(ctx context.Context, req *semanticv1.UpsertRequest) (*s
 			URI:         r.GetUri(),
 			ContentType: r.GetContentType(),
 			Modality:    modality.OrText(),
+			DerivedFrom: derivedFrom[i],
 		}
 	}
 	for j, idx := range toEmbedIdx {
@@ -420,6 +427,60 @@ func (s *Service) Scan(req *semanticv1.ScanRequest, stream semanticv1.Semantic_S
 	return nil
 }
 
+// derivedPage is the page-token section of Semantic/ListDerived.
+const derivedPage = 'r'
+
+func (s *Service) ListDerived(ctx context.Context, req *semanticv1.ListDerivedRequest) (*semanticv1.ListDerivedResponse, error) {
+	ref := lineage.FromProto(req.GetRef())
+	if err := ref.Validate(); err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "ref: %v", err)
+	}
+	var startAfter string
+	if token := req.GetPageToken(); token != "" {
+		kind, last, err := lineage.ParsePageToken(token)
+		if err != nil || kind != derivedPage {
+			return nil, status.Error(codes.InvalidArgument, lineage.ErrPageToken.Error())
+		}
+		startAfter = last
+	}
+	b, tenant, err := s.resolve(ctx, req.GetNamespace(), auth.OpSemanticSearch)
+	if err != nil {
+		return nil, err
+	}
+	limit := lineage.PageSize(req.GetLimit())
+	start := time.Now()
+	recs, err := b.Driver.ListDerived(ctx, ListDerivedOptions{
+		Tenant:     tenant,
+		Ref:        ref,
+		StartAfter: startAfter,
+		// One more than the page, to learn whether another page follows.
+		Limit:              limit + 1,
+		IDsOnly:            !req.GetIncludeRecords(),
+		IncludePayload:     req.GetIncludePayload(),
+		IncludeVector:      req.GetIncludeVector(),
+		AsOf:               tsToTime(req.GetAsOf()),
+		IncludeInvalidated: req.GetIncludeInvalidated(),
+	})
+	// Reported under its own name: it shares Search's op but not its cost.
+	s.instr.backend(ctx, opListDerived, req.GetNamespace(), time.Since(start))
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "list derived: %v", err)
+	}
+	resp := &semanticv1.ListDerivedResponse{}
+	if uint64(len(recs)) > uint64(limit) {
+		recs = recs[:limit]
+		resp.NextPageToken = lineage.PageToken(derivedPage, recs[len(recs)-1].ID)
+	}
+	s.instr.result(ctx, opListDerived, req.GetNamespace(), len(recs))
+	for _, r := range recs {
+		resp.Ids = append(resp.Ids, r.ID)
+		if req.GetIncludeRecords() {
+			resp.Records = append(resp.Records, recordToProto(r))
+		}
+	}
+	return resp, nil
+}
+
 // modalityFromProto maps the wire enum, keeping unspecified as is and
 // reporting false for a value this server does not know.
 func modalityFromProto(m semanticv1.Modality) (Modality, bool) {
@@ -507,6 +568,7 @@ func recordToProto(r Record) *semanticv1.Record {
 	out.Supersedes = r.Supersedes
 	out.Source = r.Source
 	out.Version = r.Version
+	out.DerivedFrom = lineage.ListToProto(r.DerivedFrom)
 	// An ids_only hit carries the id alone, so it gets no modality either.
 	out.DocId = r.DocID
 	out.ChunkIndex = r.ChunkIndex

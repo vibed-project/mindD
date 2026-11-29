@@ -87,9 +87,9 @@ type Node struct {
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// Tags 5 to 10 are left free for payload, validity, versioning and access
 	// labels.
-	// derived_from: what this node was derived from. At most 16. Not stored yet:
-	// a server that does not implement it rejects an upsert that sets it with
-	// Unimplemented.
+	// derived_from: what this node was derived from. At most 16, each naming a
+	// block, namespace and id. Stored and returned in order, never followed. An
+	// upsert replaces the list.
 	DerivedFrom   []*v1.Ref `protobuf:"bytes,11,rep,name=derived_from,json=derivedFrom,proto3" json:"derived_from,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1018,8 +1018,9 @@ type ListDerivedRequest struct {
 	Namespace string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
 	// Matched on block, namespace and id. version and fragment are ignored.
 	Ref *v1.Ref `protobuf:"bytes,2,opt,name=ref,proto3" json:"ref,omitempty"`
-	// Bounds nodes and edges together. 0 = server default. Hard-capped
-	// server-side.
+	// Bounds nodes and edges together. 0 = server default (100). Hard-capped at
+	// 1000. All matching nodes are listed before any matching edge, each in
+	// ascending id order.
 	Limit uint32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
 	// next_page_token of the previous response; empty for the first page.
 	PageToken string `protobuf:"bytes,4,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`

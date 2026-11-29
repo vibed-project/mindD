@@ -11,6 +11,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	commonv1 "github.com/vibed-project/mindD/gen/mindd/common/v1"
 	semanticv1 "github.com/vibed-project/mindD/gen/mindd/semantic/v1"
 	"github.com/vibed-project/mindD/internal/auth"
 )
@@ -228,4 +229,39 @@ func TestE2E_SemanticReadOps(t *testing.T) {
 	outside := withToken(context.Background(), f.mintToken(scope))
 	_, err = f.Semantic.Get(outside, &semanticv1.GetRequest{Namespace: "notes", Id: "a"})
 	assert.Equal(t, codes.PermissionDenied, status.Code(err))
+}
+
+// Through the full stack, one call lists every chunk derived from an artifact.
+// ListDerived needs the semantic.search op.
+func TestE2E_SemanticListDerived(t *testing.T) {
+	f := newBufFixture(t)
+	ctx := withToken(context.Background(), f.mintToken(fullScope()))
+	source := &commonv1.Ref{Block: "artifact", Namespace: "blobs", Id: "report"}
+	chunk := func(id, fragment string) *semanticv1.Record {
+		return &semanticv1.Record{Id: id, Content: id, DerivedFrom: []*commonv1.Ref{{
+			Block: source.Block, Namespace: source.Namespace, Id: source.Id, Version: "sha", Fragment: fragment,
+		}}}
+	}
+	_, err := f.Semantic.Upsert(ctx, &semanticv1.UpsertRequest{Namespace: "notes", Records: []*semanticv1.Record{
+		chunk("c1", "page=1"), chunk("c2", "page=2"), {Id: "other", Content: "other"},
+	}})
+	require.NoError(t, err)
+
+	for _, tc := range []struct {
+		ops  []string
+		want codes.Code
+	}{
+		{[]string{string(auth.OpSemanticSearch)}, codes.OK},
+		{[]string{"search"}, codes.OK},
+		{[]string{string(auth.OpSemanticGet), string(auth.OpSemanticScan)}, codes.PermissionDenied},
+	} {
+		scope := fullScope()
+		scope.AllowedOps = tc.ops
+		resp, err := f.Semantic.ListDerived(withToken(context.Background(), f.mintToken(scope)),
+			&semanticv1.ListDerivedRequest{Namespace: "notes", Ref: source})
+		assert.Equal(t, tc.want, status.Code(err), "ops %v: %v", tc.ops, err)
+		if tc.want == codes.OK {
+			assert.Equal(t, []string{"c1", "c2"}, resp.GetIds())
+		}
+	}
 }

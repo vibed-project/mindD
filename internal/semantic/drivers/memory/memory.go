@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vibed-project/mindD/internal/lineage"
 	"github.com/vibed-project/mindD/internal/semantic"
 )
 
@@ -121,6 +122,7 @@ func (d *Driver) Upsert(_ context.Context, records []semantic.Record) error {
 		stored.Payload = cloneBytes(r.Payload)
 		stored.Metadata = cloneMeta(r.Metadata)
 		stored.Supersedes = cloneStrings(r.Supersedes)
+		stored.DerivedFrom = slices.Clone(r.DerivedFrom)
 		if !exists {
 			d.order = append(d.order, ck(stored.Tenant, stored.ID))
 		}
@@ -342,6 +344,40 @@ func (d *Driver) Scan(ctx context.Context, opts semantic.ScanOptions, yield func
 	return nil
 }
 
+// ListDerived returns the visible records derived from opts.Ref, in id order.
+func (d *Driver) ListDerived(_ context.Context, opts semantic.ListDerivedOptions) ([]semantic.Record, error) {
+	asOf := opts.AsOf
+	if asOf.IsZero() {
+		asOf = d.now()
+	}
+
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	var matched []*semantic.Record
+	for _, r := range d.byID {
+		if r.Tenant != opts.Tenant ||
+			(opts.StartAfter != "" && r.ID <= opts.StartAfter) ||
+			!lineage.Names(r.DerivedFrom, opts.Ref) ||
+			(!opts.IncludeInvalidated && !liveAt(r, asOf)) {
+			continue
+		}
+		matched = append(matched, r)
+	}
+	sort.Slice(matched, func(i, j int) bool { return matched[i].ID < matched[j].ID })
+	if opts.Limit > 0 && uint64(opts.Limit) < uint64(len(matched)) {
+		matched = matched[:opts.Limit]
+	}
+	out := make([]semantic.Record, len(matched))
+	for i, r := range matched {
+		if opts.IDsOnly {
+			out[i] = semantic.Record{ID: r.ID}
+			continue
+		}
+		out[i] = copyForResponse(*r, opts.IncludePayload, opts.IncludeVector)
+	}
+	return out, nil
+}
+
 func rerankK(opts semantic.SearchOptions) int {
 	if opts.RerankCandidateK > 0 {
 		return int(opts.RerankCandidateK)
@@ -525,6 +561,7 @@ func copyForResponse(r semantic.Record, includePayload, includeVector bool) sema
 	}
 	out.Metadata = cloneMeta(r.Metadata)
 	out.Supersedes = cloneStrings(r.Supersedes)
+	out.DerivedFrom = slices.Clone(r.DerivedFrom)
 	return out
 }
 

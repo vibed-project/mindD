@@ -13,6 +13,9 @@ export type {
   SemanticRecordInput,
   SemanticGetOptions,
   SemanticScanOptions,
+  SemanticListDerivedOptions,
+  ListDerivedPageOptions,
+  RefInput,
   FieldPredicateInput,
   ArtifactPutOptions,
   ArtifactGetOptions,
@@ -25,6 +28,9 @@ export type {
 } from "./client.js";
 
 export { capabilityInterceptor, CAPABILITY_HEADER } from "./auth.js";
+
+export type { Ref } from "./gen/mindd/common/v1/common_pb.js";
+export type { ListDerivedResponse as GraphListDerivedResponse } from "./gen/mindd/graph/v1/graph_pb.js";
 
 // Enums (runtime values).
 export { SearchMode, PredicateOp, ExpireAction, Modality } from "./gen/mindd/semantic/v1/semantic_pb.js";
@@ -44,6 +50,7 @@ export type { Event } from "./gen/mindd/episodic/v1/episodic_pb.js";
 export type {
   Record as SemanticRecord,
   GetResponse as SemanticGetResponse,
+  ListDerivedResponse as SemanticListDerivedResponse,
   Hit,
   FieldPredicate,
   UpsertResponse,

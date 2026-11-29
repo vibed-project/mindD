@@ -42,6 +42,7 @@ internal/
   auth/        TokenVerifier (PASETO v4.public default + JWT), Capability scoping
   config/      koanf YAML + env loader with validation
   interceptor/ gRPC chain: recovery → observability → auth → policy
+  lineage/     the Ref type; shared with the context plane
   policy/      rule engine (allow/deny/rate_limit/cap) + atomic.Pointer Holder
   obs/         OTel tracing + Prometheus metrics + slog bootstrap
   server/      listener lifecycle, TLS/mTLS, HTTP gateway

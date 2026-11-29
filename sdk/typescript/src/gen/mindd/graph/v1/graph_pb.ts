@@ -49,9 +49,9 @@ export type Node = Message<"mindd.graph.v1.Node"> & {
   /**
    * Tags 5 to 10 are left free for payload, validity, versioning and access
    * labels.
-   * derived_from: what this node was derived from. At most 16. Not stored yet:
-   * a server that does not implement it rejects an upsert that sets it with
-   * Unimplemented.
+   * derived_from: what this node was derived from. At most 16, each naming a
+   * block, namespace and id. Stored and returned in order, never followed. An
+   * upsert replaces the list.
    *
    * @generated from field: repeated mindd.common.v1.Ref derived_from = 11;
    */
@@ -493,8 +493,9 @@ export type ListDerivedRequest = Message<"mindd.graph.v1.ListDerivedRequest"> & 
   ref?: Ref | undefined;
 
   /**
-   * Bounds nodes and edges together. 0 = server default. Hard-capped
-   * server-side.
+   * Bounds nodes and edges together. 0 = server default (100). Hard-capped at
+   * 1000. All matching nodes are listed before any matching edge, each in
+   * ascending id order.
    *
    * @generated from field: uint32 limit = 3;
    */

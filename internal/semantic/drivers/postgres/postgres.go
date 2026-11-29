@@ -23,6 +23,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pgvector/pgvector-go"
 
+	"github.com/vibed-project/mindD/internal/lineage"
 	"github.com/vibed-project/mindD/internal/semantic"
 )
 
@@ -153,10 +154,10 @@ func (d *Driver) Upsert(ctx context.Context, records []semantic.Record) error {
 
 	stmt := fmt.Sprintf(`
 		INSERT INTO %[1]s (id, content, payload, vector, metadata, valid_from, valid_to, deleted_at, supersedes, source, tenant,
-		                   doc_id, chunk_index, uri, content_type, modality)
+		                   doc_id, chunk_index, uri, content_type, modality, derived_from)
 		     VALUES (COALESCE(NULLIF($1, ''), gen_random_uuid()::text), $2, $3, $4, $5,
 		             COALESCE($6, now()), $7, $8, $9, $10, $11,
-		             $12, $13, $14, $15, $16)
+		             $12, $13, $14, $15, $16, $17::jsonb)
 		ON CONFLICT (tenant, id) DO UPDATE
 		    SET content    = EXCLUDED.content,
 		        payload    = EXCLUDED.payload,
@@ -172,6 +173,7 @@ func (d *Driver) Upsert(ctx context.Context, records []semantic.Record) error {
 		        uri          = EXCLUDED.uri,
 		        content_type = EXCLUDED.content_type,
 		        modality     = EXCLUDED.modality,
+		        derived_from = EXCLUDED.derived_from,
 		        version    = %[1]s.version + 1
 		RETURNING id, created_at, valid_from, version`, d.tableName)
 
@@ -224,7 +226,7 @@ func (d *Driver) Upsert(ctx context.Context, records []semantic.Record) error {
 			nullTime(r.ValidFrom), nullTime(r.ValidTo), nullTime(r.DeletedAt),
 			r.Supersedes, nullString(r.Source), r.Tenant,
 			nullString(r.DocID), int64(r.ChunkIndex), nullString(r.URI), nullString(r.ContentType),
-			int16(r.Modality.OrText()),
+			int16(r.Modality.OrText()), refsJSON(r.DerivedFrom),
 		).Scan(&outID, &outCreated, &outValidFrom, &outVersion)
 		if err != nil {
 			return fmt.Errorf("semantic/postgres: upsert: %w", err)
@@ -330,7 +332,7 @@ func whereClause(conds []string) string {
 
 const fullRecordColumns = `id, content, payload, vector, metadata, created_at, valid_from, valid_to, deleted_at,
 	COALESCE(supersedes, '{}'::text[]) AS supersedes, source, version,
-	doc_id, chunk_index, uri, content_type, modality`
+	doc_id, chunk_index, uri, content_type, modality, derived_from`
 
 // scanRecord reads fullRecordColumns, followed by any extra columns the query
 // selects after them into extra.
@@ -346,10 +348,12 @@ func scanRecord(rows pgx.Rows, extra ...any) (semantic.Record, error) {
 		docID, uri, contentType *string
 		chunkIndex              int64
 		modality                int16
+		derivedFrom             []byte
 	)
 	dest := append([]any{
 		&r.ID, &r.Content, &r.Payload, &pgvec, &meta, &r.CreatedAt, &r.ValidFrom, &validTo, &deletedAt,
 		&r.Supersedes, &source, &r.Version, &docID, &chunkIndex, &uri, &contentType, &modality,
+		&derivedFrom,
 	}, extra...)
 	if err := rows.Scan(dest...); err != nil {
 		return semantic.Record{}, fmt.Errorf("semantic/postgres: scan: %w", err)
@@ -372,7 +376,33 @@ func scanRecord(rows pgx.Rows, extra ...any) (semantic.Record, error) {
 		_ = json.Unmarshal(meta, &r.Metadata)
 	}
 	r.Vector = pgvec.Slice()
+	refs, err := parseRefs(derivedFrom)
+	if err != nil {
+		return semantic.Record{}, fmt.Errorf("semantic/postgres: record %q: %w", r.ID, err)
+	}
+	r.DerivedFrom = refs
 	return r, nil
+}
+
+// refsJSON encodes references for the derived_from column, which is never
+// NULL or JSON null.
+func refsJSON(refs []lineage.Ref) []byte {
+	if len(refs) == 0 {
+		return []byte("[]")
+	}
+	b, _ := json.Marshal(refs) // strings only; cannot fail
+	return b
+}
+
+func parseRefs(b []byte) ([]lineage.Ref, error) {
+	var refs []lineage.Ref
+	if err := json.Unmarshal(b, &refs); err != nil {
+		return nil, fmt.Errorf("decode derived_from: %w", err)
+	}
+	if len(refs) == 0 {
+		return nil, nil
+	}
+	return refs, nil
 }
 
 func derefString(s *string) string {
@@ -666,6 +696,65 @@ func (d *Driver) Scan(ctx context.Context, opts semantic.ScanOptions, yield func
 	return nil
 }
 
+// ListDerived returns the visible records derived from opts.Ref, in id order.
+func (d *Driver) ListDerived(ctx context.Context, opts semantic.ListDerivedOptions) ([]semantic.Record, error) {
+	// Containment on the identifying fields only, so any version or fragment of
+	// the source matches. The GIN index on derived_from can answer it.
+	target := lineage.Ref{Block: opts.Ref.Block, Namespace: opts.Ref.Namespace, ID: opts.Ref.ID}
+	conds := []string{"tenant = $1", "derived_from @> $2::jsonb"}
+	args := []any{opts.Tenant, refsJSON([]lineage.Ref{target})}
+	if !opts.IncludeInvalidated {
+		var cond string
+		cond, args = liveCond(opts.AsOf, args)
+		conds = append(conds, cond)
+	}
+	after := ""
+	if opts.StartAfter != "" {
+		args = append(args, opts.StartAfter)
+		after = fmt.Sprintf(` WHERE id COLLATE "C" > $%d`, len(args))
+	}
+	limit := ""
+	if opts.Limit > 0 {
+		args = append(args, int64(opts.Limit))
+		limit = fmt.Sprintf(" LIMIT $%d", len(args))
+	}
+	// The matches are found first, as a materialized set, and paged afterwards.
+	// With the cursor, order or limit in the same step, the planner may walk an
+	// id index and test every record for the reference.
+	q := fmt.Sprintf(`
+		WITH matched AS MATERIALIZED (SELECT id FROM %[1]s%[2]s),
+		     page AS (SELECT id FROM matched%[3]s ORDER BY id COLLATE "C"%[4]s)`,
+		d.tableName, whereClause(conds), after, limit)
+	if opts.IDsOnly {
+		q += ` SELECT id FROM page ORDER BY id COLLATE "C"`
+	} else {
+		q += fmt.Sprintf(` SELECT %s FROM %s WHERE tenant = $1 AND id IN (SELECT id FROM page) ORDER BY id COLLATE "C"`,
+			fullRecordColumns, d.tableName)
+	}
+	rows, err := d.pool.Query(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("semantic/postgres: list derived: %w", err)
+	}
+	defer rows.Close()
+	var out []semantic.Record
+	for rows.Next() {
+		var r semantic.Record
+		if opts.IDsOnly {
+			err = rows.Scan(&r.ID)
+		} else if r, err = scanRecord(rows); err == nil {
+			applyIncludeFlags(&r, opts.IncludePayload, opts.IncludeVector)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("semantic/postgres: list derived: %w", err)
+		}
+		out = append(out, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("semantic/postgres: list derived: %w", err)
+	}
+	return out, nil
+}
+
 func (d *Driver) Delete(ctx context.Context, id string, opts semantic.DeleteOptions) (bool, error) {
 	var stmt string
 	if opts.Hard {
@@ -862,6 +951,7 @@ func ensureSchema(ctx context.Context, pool *pgxpool.Pool, table string, dim int
 		`ALTER TABLE %s ADD COLUMN IF NOT EXISTS uri text`,
 		`ALTER TABLE %s ADD COLUMN IF NOT EXISTS content_type text`,
 		`ALTER TABLE %s ADD COLUMN IF NOT EXISTS modality smallint NOT NULL DEFAULT 1`,
+		`ALTER TABLE %s ADD COLUMN IF NOT EXISTS derived_from jsonb NOT NULL DEFAULT '[]'`,
 	} {
 		if _, err := pool.Exec(ctx, fmt.Sprintf(alter, table)); err != nil {
 			return fmt.Errorf("add column on %s: %w", table, err)
@@ -912,6 +1002,13 @@ func ensureSchema(ctx context.Context, pool *pgxpool.Pool, table string, dim int
 		table, table,
 	)); err != nil {
 		return fmt.Errorf("create scan index on %s: %w", table, err)
+	}
+	// Backs ListDerived's containment lookup.
+	if _, err := pool.Exec(ctx, fmt.Sprintf(
+		`CREATE INDEX IF NOT EXISTS %s_derived_from ON %s USING gin (derived_from jsonb_path_ops)`,
+		table, table,
+	)); err != nil {
+		return fmt.Errorf("create derived_from index on %s: %w", table, err)
 	}
 	// GIN over the full-text vector of content backs the Q4 sparse lane. The
 	// config is a validated identifier, safe to inline (an index expression

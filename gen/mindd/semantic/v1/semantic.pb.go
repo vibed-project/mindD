@@ -297,8 +297,9 @@ type Record struct {
 	// (0 = "must not exist yet"); otherwise the RPC fails FailedPrecondition.
 	IfVersion *uint64 `protobuf:"varint,13,opt,name=if_version,json=ifVersion,proto3,oneof" json:"if_version,omitempty"`
 	// Tag 14 is left free for access labels.
-	// derived_from: what this record was derived from. At most 16. Not stored
-	// yet: an Upsert that sets it is rejected with Unimplemented.
+	// derived_from: what this record was derived from. At most 16, each naming a
+	// block, namespace and id. Stored and returned in order, never followed. An
+	// Upsert replaces the list.
 	DerivedFrom []*v1.Ref `protobuf:"bytes,15,rep,name=derived_from,json=derivedFrom,proto3" json:"derived_from,omitempty"`
 	// doc_id: the document this record is a part of. Empty if it is not part of
 	// one.
@@ -1566,7 +1567,8 @@ type ListDerivedRequest struct {
 	Namespace string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
 	// Matched on block, namespace and id. version and fragment are ignored.
 	Ref *v1.Ref `protobuf:"bytes,2,opt,name=ref,proto3" json:"ref,omitempty"`
-	// 0 = server default. Hard-capped server-side.
+	// 0 = server default (100). Hard-capped at 1000. Ids are listed in ascending
+	// order.
 	Limit uint32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
 	// next_page_token of the previous response; empty for the first page.
 	PageToken string `protobuf:"bytes,4,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`

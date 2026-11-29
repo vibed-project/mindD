@@ -38,6 +38,7 @@ import { Semantic } from "./gen/mindd/semantic/v1/semantic_pb.js";
 import type {
   FieldPredicateSchema,
   GetResponse as SemanticGetResponse,
+  ListDerivedResponse as SemanticListDerivedResponse,
   Hit,
   Modality,
   Record as SemanticRecord,
@@ -59,10 +60,12 @@ import type {
   InspectResponse as LeaseInspectResponse,
   LeaseHandle,
 } from "./gen/mindd/lease/v1/lease_pb.js";
+import type { RefSchema } from "./gen/mindd/common/v1/common_pb.js";
 import { Graph } from "./gen/mindd/graph/v1/graph_pb.js";
 import type {
   Direction,
   EdgeSchema,
+  ListDerivedResponse as GraphListDerivedResponse,
   NeighborsResponse,
   Node as GraphNode,
   NodeSchema,
@@ -77,6 +80,8 @@ export type SemanticRecordInput = MessageInitShape<typeof RecordSchema>;
 export type FieldPredicateInput = MessageInitShape<typeof FieldPredicateSchema>;
 /** A caller-supplied node for `graph.upsertNodes`. */
 export type NodeInput = MessageInitShape<typeof NodeSchema>;
+/** A reference to a source record, for `derivedFrom` and `listDerived`. */
+export type RefInput = MessageInitShape<typeof RefSchema>;
 /** A caller-supplied edge for `graph.upsertEdges`. */
 export type EdgeInput = MessageInitShape<typeof EdgeSchema>;
 
@@ -322,6 +327,24 @@ export interface SemanticScanOptions extends SemanticGetOptions {
   docId?: string;
 }
 
+/** Paging options of `semantic.listDerived` and `graph.listDerived`. */
+export interface ListDerivedPageOptions {
+  /** Page size; 0 or unset uses the server default. */
+  limit?: number;
+  /** `nextPageToken` of the previous response. */
+  pageToken?: string;
+  /** Also return the records, not only their ids. */
+  includeRecords?: boolean;
+  /** Evaluate validity at this instant instead of now. */
+  asOf?: Date;
+  includeInvalidated?: boolean;
+}
+
+export interface SemanticListDerivedOptions extends ListDerivedPageOptions {
+  includePayload?: boolean;
+  includeVector?: boolean;
+}
+
 export interface SemanticExpireOptions {
   action: ExpireAction;
   /** Required upper bound on affected records. */
@@ -405,6 +428,28 @@ class SemanticClient {
       startAfter: opts.startAfter ?? "",
       limit: opts.limit ?? 0,
       docId: opts.docId ?? "",
+      includePayload: opts.includePayload ?? false,
+      includeVector: opts.includeVector ?? false,
+      includeInvalidated: opts.includeInvalidated ?? false,
+      asOf: toTimestamp(opts.asOf),
+    });
+  }
+
+  /**
+   * One page of the records whose `derivedFrom` names `ref`, matched on block,
+   * namespace and id. Needs the `semantic.search` op.
+   */
+  listDerived(
+    namespace: string,
+    ref: RefInput,
+    opts: SemanticListDerivedOptions = {},
+  ): Promise<SemanticListDerivedResponse> {
+    return this.stub.listDerived({
+      namespace,
+      ref,
+      limit: opts.limit ?? 0,
+      pageToken: opts.pageToken ?? "",
+      includeRecords: opts.includeRecords ?? false,
       includePayload: opts.includePayload ?? false,
       includeVector: opts.includeVector ?? false,
       includeInvalidated: opts.includeInvalidated ?? false,
@@ -647,6 +692,27 @@ class GraphClient {
       direction: opts.direction,
       depth: opts.depth ?? 0,
       maxNodes: opts.maxNodes ?? 0,
+      asOf: toTimestamp(opts.asOf),
+    });
+  }
+
+  /**
+   * One page of the nodes and edges whose `derivedFrom` names `ref`. `limit`
+   * bounds both together, and all nodes come before any edge. `asOf` and
+   * `includeInvalidated` apply to edges.
+   */
+  listDerived(
+    namespace: string,
+    ref: RefInput,
+    opts: ListDerivedPageOptions = {},
+  ): Promise<GraphListDerivedResponse> {
+    return this.stub.listDerived({
+      namespace,
+      ref,
+      limit: opts.limit ?? 0,
+      pageToken: opts.pageToken ?? "",
+      includeRecords: opts.includeRecords ?? false,
+      includeInvalidated: opts.includeInvalidated ?? false,
       asOf: toTimestamp(opts.asOf),
     });
   }

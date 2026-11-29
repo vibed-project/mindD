@@ -18,14 +18,20 @@ import (
 	"github.com/vibed-project/mindD/internal/auth"
 	"github.com/vibed-project/mindD/internal/graph"
 	memdrv "github.com/vibed-project/mindD/internal/graph/drivers/memory"
+	"github.com/vibed-project/mindD/internal/lineage"
 )
 
 func newTestServer(t *testing.T, cap *auth.Capability) graphv1.GraphClient {
 	t.Helper()
 	reg := graph.NewRegistry()
 	require.NoError(t, reg.Bind("knowledge", memdrv.New(memdrv.Options{})))
-	svc := graph.NewService(reg, false)
+	t.Cleanup(func() { _ = reg.Close() })
+	return serve(t, graph.NewService(reg, false), cap)
+}
 
+// serve runs svc behind a connection whose every call carries cap.
+func serve(t *testing.T, svc *graph.Service, cap *auth.Capability) graphv1.GraphClient {
+	t.Helper()
 	inject := func(ctx context.Context) context.Context {
 		if cap == nil {
 			return ctx
@@ -43,7 +49,6 @@ func newTestServer(t *testing.T, cap *auth.Capability) graphv1.GraphClient {
 	go func() { _ = srv.Serve(lis) }()
 	t.Cleanup(func() {
 		srv.GracefulStop()
-		_ = reg.Close()
 	})
 
 	conn, err := grpc.NewClient(
@@ -144,27 +149,170 @@ func TestGraph_AuthDenied(t *testing.T) {
 
 func id(i int) string { return "n" + string(rune('0'+i)) }
 
-// derived_from is declared on the wire but not stored yet, so an upsert that
-// sets it is refused as a whole rather than losing the lineage.
-func TestGraph_UnstoredLineageIsRefused(t *testing.T) {
+func artifactRef() *commonv1.Ref {
+	return &commonv1.Ref{Block: "artifact", Namespace: "knowledge", Id: "report"}
+}
+
+// listAllDerived follows page tokens and returns what each page held.
+func listAllDerived(t *testing.T, c graphv1.GraphClient, limit uint32) (nodes, edges []string) {
+	t.Helper()
+	token := ""
+	for page := 0; ; page++ {
+		require.Less(t, page, 20, "paging does not terminate")
+		resp, err := c.ListDerived(context.Background(), &graphv1.ListDerivedRequest{
+			Namespace: "knowledge", Ref: artifactRef(), Limit: limit, PageToken: token,
+		})
+		require.NoError(t, err)
+		n := len(resp.GetNodeIds()) + len(resp.GetEdgeIds())
+		if limit > 0 {
+			require.LessOrEqual(t, n, int(limit), "limit bounds nodes and edges together")
+		}
+		if token = resp.GetNextPageToken(); token == "" {
+			return append(nodes, resp.GetNodeIds()...), append(edges, resp.GetEdgeIds()...)
+		}
+		require.Equal(t, int(limit), n, "only the last page may be short")
+		nodes = append(nodes, resp.GetNodeIds()...)
+		edges = append(edges, resp.GetEdgeIds()...)
+	}
+}
+
+// Every page size is tried for several mixes of nodes and edges, so that a page
+// boundary falls before, on and after the change from nodes to edges.
+func TestGraph_ListDerived_Paging(t *testing.T) {
+	for _, mix := range []struct{ nodes, edges int }{{0, 0}, {3, 0}, {0, 3}, {3, 3}, {1, 4}, {4, 1}} {
+		c := newTestServer(t, fullScope())
+		ctx := context.Background()
+		var wantNodes, wantEdges []string
+		var nodes []*graphv1.Node
+		var edges []*graphv1.Edge
+		for i := range mix.nodes {
+			wantNodes = append(wantNodes, id(i))
+			nodes = append(nodes, &graphv1.Node{Id: id(i), DerivedFrom: []*commonv1.Ref{artifactRef()}})
+		}
+		for i := range mix.edges {
+			wantEdges = append(wantEdges, "e"+id(i))
+			edges = append(edges, &graphv1.Edge{
+				Id: "e" + id(i), Type: "T", From: "a", To: "b", DerivedFrom: []*commonv1.Ref{artifactRef()},
+			})
+		}
+		_, err := c.UpsertNodes(ctx, &graphv1.UpsertNodesRequest{Namespace: "knowledge", Nodes: nodes})
+		require.NoError(t, err)
+		_, err = c.UpsertEdges(ctx, &graphv1.UpsertEdgesRequest{Namespace: "knowledge", Edges: edges})
+		require.NoError(t, err)
+
+		for limit := uint32(0); limit <= uint32(mix.nodes+mix.edges)+1; limit++ {
+			gotNodes, gotEdges := listAllDerived(t, c, limit)
+			assert.Equal(t, wantNodes, gotNodes, "%+v limit %d", mix, limit)
+			assert.Equal(t, wantEdges, gotEdges, "%+v limit %d", mix, limit)
+		}
+	}
+}
+
+func TestGraph_ListDerived(t *testing.T) {
 	c := newTestServer(t, fullScope())
 	ctx := context.Background()
-	ref := []*commonv1.Ref{{Block: "artifact", Namespace: "blobs", Id: "a"}}
-
+	ref := artifactRef()
+	ref.Version, ref.Fragment = "sha", "page=1"
 	_, err := c.UpsertNodes(ctx, &graphv1.UpsertNodesRequest{Namespace: "knowledge", Nodes: []*graphv1.Node{
-		{Id: "plain"}, {Id: "derived", DerivedFrom: ref},
+		{Id: "a", DerivedFrom: []*commonv1.Ref{ref}}, {Id: "b"},
 	}})
-	assert.Equal(t, codes.Unimplemented, status.Code(err), "%v", err)
-	_, err = c.GetNode(ctx, &graphv1.GetNodeRequest{Namespace: "knowledge", Id: "plain"})
-	assert.Equal(t, codes.NotFound, status.Code(err), "the valid node must not be written either")
-
-	_, err = c.UpsertNodes(ctx, &graphv1.UpsertNodesRequest{Namespace: "knowledge", Nodes: []*graphv1.Node{{Id: "a"}, {Id: "b"}}})
 	require.NoError(t, err)
 	_, err = c.UpsertEdges(ctx, &graphv1.UpsertEdgesRequest{Namespace: "knowledge", Edges: []*graphv1.Edge{
-		{Id: "e", Type: "T", From: "a", To: "b", DerivedFrom: ref},
+		{Id: "e", Type: "T", From: "a", To: "b", DerivedFrom: []*commonv1.Ref{ref}},
 	}})
-	assert.Equal(t, codes.Unimplemented, status.Code(err), "%v", err)
-	got, err := c.Neighbors(ctx, &graphv1.NeighborsRequest{Namespace: "knowledge", NodeId: "a"})
 	require.NoError(t, err)
-	assert.Empty(t, got.GetEdges())
+
+	resp, err := c.ListDerived(ctx, &graphv1.ListDerivedRequest{Namespace: "knowledge", Ref: artifactRef()})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"a"}, resp.GetNodeIds())
+	assert.Equal(t, []string{"e"}, resp.GetEdgeIds())
+	assert.Empty(t, resp.GetNodes(), "records only when asked for")
+	assert.Empty(t, resp.GetEdges())
+
+	resp, err = c.ListDerived(ctx, &graphv1.ListDerivedRequest{
+		Namespace: "knowledge", Ref: artifactRef(), IncludeRecords: true,
+	})
+	require.NoError(t, err)
+	require.Len(t, resp.GetNodes(), 1)
+	require.Len(t, resp.GetEdges(), 1)
+	for _, got := range [][]*commonv1.Ref{resp.GetNodes()[0].GetDerivedFrom(), resp.GetEdges()[0].GetDerivedFrom()} {
+		require.Len(t, got, 1)
+		assert.Equal(t, "sha", got[0].GetVersion())
+		assert.Equal(t, "page=1", got[0].GetFragment())
+	}
+
+	for name, req := range map[string]*graphv1.ListDerivedRequest{
+		"no ref":          {Namespace: "knowledge"},
+		"incomplete ref":  {Namespace: "knowledge", Ref: &commonv1.Ref{Block: "artifact", Id: "x"}},
+		"bad token":       {Namespace: "knowledge", Ref: artifactRef(), PageToken: "!"},
+		"foreign section": {Namespace: "knowledge", Ref: artifactRef(), PageToken: lineage.PageToken('r', "a")},
+	} {
+		_, err := c.ListDerived(ctx, req)
+		assert.Equal(t, codes.InvalidArgument, status.Code(err), "%s: %v", name, err)
+	}
+}
+
+// A bad reference rejects the whole upsert.
+func TestGraph_InvalidLineage(t *testing.T) {
+	c := newTestServer(t, fullScope())
+	ctx := context.Background()
+	many := make([]*commonv1.Ref, lineage.MaxRefs+1)
+	for i := range many {
+		many[i] = artifactRef()
+	}
+	for name, refs := range map[string][]*commonv1.Ref{
+		"too many": many,
+		"no block": {{Namespace: "n", Id: "i"}},
+	} {
+		_, err := c.UpsertNodes(ctx, &graphv1.UpsertNodesRequest{Namespace: "knowledge", Nodes: []*graphv1.Node{
+			{Id: "plain"}, {Id: "derived", DerivedFrom: refs},
+		}})
+		assert.Equal(t, codes.InvalidArgument, status.Code(err), "%s: %v", name, err)
+		_, err = c.GetNode(ctx, &graphv1.GetNodeRequest{Namespace: "knowledge", Id: "plain"})
+		assert.Equal(t, codes.NotFound, status.Code(err), "the valid node must not be written either")
+		_, err = c.UpsertEdges(ctx, &graphv1.UpsertEdgesRequest{Namespace: "knowledge", Edges: []*graphv1.Edge{
+			{Id: "e", Type: "T", From: "a", To: "b", DerivedFrom: refs},
+		}})
+		assert.Equal(t, codes.InvalidArgument, status.Code(err), "%s: %v", name, err)
+	}
+}
+
+func TestGraph_ListDerived_NeedsQueryOp(t *testing.T) {
+	for op, want := range map[auth.Op]codes.Code{
+		auth.OpGraphQuery: codes.OK,
+		auth.OpGraphGet:   codes.PermissionDenied,
+	} {
+		cap := fullScope()
+		cap.Scope.AllowedOps = []string{string(op)}
+		c := newTestServer(t, cap)
+		_, err := c.ListDerived(context.Background(),
+			&graphv1.ListDerivedRequest{Namespace: "knowledge", Ref: artifactRef()})
+		assert.Equal(t, want, status.Code(err), "%s: %v", op, err)
+	}
+}
+
+// Graph tenants are separated by namespace, which the lookup must respect.
+func TestGraph_ListDerived_TenantIsolation(t *testing.T) {
+	reg := graph.NewRegistry()
+	require.NoError(t, reg.Bind("knowledge", memdrv.New(memdrv.Options{})))
+	t.Cleanup(func() { _ = reg.Close() })
+	svc := graph.NewService(reg, true)
+	tenant := func(name string) graphv1.GraphClient {
+		cap := fullScope()
+		cap.Scope.Tenant = name
+		return serve(t, svc, cap)
+	}
+	acme, beta := tenant("acme"), tenant("beta")
+	ctx := context.Background()
+	for name, c := range map[string]graphv1.GraphClient{"acme": acme, "beta": beta} {
+		_, err := c.UpsertNodes(ctx, &graphv1.UpsertNodesRequest{Namespace: "knowledge", Nodes: []*graphv1.Node{
+			{Id: name, DerivedFrom: []*commonv1.Ref{artifactRef()}},
+		}})
+		require.NoError(t, err)
+	}
+	for name, c := range map[string]graphv1.GraphClient{"acme": acme, "beta": beta} {
+		nodes, edges := listAllDerived(t, c, 10)
+		assert.Equal(t, []string{name}, nodes)
+		assert.Empty(t, edges)
+	}
 }

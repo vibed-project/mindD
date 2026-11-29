@@ -122,8 +122,9 @@ export type Record = Message<"mindd.semantic.v1.Record"> & {
 
   /**
    * Tag 14 is left free for access labels.
-   * derived_from: what this record was derived from. At most 16. Not stored
-   * yet: an Upsert that sets it is rejected with Unimplemented.
+   * derived_from: what this record was derived from. At most 16, each naming a
+   * block, namespace and id. Stored and returned in order, never followed. An
+   * Upsert replaces the list.
    *
    * @generated from field: repeated mindd.common.v1.Ref derived_from = 15;
    */
@@ -759,7 +760,8 @@ export type ListDerivedRequest = Message<"mindd.semantic.v1.ListDerivedRequest">
   ref?: Ref | undefined;
 
   /**
-   * 0 = server default. Hard-capped server-side.
+   * 0 = server default (100). Hard-capped at 1000. Ids are listed in ascending
+   * order.
    *
    * @generated from field: uint32 limit = 3;
    */

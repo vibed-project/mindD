@@ -20,7 +20,7 @@ service Semantic {
   rpc Get(GetRequest) returns (GetResponse);
   rpc MultiGet(MultiGetRequest) returns (MultiGetResponse);  // at most 256 ids
   rpc Scan(ScanRequest) returns (stream Record);             // ascending id order
-  rpc ListDerived(ListDerivedRequest) returns (ListDerivedResponse);  // not implemented yet
+  rpc ListDerived(ListDerivedRequest) returns (ListDerivedResponse);  // reverse lineage
 }
 
 message Record {
@@ -38,7 +38,7 @@ message Record {
   string source = 11;                         // opaque provenance handle
   uint64 version = 12;                         // server-set monotonic per-id counter (output)
   optional uint64 if_version = 13;             // CAS precondition on write (input-only)
-  repeated mindd.common.v1.Ref derived_from = 15;  // not implemented yet
+  repeated mindd.common.v1.Ref derived_from = 15;  // sources; see Lineage
   // Document fields. All optional.
   string doc_id = 16;        // the document this record is a part of
   uint32 chunk_index = 17;   // position within it, from 0
@@ -321,7 +321,7 @@ n = m.semantic.expire("notes", filter={"topic": "food"},
 | Op | Method |
 |---|---|
 | `semantic.upsert` | `Semantic/Upsert` |
-| `semantic.search` | `Semantic/Search` |
+| `semantic.search` | `Semantic/Search`, `Semantic/ListDerived` ([lineage](../concepts/lineage.md)) |
 | `semantic.delete` | `Semantic/Delete` |
 | `semantic.expire` | `Semantic/Expire` |
 | `semantic.get` | `Semantic/Get`, `Semantic/MultiGet` |

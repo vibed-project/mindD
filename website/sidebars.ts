@@ -16,6 +16,7 @@ const sidebars: SidebarsConfig = {
         'concepts/architecture',
         'concepts/capabilities',
         'concepts/namespaces',
+        'concepts/lineage',
         'concepts/policy',
         'concepts/tenant-isolation',
         'concepts/encryption-at-rest',
