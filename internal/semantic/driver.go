@@ -50,6 +50,37 @@ type Record struct {
 	// exist). IfVersion is input-only and never stored.
 	Version   uint64
 	IfVersion *uint64
+
+	// Document fields. DocID names the document this record is a part of ("" if
+	// it is not part of one) and ChunkIndex its position within it. URI and
+	// ContentType describe the source. Modality is the kind of content the
+	// record was made from; drivers store the zero value as ModalityText.
+	DocID       string
+	ChunkIndex  uint32
+	URI         string
+	ContentType string
+	Modality    Modality
+}
+
+// Modality is the kind of content a record was made from. The values are
+// persisted by drivers, so they must not be renumbered.
+type Modality uint8
+
+const (
+	// ModalityUnspecified is the zero value and means text.
+	ModalityUnspecified Modality = iota
+	ModalityText
+	ModalityImage
+	ModalityAudio
+	ModalityStructured
+)
+
+// OrText returns m, reading the zero value as ModalityText.
+func (m Modality) OrText() Modality {
+	if m == ModalityUnspecified {
+		return ModalityText
+	}
+	return m
 }
 
 // Hit is a single search result.
@@ -98,6 +129,38 @@ type SearchOptions struct {
 	// tombstoned, expired, and not-yet-valid records. Metadata filtering still
 	// applies.
 	IncludeInvalidated bool
+	// DocID restricts the search to one document's records. Empty = any.
+	DocID string
+	// Modalities restricts the search to records of one of these modalities.
+	// Empty = any.
+	Modalities []Modality
+}
+
+// GetOptions controls a Get call. Tenant, AsOf and IncludeInvalidated mean the
+// same as in SearchOptions, so a read by id sees what a Search would.
+type GetOptions struct {
+	Tenant             string
+	IncludePayload     bool
+	IncludeVector      bool
+	AsOf               time.Time
+	IncludeInvalidated bool
+}
+
+// ScanOptions controls a Scan call. Tenant, AsOf and IncludeInvalidated mean
+// the same as in SearchOptions.
+type ScanOptions struct {
+	Tenant string
+	// StartAfter is an exclusive lower bound on id, in byte order. Empty starts
+	// from the beginning.
+	StartAfter string
+	// Limit caps the number of records. 0 = unbounded.
+	Limit uint32
+	// DocID restricts the scan to one document's records. Empty = any.
+	DocID              string
+	IncludePayload     bool
+	IncludeVector      bool
+	AsOf               time.Time
+	IncludeInvalidated bool
 }
 
 // DeleteOptions controls a Delete call.
@@ -131,6 +194,9 @@ type ExpireOptions struct {
 	Tenant string
 	// Filter is the exact-match metadata predicate; empty matches every record.
 	Filter map[string]string
+	// DocID, when set, further restricts the operation to one document's
+	// records. It is ANDed with Filter.
+	DocID  string
 	Action ExpireAction
 	// MaxRows caps the affected set. Must be > 0 so maintenance stays localized.
 	MaxRows uint32
@@ -141,6 +207,13 @@ type ExpireOptions struct {
 type Driver interface {
 	Upsert(ctx context.Context, records []Record) error
 	Search(ctx context.Context, opts SearchOptions) ([]Hit, error)
+	// Get returns the visible records among ids, at most one per distinct id,
+	// in the order of each id's first appearance. Ids that are missing or not
+	// visible are skipped; that is not an error.
+	Get(ctx context.Context, ids []string, opts GetOptions) ([]Record, error)
+	// Scan calls yield for each visible record in ascending byte order of id.
+	// It stops and returns yield's error if yield fails.
+	Scan(ctx context.Context, opts ScanOptions, yield func(Record) error) error
 	Delete(ctx context.Context, id string, opts DeleteOptions) (existed bool, err error)
 	// Expire applies opts.Action to at most opts.MaxRows records matching
 	// opts.Filter, returning the number affected (ADR-0003, U3).

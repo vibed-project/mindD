@@ -88,6 +88,7 @@ for item, err := range c.ScanKV(ctx, &kvv1.ScanRequest{Namespace: "scratchpad", 
 | `ScanKV` | `KV/Scan` |
 | `RangeEvents` | `Episodic/Range` |
 | `TailEvents` | `Episodic/Tail`. Runs until you leave the loop or cancel the context |
+| `ScanRecords` | `Semantic/Scan` |
 | `ListArtifacts` | `Artifact/List` |
 | `PutArtifact(ctx, init, reader)` | `Artifact/Put`. If the reader fails, the upload is cancelled and nothing is stored |
 | `OpenArtifact(ctx, namespace, id)` | `Artifact/Get`, as metadata and an `io.ReadCloser`. Close it |

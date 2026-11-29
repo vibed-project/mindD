@@ -37,7 +37,10 @@ import type {
 import { Semantic } from "./gen/mindd/semantic/v1/semantic_pb.js";
 import type {
   FieldPredicateSchema,
+  GetResponse as SemanticGetResponse,
   Hit,
+  Modality,
+  Record as SemanticRecord,
   RecordSchema,
   SearchMode,
   ExpireAction,
@@ -295,6 +298,28 @@ export interface SemanticSearchOptions {
   includeInvalidated?: boolean;
   /** Return only each hit's record id and score. */
   idsOnly?: boolean;
+  /** Only records of this document. */
+  docId?: string;
+  /** Only records of one of these modalities. */
+  modalities?: Modality[];
+}
+
+/** Visibility and payload options shared by the semantic reads by id. */
+export interface SemanticGetOptions {
+  includePayload?: boolean;
+  includeVector?: boolean;
+  /** Evaluate validity at this instant instead of now (point-in-time read). */
+  asOf?: Date;
+  includeInvalidated?: boolean;
+}
+
+export interface SemanticScanOptions extends SemanticGetOptions {
+  /** Resume cursor: an exclusive lower bound on id (byte order). */
+  startAfter?: string;
+  /** Maximum number of records; 0 or unset is unbounded. */
+  limit?: number;
+  /** Only records of this document, still ordered by id. */
+  docId?: string;
 }
 
 export interface SemanticExpireOptions {
@@ -302,6 +327,12 @@ export interface SemanticExpireOptions {
   /** Required upper bound on affected records. */
   maxRows: number;
   filter?: Record<string, string>;
+  /**
+   * Only records of this document, ANDed with `filter`. A server older than
+   * this field ignores it, so where one may be reached also restrict `filter`
+   * to the same document.
+   */
+  docId?: string;
 }
 
 class SemanticClient {
@@ -328,8 +359,57 @@ class SemanticClient {
       asOf: toTimestamp(opts.asOf),
       createdAfter: toTimestamp(opts.createdAfter),
       createdBefore: toTimestamp(opts.createdBefore),
+      docId: opts.docId ?? "",
+      modalities: opts.modalities,
     });
     return resp.hits;
+  }
+
+  /** Read one record by id; check `found`. Needs the `semantic.get` op. */
+  get(namespace: string, id: string, opts: SemanticGetOptions = {}): Promise<SemanticGetResponse> {
+    return this.stub.get({
+      namespace,
+      id,
+      includePayload: opts.includePayload ?? false,
+      includeVector: opts.includeVector ?? false,
+      includeInvalidated: opts.includeInvalidated ?? false,
+      asOf: toTimestamp(opts.asOf),
+    });
+  }
+
+  /**
+   * Read up to 256 records by id. Records that are missing or not visible are
+   * omitted and repeats are deduplicated; results follow the order of `ids`.
+   * Needs the `semantic.get` op.
+   */
+  async multiGet(
+    namespace: string,
+    ids: string[],
+    opts: SemanticGetOptions = {},
+  ): Promise<SemanticRecord[]> {
+    const resp = await this.stub.multiGet({
+      namespace,
+      ids,
+      includePayload: opts.includePayload ?? false,
+      includeVector: opts.includeVector ?? false,
+      includeInvalidated: opts.includeInvalidated ?? false,
+      asOf: toTimestamp(opts.asOf),
+    });
+    return resp.records;
+  }
+
+  /** Stream records in ascending id order. Needs the `semantic.scan` op. */
+  scan(namespace: string, opts: SemanticScanOptions = {}): AsyncIterable<SemanticRecord> {
+    return this.stub.scan({
+      namespace,
+      startAfter: opts.startAfter ?? "",
+      limit: opts.limit ?? 0,
+      docId: opts.docId ?? "",
+      includePayload: opts.includePayload ?? false,
+      includeVector: opts.includeVector ?? false,
+      includeInvalidated: opts.includeInvalidated ?? false,
+      asOf: toTimestamp(opts.asOf),
+    });
   }
 
   /** Soft-delete (default) or hard-delete a record; returns whether it existed. */
@@ -345,6 +425,7 @@ class SemanticClient {
       filter: opts.filter,
       action: opts.action,
       maxRows: opts.maxRows,
+      docId: opts.docId ?? "",
     });
     return resp.affected;
   }

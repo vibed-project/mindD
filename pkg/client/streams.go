@@ -10,6 +10,7 @@ import (
 	artifactv1 "github.com/vibed-project/mindD/gen/mindd/artifact/v1"
 	episodicv1 "github.com/vibed-project/mindD/gen/mindd/episodic/v1"
 	kvv1 "github.com/vibed-project/mindD/gen/mindd/kv/v1"
+	semanticv1 "github.com/vibed-project/mindD/gen/mindd/semantic/v1"
 )
 
 // The iterators below start the RPC when ranged over, and again each time they
@@ -43,6 +44,17 @@ func (c *Client) RangeEvents(ctx context.Context, req *episodicv1.RangeRequest) 
 func (c *Client) TailEvents(ctx context.Context, req *episodicv1.TailRequest) iter.Seq2[*episodicv1.Event, error] {
 	return stream(ctx, func(ctx context.Context) (func() (*episodicv1.Event, error), error) {
 		s, err := c.Episodic().Tail(ctx, req)
+		if err != nil {
+			return nil, err
+		}
+		return s.Recv, nil
+	})
+}
+
+// ScanRecords iterates over a Semantic Scan.
+func (c *Client) ScanRecords(ctx context.Context, req *semanticv1.ScanRequest) iter.Seq2[*semanticv1.Record, error] {
+	return stream(ctx, func(ctx context.Context) (func() (*semanticv1.Record, error), error) {
+		s, err := c.Semantic().Scan(ctx, req)
 		if err != nil {
 			return nil, err
 		}

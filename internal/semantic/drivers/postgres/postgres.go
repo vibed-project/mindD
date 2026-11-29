@@ -152,9 +152,11 @@ func (d *Driver) Upsert(ctx context.Context, records []semantic.Record) error {
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	stmt := fmt.Sprintf(`
-		INSERT INTO %[1]s (id, content, payload, vector, metadata, valid_from, valid_to, deleted_at, supersedes, source, tenant)
+		INSERT INTO %[1]s (id, content, payload, vector, metadata, valid_from, valid_to, deleted_at, supersedes, source, tenant,
+		                   doc_id, chunk_index, uri, content_type, modality)
 		     VALUES (COALESCE(NULLIF($1, ''), gen_random_uuid()::text), $2, $3, $4, $5,
-		             COALESCE($6, now()), $7, $8, $9, $10, $11)
+		             COALESCE($6, now()), $7, $8, $9, $10, $11,
+		             $12, $13, $14, $15, $16)
 		ON CONFLICT (tenant, id) DO UPDATE
 		    SET content    = EXCLUDED.content,
 		        payload    = EXCLUDED.payload,
@@ -165,6 +167,11 @@ func (d *Driver) Upsert(ctx context.Context, records []semantic.Record) error {
 		        deleted_at = EXCLUDED.deleted_at,
 		        supersedes = EXCLUDED.supersedes,
 		        source     = EXCLUDED.source,
+		        doc_id       = EXCLUDED.doc_id,
+		        chunk_index  = EXCLUDED.chunk_index,
+		        uri          = EXCLUDED.uri,
+		        content_type = EXCLUDED.content_type,
+		        modality     = EXCLUDED.modality,
 		        version    = %[1]s.version + 1
 		RETURNING id, created_at, valid_from, version`, d.tableName)
 
@@ -216,6 +223,8 @@ func (d *Driver) Upsert(ctx context.Context, records []semantic.Record) error {
 			r.ID, r.Content, emptyIfNil(r.Payload), pgvector.NewVector(r.Vector), metaBytes,
 			nullTime(r.ValidFrom), nullTime(r.ValidTo), nullTime(r.DeletedAt),
 			r.Supersedes, nullString(r.Source), r.Tenant,
+			nullString(r.DocID), int64(r.ChunkIndex), nullString(r.URI), nullString(r.ContentType),
+			int16(r.Modality.OrText()),
 		).Scan(&outID, &outCreated, &outValidFrom, &outVersion)
 		if err != nil {
 			return fmt.Errorf("semantic/postgres: upsert: %w", err)
@@ -282,15 +291,34 @@ func (d *Driver) filterConds(opts semantic.SearchOptions) ([]string, []any) {
 		args = append(args, opts.CreatedBefore)
 		conds = append(conds, fmt.Sprintf("created_at < $%d", len(args)))
 	}
+	if opts.DocID != "" {
+		args = append(args, opts.DocID)
+		conds = append(conds, fmt.Sprintf("doc_id = $%d", len(args)))
+	}
+	if len(opts.Modalities) > 0 {
+		modalities := make([]int16, len(opts.Modalities))
+		for i, m := range opts.Modalities {
+			modalities[i] = int16(m)
+		}
+		args = append(args, modalities)
+		conds = append(conds, fmt.Sprintf("modality = ANY($%d)", len(args)))
+	}
 	if !opts.IncludeInvalidated {
-		// Lifecycle pre-filter (ADR-0003): live and valid as of AsOf (nil = now()).
-		args = append(args, nullTime(opts.AsOf))
-		conds = append(conds, fmt.Sprintf(
-			"deleted_at IS NULL AND valid_from <= COALESCE($%d, now()) AND (valid_to IS NULL OR valid_to > COALESCE($%d, now()))",
-			len(args), len(args),
-		))
+		var cond string
+		cond, args = liveCond(opts.AsOf, args)
+		conds = append(conds, cond)
 	}
 	return conds, args
+}
+
+// liveCond is the lifecycle pre-filter shared by every read (ADR-0003): live
+// and valid as of asOf (zero = now()). It appends the argument it needs.
+func liveCond(asOf time.Time, args []any) (string, []any) {
+	args = append(args, nullTime(asOf))
+	return fmt.Sprintf(
+		"deleted_at IS NULL AND valid_from <= COALESCE($%d, now()) AND (valid_to IS NULL OR valid_to > COALESCE($%d, now()))",
+		len(args), len(args),
+	), args
 }
 
 func whereClause(conds []string) string {
@@ -301,9 +329,12 @@ func whereClause(conds []string) string {
 }
 
 const fullRecordColumns = `id, content, payload, vector, metadata, created_at, valid_from, valid_to, deleted_at,
-	COALESCE(supersedes, '{}'::text[]) AS supersedes, source, version`
+	COALESCE(supersedes, '{}'::text[]) AS supersedes, source, version,
+	doc_id, chunk_index, uri, content_type, modality`
 
-func scanFullRecord(rows pgx.Rows) (semantic.Record, float64, error) {
+// scanRecord reads fullRecordColumns, followed by any extra columns the query
+// selects after them into extra.
+func scanRecord(rows pgx.Rows, extra ...any) (semantic.Record, error) {
 	var (
 		r         semantic.Record
 		pgvec     pgvector.Vector
@@ -311,11 +342,23 @@ func scanFullRecord(rows pgx.Rows) (semantic.Record, float64, error) {
 		validTo   *time.Time
 		deletedAt *time.Time
 		source    *string
-		distance  float64
+
+		docID, uri, contentType *string
+		chunkIndex              int64
+		modality                int16
 	)
-	if err := rows.Scan(&r.ID, &r.Content, &r.Payload, &pgvec, &meta, &r.CreatedAt, &r.ValidFrom, &validTo, &deletedAt, &r.Supersedes, &source, &r.Version, &distance); err != nil {
-		return semantic.Record{}, 0, fmt.Errorf("semantic/postgres: scan: %w", err)
+	dest := append([]any{
+		&r.ID, &r.Content, &r.Payload, &pgvec, &meta, &r.CreatedAt, &r.ValidFrom, &validTo, &deletedAt,
+		&r.Supersedes, &source, &r.Version, &docID, &chunkIndex, &uri, &contentType, &modality,
+	}, extra...)
+	if err := rows.Scan(dest...); err != nil {
+		return semantic.Record{}, fmt.Errorf("semantic/postgres: scan: %w", err)
 	}
+	r.DocID = derefString(docID)
+	r.ChunkIndex = uint32(chunkIndex) // #nosec G115 -- written from a uint32
+	r.URI = derefString(uri)
+	r.ContentType = derefString(contentType)
+	r.Modality = semantic.Modality(modality) // #nosec G115 -- written from a Modality
 	if validTo != nil {
 		r.ValidTo = *validTo
 	}
@@ -329,14 +372,21 @@ func scanFullRecord(rows pgx.Rows) (semantic.Record, float64, error) {
 		_ = json.Unmarshal(meta, &r.Metadata)
 	}
 	r.Vector = pgvec.Slice()
-	return r, distance, nil
+	return r, nil
 }
 
-func applyIncludeFlags(r *semantic.Record, opts semantic.SearchOptions) {
-	if !opts.IncludeVector {
+func derefString(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+func applyIncludeFlags(r *semantic.Record, includePayload, includeVector bool) {
+	if !includeVector {
 		r.Vector = nil
 	}
-	if !opts.IncludePayload {
+	if !includePayload {
 		r.Payload = nil
 	}
 }
@@ -379,11 +429,12 @@ func (d *Driver) searchDense(ctx context.Context, opts semantic.SearchOptions, t
 	defer rows.Close()
 	hits := make([]semantic.Hit, 0, topK)
 	for rows.Next() {
-		r, distance, err := scanFullRecord(rows)
+		var distance float64
+		r, err := scanRecord(rows, &distance)
 		if err != nil {
 			return nil, err
 		}
-		applyIncludeFlags(&r, opts)
+		applyIncludeFlags(&r, opts.IncludePayload, opts.IncludeVector)
 		hits = append(hits, semantic.Hit{Record: r, Score: similarityFromDistance(distance)})
 	}
 	return hits, rows.Err()
@@ -502,7 +553,7 @@ func (d *Driver) materialize(ctx context.Context, opts semantic.SearchOptions, o
 	// Scope by tenant too: ids from the ranking lanes are already this tenant's,
 	// but ids can collide across tenants, so id = ANY alone could fetch another
 	// tenant's colliding row.
-	q := fmt.Sprintf("SELECT %s, 0::float8 AS distance FROM %s WHERE tenant = $2 AND id = ANY($1)", fullRecordColumns, d.tableName)
+	q := fmt.Sprintf("SELECT %s FROM %s WHERE tenant = $2 AND id = ANY($1)", fullRecordColumns, d.tableName)
 	rows, err := d.pool.Query(ctx, q, orderedIDs, opts.Tenant)
 	if err != nil {
 		return nil, fmt.Errorf("semantic/postgres: materialize: %w", err)
@@ -510,11 +561,11 @@ func (d *Driver) materialize(ctx context.Context, opts semantic.SearchOptions, o
 	defer rows.Close()
 	recs := make(map[string]semantic.Record, len(orderedIDs))
 	for rows.Next() {
-		r, _, err := scanFullRecord(rows)
+		r, err := scanRecord(rows)
 		if err != nil {
 			return nil, err
 		}
-		applyIncludeFlags(&r, opts)
+		applyIncludeFlags(&r, opts.IncludePayload, opts.IncludeVector)
 		recs[r.ID] = r
 	}
 	if err := rows.Err(); err != nil {
@@ -527,6 +578,92 @@ func (d *Driver) materialize(ctx context.Context, opts semantic.SearchOptions, o
 		}
 	}
 	return hits, nil
+}
+
+// Get returns the visible records among ids, in the order first requested.
+func (d *Driver) Get(ctx context.Context, ids []string, opts semantic.GetOptions) ([]semantic.Record, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	conds := []string{"tenant = $1", "id = ANY($2)"}
+	args := []any{opts.Tenant, ids}
+	if !opts.IncludeInvalidated {
+		var cond string
+		cond, args = liveCond(opts.AsOf, args)
+		conds = append(conds, cond)
+	}
+	q := fmt.Sprintf("SELECT %s FROM %s%s", fullRecordColumns, d.tableName, whereClause(conds))
+	rows, err := d.pool.Query(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("semantic/postgres: get: %w", err)
+	}
+	defer rows.Close()
+	found := make(map[string]semantic.Record, len(ids))
+	for rows.Next() {
+		r, err := scanRecord(rows)
+		if err != nil {
+			return nil, err
+		}
+		applyIncludeFlags(&r, opts.IncludePayload, opts.IncludeVector)
+		found[r.ID] = r
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("semantic/postgres: get: %w", err)
+	}
+	out := make([]semantic.Record, 0, len(found))
+	for _, id := range ids {
+		if r, ok := found[id]; ok {
+			out = append(out, r)
+			delete(found, id) // a repeated id is returned once
+		}
+	}
+	return out, nil
+}
+
+// Scan streams the visible records in ascending id order. It holds one pool
+// connection until the last record has been yielded.
+func (d *Driver) Scan(ctx context.Context, opts semantic.ScanOptions, yield func(semantic.Record) error) error {
+	conds := []string{"tenant = $1"}
+	args := []any{opts.Tenant}
+	if opts.StartAfter != "" {
+		// COLLATE "C" gives byte order whatever the database locale, matching
+		// the memory driver and the <table>_scan index.
+		args = append(args, opts.StartAfter)
+		conds = append(conds, fmt.Sprintf(`id COLLATE "C" > $%d`, len(args)))
+	}
+	if opts.DocID != "" {
+		args = append(args, opts.DocID)
+		conds = append(conds, fmt.Sprintf("doc_id = $%d", len(args)))
+	}
+	if !opts.IncludeInvalidated {
+		var cond string
+		cond, args = liveCond(opts.AsOf, args)
+		conds = append(conds, cond)
+	}
+	q := fmt.Sprintf(`SELECT %s FROM %s%s ORDER BY id COLLATE "C"`, fullRecordColumns, d.tableName, whereClause(conds))
+	if opts.Limit > 0 {
+		args = append(args, int64(opts.Limit))
+		q += fmt.Sprintf(" LIMIT $%d", len(args))
+	}
+	rows, err := d.pool.Query(ctx, q, args...)
+	if err != nil {
+		return fmt.Errorf("semantic/postgres: scan: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		r, err := scanRecord(rows)
+		if err != nil {
+			return err
+		}
+		applyIncludeFlags(&r, opts.IncludePayload, opts.IncludeVector)
+		if err := yield(r); err != nil {
+			return err
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("semantic/postgres: scan: %w", err)
+	}
+	return nil
 }
 
 func (d *Driver) Delete(ctx context.Context, id string, opts semantic.DeleteOptions) (bool, error) {
@@ -551,14 +688,20 @@ func (d *Driver) Expire(ctx context.Context, opts semantic.ExpireOptions) (uint6
 	// can collide across tenants, so id IN (…) alone could touch another
 	// tenant's row.
 	//
-	// No filter must mean no metadata condition: records written without
+	// match restricts the subselect. Each condition is added only when asked
+	// for. No filter must mean no metadata condition: records written without
 	// metadata hold JSON null, which does not contain '{}', and a nil filter
-	// encodes as null, which contains nothing else.
+	// encodes as null, which contains nothing else. Omitting an unused doc_id
+	// condition also lets the planner use the partial doc_id index.
 	match := "tenant = $1"
 	args := []any{opts.Tenant, int32(opts.MaxRows)}
 	if len(opts.Filter) > 0 {
 		args = append(args, mustMarshalFilter(opts.Filter))
-		match += " AND metadata @> $3::jsonb"
+		match += fmt.Sprintf(" AND metadata @> $%d::jsonb", len(args))
+	}
+	if opts.DocID != "" {
+		args = append(args, opts.DocID)
+		match += fmt.Sprintf(" AND doc_id = $%d", len(args))
 	}
 	var stmt string
 	switch opts.Action {
@@ -713,9 +856,15 @@ func ensureSchema(ctx context.Context, pool *pgxpool.Pool, table string, dim int
 		`ALTER TABLE %s ADD COLUMN IF NOT EXISTS supersedes text[]`,
 		`ALTER TABLE %s ADD COLUMN IF NOT EXISTS source text`,
 		`ALTER TABLE %s ADD COLUMN IF NOT EXISTS version bigint NOT NULL DEFAULT 1`,
+		// Document fields. Existing rows read as text, outside any document.
+		`ALTER TABLE %s ADD COLUMN IF NOT EXISTS doc_id text`,
+		`ALTER TABLE %s ADD COLUMN IF NOT EXISTS chunk_index bigint NOT NULL DEFAULT 0`,
+		`ALTER TABLE %s ADD COLUMN IF NOT EXISTS uri text`,
+		`ALTER TABLE %s ADD COLUMN IF NOT EXISTS content_type text`,
+		`ALTER TABLE %s ADD COLUMN IF NOT EXISTS modality smallint NOT NULL DEFAULT 1`,
 	} {
 		if _, err := pool.Exec(ctx, fmt.Sprintf(alter, table)); err != nil {
-			return fmt.Errorf("add lifecycle column on %s: %w", table, err)
+			return fmt.Errorf("add column on %s: %w", table, err)
 		}
 	}
 	// Upgrade a pre-isolation table whose primary key is still (id) to the
@@ -748,6 +897,21 @@ func ensureSchema(ctx context.Context, pool *pgxpool.Pool, table string, dim int
 		table, table,
 	)); err != nil {
 		return fmt.Errorf("create created_at index on %s: %w", table, err)
+	}
+	// Backs reading and retiring one document's records.
+	if _, err := pool.Exec(ctx, fmt.Sprintf(
+		`CREATE INDEX IF NOT EXISTS %s_doc ON %s (tenant, doc_id, chunk_index) WHERE doc_id IS NOT NULL`,
+		table, table,
+	)); err != nil {
+		return fmt.Errorf("create doc index on %s: %w", table, err)
+	}
+	// Backs Scan's keyset paging. The primary key sorts by the database
+	// collation, so it cannot serve an ORDER BY in byte order.
+	if _, err := pool.Exec(ctx, fmt.Sprintf(
+		`CREATE INDEX IF NOT EXISTS %s_scan ON %s (tenant, id COLLATE "C")`,
+		table, table,
+	)); err != nil {
+		return fmt.Errorf("create scan index on %s: %w", table, err)
 	}
 	// GIN over the full-text vector of content backs the Q4 sparse lane. The
 	// config is a validated identifier, safe to inline (an index expression
