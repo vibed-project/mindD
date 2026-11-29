@@ -26,7 +26,7 @@ Each adapter is optional and pulls in its framework only when you install it.
 state by pointing at a running sidecar.
 
 ```bash
-pip install 'mindd[langgraph]'
+pip install './sdk/python[langgraph]'   # from a repo checkout; not on PyPI yet
 ```
 
 ```python
@@ -86,7 +86,7 @@ protocol, so a crew's memories live on a running mindD instead of a local
 vector file.
 
 ```bash
-pip install 'mindd[crewai]'
+pip install './sdk/python[crewai]'      # from a repo checkout; not on PyPI yet
 ```
 
 ```python
@@ -164,7 +164,9 @@ its full `UIMessage[]`, loaded by id and re-saved after each turn) on the `kv`
 block, one key per chat.
 
 ```bash
-npm install @mindd/client ai
+# @mindd/client is not on npm yet: build sdk/typescript from a checkout
+# (see the TypeScript SDK page), then install it next to `ai`.
+npm install /path/to/mindD/sdk/typescript ai
 ```
 
 ```ts

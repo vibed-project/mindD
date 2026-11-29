@@ -82,7 +82,9 @@ mindD opens up to four listeners side by side:
 | HTTP gateway | JSON-over-HTTP via grpc-gateway | no (terminate at ingress) |
 | Prometheus `/metrics` | Scrape endpoint | no |
 
-All four are configurable in [`server` config](../config/reference.md#server).
+The gRPC and HTTP listeners are configured under
+[`server`](../config/reference.md#server); the metrics listener under
+[`observability.metrics`](../config/reference.md#observability).
 
 ## Hot reload
 
@@ -100,9 +102,10 @@ full restart. See [Hot reload](../config/hot-reload.md).
 - **No inference cache.** Prompt/response caching for LLM calls is a
   future concern (could fit as another block).
 - **No vector index or graph engine of its own.** The semantic block fronts
-  pgvector / Qdrant / Pinecone (it doesn't implement ANN search), and the
-  graph block fronts graph engines (it doesn't implement storage, a query
-  planner, or a query language). Both stay thin substrate layers.
+  pgvector (it doesn't implement ANN search), and the graph block fronts
+  Postgres tables (it doesn't implement a query planner or a query language).
+  The in-memory drivers exist for tests and dev. Both stay thin substrate
+  layers.
 - **No retrieval orchestration.** "Semantic-search then graph-expand" hybrid
   recall is composed by the agent (sharing ids across blocks), not by the
   sidecar.

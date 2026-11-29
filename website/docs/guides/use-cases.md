@@ -187,7 +187,7 @@ want to fetch back later by id.
 **Build it with** the [Artifact block](../blocks/artifact.md). `Put` is
 client-streaming (upload in chunks), `Get` is server-streaming (download in
 chunks), and `Stat` returns metadata without the body. The same API fronts a
-local filesystem in dev and S3/MinIO in production. The agent code doesn't
+local filesystem in dev and S3-compatible storage in production. The agent code doesn't
 change.
 
 ---

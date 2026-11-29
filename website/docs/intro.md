@@ -16,7 +16,7 @@ of memory every agent stack ends up reinventing:
 | **kv** | Tool-result caching and scratchpads: TTL'd, typed, with an optional heat-based cache tier | `memory`, `postgres` |
 | **episodic** | Append-only event log (messages, tool calls, observations), replayable *and* live-tailable, with first-class roles and sessions | `memory`, `postgres` |
 | **semantic** | Embed-and-search over records: **bitemporal and revisable**, with hybrid (dense + sparse) retrieval | `memory`, `postgres` (pgvector) |
-| **artifact** | Blob storage with metadata for generated files, streamed in and out | `memory`, `fs`, `s3` (S3 / MinIO / R2) |
+| **artifact** | Blob storage with metadata for generated files, streamed in and out | `memory`, `fs`, `s3` (any S3-compatible store) |
 | **lease** | Distributed locks with TTL for multi-agent coordination | `memory`, `postgres` |
 | **graph** | Typed nodes/edges with bounded traversal: **bitemporal**, as-of queryable | `memory`, `postgres` |
 
@@ -80,7 +80,8 @@ mindD moves that plumbing out of the agent and into a sidecar with:
 - A single static Go binary (`mindd`) plus a CLI (`mindctl`) that mints
   tokens, drives part of the data plane, and runs an
   [MCP stdio server](./clients/mcp.md).
-- Drivers for in-memory, Postgres / pgvector, local filesystem, S3 / MinIO.
+- Drivers for in-memory, Postgres / pgvector, local filesystem and
+  S3-compatible object storage.
 - Opt-in [encryption at rest](./concepts/encryption-at-rest.md) for `kv` and
   `episodic` payloads, and opt-in
   [tenant isolation](./concepts/tenant-isolation.md) across all six blocks.
