@@ -9,6 +9,13 @@ minor versions.
 
 ## [Unreleased]
 
+### Added
+
+- ADR-0004 places data intake and context serving in a planned context plane,
+  outside the sidecar.
+- CI rejects incompatible proto changes, stale generated stubs, RPCs with no
+  policy mapping, and context-plane imports of sidecar internals.
+
 ### Changed
 
 - Code generator versions are pinned, so regenerating stubs without a proto

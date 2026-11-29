@@ -51,6 +51,23 @@ var methodToOp = map[string]struct {
 	"/mindd.admin.v1.Admin/ListNamespaces": {auth.OpAdminInspect, "admin", false},
 }
 
+// HasPolicyMapping reports whether the policy interceptors evaluate the
+// fully-qualified gRPC method.
+func HasPolicyMapping(fullMethod string) bool {
+	_, ok := methodToOp[fullMethod]
+	return ok
+}
+
+// MappedMethods returns the fully-qualified gRPC methods that the policy
+// interceptors evaluate, in no particular order.
+func MappedMethods() []string {
+	out := make([]string, 0, len(methodToOp))
+	for m := range methodToOp {
+		out = append(out, m)
+	}
+	return out
+}
+
 // PolicyUnary invokes the configured policy engine for every recognized method.
 // Without a recognized method (e.g. health probes) it passes through.
 func PolicyUnary(eng policy.Engine) grpc.UnaryServerInterceptor {

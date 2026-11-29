@@ -24,8 +24,11 @@ follows Dapr's building-block model, narrowed to memory/state. Status is
 **feature-complete against the roadmap, pre-release**: all six blocks work, but
 nothing is released and proto shapes may still change.
 
-Out of scope by design: this is **not** an agent framework, an inference
-cache, a context-window compiler, or a vector DB. Don't add those.
+Out of scope by design: the `mindd` sidecar is **not** an agent framework, an
+inference cache, a context-window compiler, or a vector DB; extraction, ranking
+judgment and prompt assembly never run inside it. Don't add those. That work
+belongs to the context plane (`mindd-ingest`, `mindd-context`; planned, not yet
+built), a client of the public API. See `docs/adr/0004-context-plane.md`.
 
 ## Layout
 
@@ -73,12 +76,17 @@ What CI enforces (mirror it locally before claiming done):
   deliberately dropped from `.golangci.yml` because golangci's bundled build
   drifts from the standalone tool and made CI red on version skew, not real
   issues.
+- `make boundary` — context-plane packages must not import sidecar internals
 - `buf lint` **and** `buf format --diff --exit-code` for proto changes
+- `buf breaking --against '.git#ref=origin/main'` — wire changes are additive
+- `make proto proto-python proto-ts` leaves `gen/` and `sdk/` unchanged: commit
+  regenerated stubs together with the proto edit
 
 Integration tests are gated behind the `//go:build integration` tag and use
-testcontainers (Postgres, MinIO). They do **not** run in the default `make
-test` or in CI's unit job — run `make test-integration` locally with Docker up
-when you touch a postgres/s3 driver.
+testcontainers (Postgres, SeaweedFS). They do **not** run in the default `make
+test` or in CI's unit job; CI runs them in a separate integration job. Run
+`make test-integration` locally with Docker up when you touch a postgres/s3
+driver.
 
 ## Conventions that matter
 
@@ -130,6 +138,8 @@ Mirror `internal/kv/`, then wire it in:
    `drivers/<name>/`, `<block>test/conformance.go`.
 3. Add op constants to `internal/auth/capability.go` (`Op<Block>*`).
 4. Map each gRPC method → op in `internal/interceptor/policy.go` (`methodToOp`).
+   A test in `internal/server` fails for any method left unmapped; add the new
+   registry to its `Deps`.
 5. Wire the service in `internal/server/server.go` and a
    `build<Block>Registry` in `cmd/mindd/main.go`.
 6. Extend `internal/config/config.go` validation for `block: <block>`.
