@@ -44,6 +44,11 @@ func RunConformance(t *testing.T, h Harness) {
 		{"DeleteNode_RejectWithEdges", testDeleteNodeRejectWithEdges},
 		{"DeleteNode_Cascade", testDeleteNodeCascade},
 		{"EdgeValidity", testEdgeValidity},
+		{"Lineage_RoundTrip", testLineageRoundTrip},
+		{"Derived_Match", testDerivedMatch},
+		{"Derived_OrderAndPaging", testDerivedPaging},
+		{"Derived_EdgeValidity", testDerivedEdgeValidity},
+		{"Derived_NamespaceIsolation", testDerivedNamespaceIsolation},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) { tc.fn(t, h) })

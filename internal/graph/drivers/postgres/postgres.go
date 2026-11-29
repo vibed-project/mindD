@@ -13,12 +13,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/vibed-project/mindD/internal/graph"
+	"github.com/vibed-project/mindD/internal/lineage"
 )
 
 // Options configures a Driver.
@@ -92,6 +94,12 @@ func ensureSchema(ctx context.Context, pool *pgxpool.Pool) error {
 		)`,
 		`CREATE INDEX IF NOT EXISTS graph_edges_from ON graph_edges (namespace, from_id)`,
 		`CREATE INDEX IF NOT EXISTS graph_edges_to ON graph_edges (namespace, to_id)`,
+		// Lineage. Added in place so that existing tables upgrade; the GIN
+		// indexes answer the reverse lookup's containment query.
+		`ALTER TABLE graph_nodes ADD COLUMN IF NOT EXISTS derived_from jsonb NOT NULL DEFAULT '[]'`,
+		`ALTER TABLE graph_edges ADD COLUMN IF NOT EXISTS derived_from jsonb NOT NULL DEFAULT '[]'`,
+		`CREATE INDEX IF NOT EXISTS graph_nodes_derived_from ON graph_nodes USING gin (derived_from jsonb_path_ops)`,
+		`CREATE INDEX IF NOT EXISTS graph_edges_derived_from ON graph_edges USING gin (derived_from jsonb_path_ops)`,
 	}
 	for _, s := range stmts {
 		if _, err := pool.Exec(ctx, s); err != nil {
@@ -112,11 +120,12 @@ func (d *Driver) UpsertNodes(ctx context.Context, namespace string, nodes []grap
 			labels = []string{}
 		}
 		batch.Queue(`
-			INSERT INTO graph_nodes (namespace, id, labels, props, created_at)
-			     VALUES ($1, $2, $3, $4, COALESCE($5, now()))
+			INSERT INTO graph_nodes (namespace, id, labels, props, created_at, derived_from)
+			     VALUES ($1, $2, $3, $4, COALESCE($5, now()), $6::jsonb)
 			ON CONFLICT (namespace, id) DO UPDATE
-			  SET labels = EXCLUDED.labels, props = EXCLUDED.props`,
-			namespace, n.ID, labels, mustJSON(n.Props), nullTime(n.CreatedAt))
+			  SET labels = EXCLUDED.labels, props = EXCLUDED.props,
+			      derived_from = EXCLUDED.derived_from`,
+			namespace, n.ID, labels, mustJSON(n.Props), nullTime(n.CreatedAt), refsJSON(n.DerivedFrom))
 	}
 	return sendBatch(ctx, d.pool, batch, len(nodes))
 }
@@ -128,14 +137,15 @@ func (d *Driver) UpsertEdges(ctx context.Context, namespace string, edges []grap
 	batch := &pgx.Batch{}
 	for _, e := range edges {
 		batch.Queue(`
-			INSERT INTO graph_edges (namespace, id, type, from_id, to_id, props, created_at, valid_from, valid_to)
-			     VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, now()), $8, $9)
+			INSERT INTO graph_edges (namespace, id, type, from_id, to_id, props, created_at, valid_from, valid_to, derived_from)
+			     VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, now()), $8, $9, $10::jsonb)
 			ON CONFLICT (namespace, id) DO UPDATE
 			  SET type = EXCLUDED.type, from_id = EXCLUDED.from_id,
 			      to_id = EXCLUDED.to_id, props = EXCLUDED.props,
-			      valid_from = EXCLUDED.valid_from, valid_to = EXCLUDED.valid_to`,
+			      valid_from = EXCLUDED.valid_from, valid_to = EXCLUDED.valid_to,
+			      derived_from = EXCLUDED.derived_from`,
 			namespace, e.ID, e.Type, e.From, e.To, mustJSON(e.Props),
-			nullTime(e.CreatedAt), nullTime(e.ValidFrom), nullTime(e.ValidTo))
+			nullTime(e.CreatedAt), nullTime(e.ValidFrom), nullTime(e.ValidTo), refsJSON(e.DerivedFrom))
 	}
 	return sendBatch(ctx, d.pool, batch, len(edges))
 }
@@ -353,21 +363,64 @@ type rowQuerier interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
-func getNode(ctx context.Context, q rowQuerier, namespace, id string) (graph.Node, bool, error) {
+const (
+	nodeColumns = `id, labels, props, created_at, derived_from`
+	edgeColumns = `id, type, from_id, to_id, props, created_at, valid_from, valid_to, derived_from`
+)
+
+// scanNode reads nodeColumns.
+func scanNode(row pgx.Row) (graph.Node, error) {
 	var (
 		n     graph.Node
 		props []byte
+		refs  []byte
 	)
-	err := q.QueryRow(ctx,
-		`SELECT id, labels, props, created_at FROM graph_nodes WHERE namespace = $1 AND id = $2`,
-		namespace, id).Scan(&n.ID, &n.Labels, &props, &n.CreatedAt)
+	if err := row.Scan(&n.ID, &n.Labels, &props, &n.CreatedAt, &refs); err != nil {
+		return graph.Node{}, err
+	}
+	n.Props = unmarshalProps(props)
+	var err error
+	if n.DerivedFrom, err = parseRefs(refs); err != nil {
+		return graph.Node{}, fmt.Errorf("node %q: %w", n.ID, err)
+	}
+	return n, nil
+}
+
+// scanEdge reads edgeColumns.
+func scanEdge(row pgx.Row) (graph.Edge, error) {
+	var (
+		e         graph.Edge
+		props     []byte
+		refs      []byte
+		validFrom *time.Time
+		validTo   *time.Time
+	)
+	if err := row.Scan(&e.ID, &e.Type, &e.From, &e.To, &props, &e.CreatedAt, &validFrom, &validTo, &refs); err != nil {
+		return graph.Edge{}, err
+	}
+	e.Props = unmarshalProps(props)
+	if validFrom != nil {
+		e.ValidFrom = *validFrom
+	}
+	if validTo != nil {
+		e.ValidTo = *validTo
+	}
+	var err error
+	if e.DerivedFrom, err = parseRefs(refs); err != nil {
+		return graph.Edge{}, fmt.Errorf("edge %q: %w", e.ID, err)
+	}
+	return e, nil
+}
+
+func getNode(ctx context.Context, q rowQuerier, namespace, id string) (graph.Node, bool, error) {
+	n, err := scanNode(q.QueryRow(ctx,
+		`SELECT `+nodeColumns+` FROM graph_nodes WHERE namespace = $1 AND id = $2`, namespace, id))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return graph.Node{}, false, nil
 	}
 	if err != nil {
 		return graph.Node{}, false, fmt.Errorf("graph/postgres: get node: %w", err)
 	}
-	n.Props = unmarshalProps(props)
 	return n, true, nil
 }
 
@@ -377,24 +430,121 @@ func getNodes(ctx context.Context, q rowQuerier, namespace string, ids []string)
 		return out, nil
 	}
 	rows, err := q.Query(ctx,
-		`SELECT id, labels, props, created_at FROM graph_nodes WHERE namespace = $1 AND id = ANY($2)`,
-		namespace, ids)
+		`SELECT `+nodeColumns+` FROM graph_nodes WHERE namespace = $1 AND id = ANY($2)`, namespace, ids)
 	if err != nil {
 		return nil, fmt.Errorf("graph/postgres: get nodes: %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var (
-			n     graph.Node
-			props []byte
-		)
-		if err := rows.Scan(&n.ID, &n.Labels, &props, &n.CreatedAt); err != nil {
+		n, err := scanNode(rows)
+		if err != nil {
 			return nil, fmt.Errorf("graph/postgres: scan node: %w", err)
 		}
-		n.Props = unmarshalProps(props)
 		out[n.ID] = n
 	}
 	return out, rows.Err()
+}
+
+// derivedQuery builds a reverse-lineage read of table. The matches are found
+// first, as a materialized set, and paged afterwards: with the cursor, order or
+// limit in the same step, the planner may walk the primary key and test every
+// record for the reference.
+func derivedQuery(table, columns, namespace string, opts graph.DerivedOptions, extra func([]any) (string, []any)) (string, []any) {
+	// Containment on the identifying fields only, so any version or fragment of
+	// the source matches. The GIN index on derived_from can answer it.
+	target := lineage.Ref{Block: opts.Ref.Block, Namespace: opts.Ref.Namespace, ID: opts.Ref.ID}
+	conds := []string{"namespace = $1", "derived_from @> $2::jsonb"}
+	args := []any{namespace, refsJSON([]lineage.Ref{target})}
+	if extra != nil {
+		var cond string
+		cond, args = extra(args)
+		conds = append(conds, cond)
+	}
+	after := ""
+	if opts.StartAfter != "" {
+		args = append(args, opts.StartAfter)
+		after = fmt.Sprintf(` WHERE id COLLATE "C" > $%d`, len(args))
+	}
+	limit := ""
+	if opts.Limit > 0 {
+		args = append(args, int64(opts.Limit))
+		limit = fmt.Sprintf(" LIMIT $%d", len(args))
+	}
+	return fmt.Sprintf(`
+		WITH matched AS MATERIALIZED (SELECT id FROM %[1]s WHERE %[2]s),
+		     page AS (SELECT id FROM matched%[3]s ORDER BY id COLLATE "C"%[4]s)
+		SELECT %[5]s FROM %[1]s WHERE namespace = $1 AND id IN (SELECT id FROM page) ORDER BY id COLLATE "C"`,
+		table, strings.Join(conds, " AND "), after, limit, columns), args
+}
+
+// DerivedNodes returns the nodes derived from opts.Ref, in id order.
+func (d *Driver) DerivedNodes(ctx context.Context, namespace string, opts graph.DerivedOptions) ([]graph.Node, error) {
+	q, args := derivedQuery("graph_nodes", nodeColumns, namespace, opts, nil)
+	rows, err := d.pool.Query(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("graph/postgres: derived nodes: %w", err)
+	}
+	defer rows.Close()
+	var out []graph.Node
+	for rows.Next() {
+		n, err := scanNode(rows)
+		if err != nil {
+			return nil, fmt.Errorf("graph/postgres: derived nodes: %w", err)
+		}
+		out = append(out, n)
+	}
+	return out, rows.Err()
+}
+
+// DerivedEdges returns the edges derived from opts.Ref, in id order.
+func (d *Driver) DerivedEdges(ctx context.Context, namespace string, opts graph.DerivedOptions) ([]graph.Edge, error) {
+	var valid func([]any) (string, []any)
+	if !opts.IncludeInvalidated {
+		// The same rule as Edge.ValidAt, on the same clock as the other reads.
+		asOf := opts.AsOf
+		if asOf.IsZero() {
+			asOf = time.Now()
+		}
+		valid = func(args []any) (string, []any) {
+			args = append(args, asOf)
+			return fmt.Sprintf("(valid_from IS NULL OR valid_from <= $%[1]d) AND (valid_to IS NULL OR valid_to > $%[1]d)",
+				len(args)), args
+		}
+	}
+	q, args := derivedQuery("graph_edges", edgeColumns, namespace, opts, valid)
+	rows, err := d.pool.Query(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("graph/postgres: derived edges: %w", err)
+	}
+	defer rows.Close()
+	var out []graph.Edge
+	for rows.Next() {
+		e, err := scanEdge(rows)
+		if err != nil {
+			return nil, fmt.Errorf("graph/postgres: derived edges: %w", err)
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+func refsJSON(refs []lineage.Ref) []byte {
+	if len(refs) == 0 {
+		return []byte("[]")
+	}
+	b, _ := json.Marshal(refs) // strings only; cannot fail
+	return b
+}
+
+func parseRefs(b []byte) ([]lineage.Ref, error) {
+	var refs []lineage.Ref
+	if err := json.Unmarshal(b, &refs); err != nil {
+		return nil, fmt.Errorf("decode derived_from: %w", err)
+	}
+	if len(refs) == 0 {
+		return nil, nil
+	}
+	return refs, nil
 }
 
 func nodeExists(ctx context.Context, q rowQuerier, namespace, id string) (bool, error) {
@@ -422,8 +572,7 @@ func incidentEdges(ctx context.Context, q rowQuerier, namespace, nodeID string, 
 		pred = "(from_id = $2 OR to_id = $2)"
 	}
 	rows, err := q.Query(ctx, fmt.Sprintf(
-		`SELECT id, type, from_id, to_id, props, created_at, valid_from, valid_to
-		   FROM graph_edges WHERE namespace = $1 AND %s ORDER BY id`, pred),
+		`SELECT %s FROM graph_edges WHERE namespace = $1 AND %s ORDER BY id`, edgeColumns, pred),
 		namespace, nodeID)
 	if err != nil {
 		return nil, fmt.Errorf("graph/postgres: incident edges: %w", err)
@@ -431,21 +580,9 @@ func incidentEdges(ctx context.Context, q rowQuerier, namespace, nodeID string, 
 	defer rows.Close()
 	var out []graph.Edge
 	for rows.Next() {
-		var (
-			e         graph.Edge
-			props     []byte
-			validFrom *time.Time
-			validTo   *time.Time
-		)
-		if err := rows.Scan(&e.ID, &e.Type, &e.From, &e.To, &props, &e.CreatedAt, &validFrom, &validTo); err != nil {
+		e, err := scanEdge(rows)
+		if err != nil {
 			return nil, fmt.Errorf("graph/postgres: scan edge: %w", err)
-		}
-		e.Props = unmarshalProps(props)
-		if validFrom != nil {
-			e.ValidFrom = *validFrom
-		}
-		if validTo != nil {
-			e.ValidTo = *validTo
 		}
 		out = append(out, e)
 	}

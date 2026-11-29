@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"github.com/vibed-project/mindD/internal/lineage"
 )
 
 // ErrNotFound is returned by drivers when a record id is absent.
@@ -60,6 +62,11 @@ type Record struct {
 	URI         string
 	ContentType string
 	Modality    Modality
+
+	// DerivedFrom names what this record was derived from. Drivers store and
+	// return it, and answer ListDerived from it. It survives invalidation and
+	// soft deletion.
+	DerivedFrom []lineage.Ref
 }
 
 // Modality is the kind of content a record was made from. The values are
@@ -163,6 +170,24 @@ type ScanOptions struct {
 	IncludeInvalidated bool
 }
 
+// ListDerivedOptions controls a ListDerived call. Tenant, AsOf and
+// IncludeInvalidated mean the same as in SearchOptions.
+type ListDerivedOptions struct {
+	Tenant string
+	// Ref is the source. Records match on its block, namespace and id.
+	Ref lineage.Ref
+	// StartAfter is an exclusive lower bound on id, in byte order.
+	StartAfter string
+	// Limit caps the number of records. 0 = unbounded.
+	Limit uint32
+	// IDsOnly returns records holding their id alone.
+	IDsOnly            bool
+	IncludePayload     bool
+	IncludeVector      bool
+	AsOf               time.Time
+	IncludeInvalidated bool
+}
+
 // DeleteOptions controls a Delete call.
 type DeleteOptions struct {
 	// Tenant scopes the delete so a tenant can only remove its own record with
@@ -214,6 +239,9 @@ type Driver interface {
 	// Scan calls yield for each visible record in ascending byte order of id.
 	// It stops and returns yield's error if yield fails.
 	Scan(ctx context.Context, opts ScanOptions, yield func(Record) error) error
+	// ListDerived returns the visible records whose DerivedFrom names opts.Ref,
+	// in ascending byte order of id.
+	ListDerived(ctx context.Context, opts ListDerivedOptions) ([]Record, error)
 	Delete(ctx context.Context, id string, opts DeleteOptions) (existed bool, err error)
 	// Expire applies opts.Action to at most opts.MaxRows records matching
 	// opts.Filter, returning the number affected (ADR-0003, U3).

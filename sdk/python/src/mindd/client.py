@@ -23,6 +23,7 @@ from google.protobuf import duration_pb2 as _duration_pb2
 from google.protobuf import timestamp_pb2 as _timestamp_pb2
 
 from ._auth import CapabilityInterceptor
+from .common.v1 import common_pb2
 from .kv.v1 import kv_pb2, kv_pb2_grpc
 from .episodic.v1 import episodic_pb2, episodic_pb2_grpc
 from .semantic.v1 import semantic_pb2, semantic_pb2_grpc
@@ -344,6 +345,26 @@ class _Semantic:
             req.as_of.CopyFrom(ts)
         return iter(self._stub.Scan(req))
 
+    def list_derived(
+        self, namespace: str, ref: common_pb2.Ref, *, limit: int = 0,
+        page_token: str = "", include_records: bool = False,
+        include_payload: bool = False, include_vector: bool = False,
+        as_of: Optional[_dt.datetime] = None, include_invalidated: bool = False,
+    ) -> semantic_pb2.ListDerivedResponse:
+        """One page of the records whose ``derived_from`` names ``ref``, matched
+        on block, namespace and id. Pass ``next_page_token`` back as
+        ``page_token`` until it is empty. Needs the ``semantic.search`` op.
+        """
+        req = semantic_pb2.ListDerivedRequest(
+            namespace=namespace, ref=ref, limit=limit, page_token=page_token,
+            include_records=include_records, include_payload=include_payload,
+            include_vector=include_vector, include_invalidated=include_invalidated,
+        )
+        ts = _to_timestamp(as_of)
+        if ts is not None:
+            req.as_of.CopyFrom(ts)
+        return self._stub.ListDerived(req)
+
     def delete(self, namespace: str, id: str, *, hard: bool = False) -> bool:
         """Delete a record. Default is a soft delete (tombstone, still visible
         via ``include_invalidated``); pass ``hard=True`` to remove it entirely.
@@ -528,6 +549,25 @@ class _Graph:
         if ts is not None:
             req.as_of.CopyFrom(ts)
         return self._stub.Traverse(req)
+
+    def list_derived(
+        self, namespace: str, ref: common_pb2.Ref, *, limit: int = 0,
+        page_token: str = "", include_records: bool = False,
+        as_of: Optional[_dt.datetime] = None, include_invalidated: bool = False,
+    ) -> graph_pb2.ListDerivedResponse:
+        """One page of the nodes and edges whose ``derived_from`` names ``ref``.
+        ``limit`` bounds both together; all nodes come before any edge. Pass
+        ``next_page_token`` back as ``page_token`` until it is empty.
+        ``as_of`` and ``include_invalidated`` apply to edges.
+        """
+        req = graph_pb2.ListDerivedRequest(
+            namespace=namespace, ref=ref, limit=limit, page_token=page_token,
+            include_records=include_records, include_invalidated=include_invalidated,
+        )
+        ts = _to_timestamp(as_of)
+        if ts is not None:
+            req.as_of.CopyFrom(ts)
+        return self._stub.ListDerived(req)
 
     def delete_node(self, namespace: str, id: str, *, cascade: bool = False) -> bool:
         return self._stub.DeleteNode(graph_pb2.DeleteNodeRequest(

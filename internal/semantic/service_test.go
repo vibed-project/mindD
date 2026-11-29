@@ -15,8 +15,10 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
 
+	commonv1 "github.com/vibed-project/mindD/gen/mindd/common/v1"
 	semanticv1 "github.com/vibed-project/mindD/gen/mindd/semantic/v1"
 	"github.com/vibed-project/mindD/internal/auth"
+	"github.com/vibed-project/mindD/internal/lineage"
 	"github.com/vibed-project/mindD/internal/semantic"
 	memdrv "github.com/vibed-project/mindD/internal/semantic/drivers/memory"
 	"github.com/vibed-project/mindD/internal/semantic/embedder"
@@ -243,10 +245,11 @@ func TestService_DocumentReads_TenantIsolation(t *testing.T) {
 	}
 	acme, beta := tenant("acme"), tenant("beta")
 	ctx := context.Background()
+	source := &commonv1.Ref{Block: "artifact", Namespace: "blobs", Id: "same"}
 	for name, c := range map[string]semanticv1.SemanticClient{"acme": acme, "beta": beta} {
 		_, err := c.Upsert(ctx, &semanticv1.UpsertRequest{Namespace: "notes", Records: []*semanticv1.Record{
-			{Id: "shared", DocId: "doc", Content: name},
-			{Id: name + "-only", DocId: "doc", Content: name},
+			{Id: "shared", DocId: "doc", Content: name, DerivedFrom: []*commonv1.Ref{source}},
+			{Id: name + "-only", DocId: "doc", Content: name, DerivedFrom: []*commonv1.Ref{source}},
 		}})
 		require.NoError(t, err)
 	}
@@ -276,6 +279,14 @@ func TestService_DocumentReads_TenantIsolation(t *testing.T) {
 	require.Len(t, multi.GetRecords(), 1)
 	assert.Equal(t, "acme", multi.GetRecords()[0].GetContent())
 	assert.Equal(t, map[string]string{"shared": "acme", "acme-only": "acme"}, contents(acme))
+	listed, err := acme.ListDerived(ctx, &semanticv1.ListDerivedRequest{
+		Namespace: "notes", Ref: source, IncludeRecords: true, IncludeInvalidated: true,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"acme-only", "shared"}, listed.GetIds())
+	for _, r := range listed.GetRecords() {
+		assert.Equal(t, "acme", r.GetContent())
+	}
 
 	resp, err := acme.Expire(ctx, &semanticv1.ExpireRequest{
 		Namespace: "notes", DocId: "doc", Action: semanticv1.ExpireAction_EXPIRE_ACTION_HARD_DELETE, MaxRows: 10,
@@ -283,4 +294,79 @@ func TestService_DocumentReads_TenantIsolation(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, uint64(2), resp.GetAffected())
 	assert.Equal(t, map[string]string{"shared": "beta", "beta-only": "beta"}, contents(beta))
+}
+
+func TestService_ListDerived(t *testing.T) {
+	c := newTestServer(t, fullScope())
+	ctx := context.Background()
+	ref := &commonv1.Ref{Block: "artifact", Namespace: "blobs", Id: "report", Fragment: "page=1"}
+	var recs []*semanticv1.Record
+	for _, id := range []string{"c", "a", "e", "b", "d"} {
+		recs = append(recs, &semanticv1.Record{Id: id, Content: id, DerivedFrom: []*commonv1.Ref{ref}})
+	}
+	recs = append(recs, &semanticv1.Record{Id: "unrelated", Content: "x"})
+	_, err := c.Upsert(ctx, &semanticv1.UpsertRequest{Namespace: "notes", Records: recs})
+	require.NoError(t, err)
+	target := &commonv1.Ref{Block: "artifact", Namespace: "blobs", Id: "report"}
+
+	// limit 5 matches exactly: no token may promise a page that is not there.
+	for limit, wantPages := range map[uint32]int{0: 1, 1: 5, 2: 3, 4: 2, 5: 1, 6: 1} {
+		for _, includeRecords := range []bool{false, true} {
+			var ids []string
+			token, pages := "", 0
+			for {
+				resp, err := c.ListDerived(ctx, &semanticv1.ListDerivedRequest{
+					Namespace: "notes", Ref: target, Limit: limit, PageToken: token, IncludeRecords: includeRecords,
+				})
+				require.NoError(t, err)
+				pages++
+				require.LessOrEqual(t, pages, 10, "paging does not terminate")
+				ids = append(ids, resp.GetIds()...)
+				if includeRecords {
+					require.Len(t, resp.GetRecords(), len(resp.GetIds()))
+					for i, r := range resp.GetRecords() {
+						assert.Equal(t, resp.GetIds()[i], r.GetId(), "records align with ids")
+						require.Len(t, r.GetDerivedFrom(), 1)
+						assert.Equal(t, "page=1", r.GetDerivedFrom()[0].GetFragment())
+					}
+				} else {
+					assert.Empty(t, resp.GetRecords())
+				}
+				if token = resp.GetNextPageToken(); token == "" {
+					break
+				}
+			}
+			assert.Equal(t, []string{"a", "b", "c", "d", "e"}, ids, "limit %d", limit)
+			assert.Equal(t, wantPages, pages, "limit %d", limit)
+		}
+	}
+
+	for name, req := range map[string]*semanticv1.ListDerivedRequest{
+		"no ref":          {Namespace: "notes"},
+		"bad block":       {Namespace: "notes", Ref: &commonv1.Ref{Block: "lease", Namespace: "n", Id: "i"}},
+		"bad token":       {Namespace: "notes", Ref: target, PageToken: "!"},
+		"foreign section": {Namespace: "notes", Ref: target, PageToken: lineage.PageToken('n', "a")},
+	} {
+		_, err := c.ListDerived(ctx, req)
+		assert.Equal(t, codes.InvalidArgument, status.Code(err), "%s: %v", name, err)
+	}
+}
+
+// The server caps a page whatever the caller asks for.
+func TestService_ListDerived_Cap(t *testing.T) {
+	c := newTestServer(t, fullScope())
+	ctx := context.Background()
+	ref := &commonv1.Ref{Block: "artifact", Namespace: "blobs", Id: "big"}
+	recs := make([]*semanticv1.Record, lineage.MaxPageSize+1)
+	for i := range recs {
+		recs[i] = &semanticv1.Record{Content: "x", DerivedFrom: []*commonv1.Ref{ref}}
+	}
+	_, err := c.Upsert(ctx, &semanticv1.UpsertRequest{Namespace: "notes", Records: recs})
+	require.NoError(t, err)
+	for limit, want := range map[uint32]uint32{0: lineage.DefaultPageSize, 1_000_000: lineage.MaxPageSize} {
+		resp, err := c.ListDerived(ctx, &semanticv1.ListDerivedRequest{Namespace: "notes", Ref: ref, Limit: limit})
+		require.NoError(t, err)
+		assert.Len(t, resp.GetIds(), int(want), "limit %d", limit)
+		assert.NotEmpty(t, resp.GetNextPageToken())
+	}
 }

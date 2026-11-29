@@ -25,10 +25,10 @@ minor versions.
 - Wire definitions for lineage and documents: `mindd.common.v1.Ref`,
   `derived_from` on semantic records, graph nodes and edges, episodic events and
   artifacts, document fields on semantic records, and the `Get`, `MultiGet`,
-  `Scan` and `ListDerived` RPCs. Lineage is **not implemented yet:**
-  `ListDerived` answers `Unimplemented`, and so does any request that sets
-  `derived_from`, so that nothing is silently ignored. Earlier servers ignore
-  the new fields without an error: an `Expire` restricted only by `doc_id` can
+  `Scan` and `ListDerived` RPCs. On episodic events and artifacts,
+  `derived_from` is **not implemented yet:** a request that sets it is refused
+  with `Unimplemented`, so that nothing is silently ignored. Earlier servers
+  ignore the new fields without an error: an `Expire` restricted only by `doc_id` can
   reach records outside the document, so restrict its `filter` as well.
 - Semantic documents: `Get`, `MultiGet` and `Scan`; the `doc_id`,
   `chunk_index`, `uri`, `content_type` and `modality` record fields; `doc_id` on
@@ -37,6 +37,15 @@ minor versions.
   columns and two indexes at startup. Building the indexes on a large table
   delays that start and blocks writes to it meanwhile. Drivers written outside
   this repository must add `Get` and `Scan`.
+- Lineage for semantic records and graph nodes and edges: `derived_from` is
+  stored and returned, and `Semantic/ListDerived` and `Graph/ListDerived` list
+  what names a source, in pages. `internal/lineage` holds the reference type.
+  Both drivers of each block implement it, and the Python and TypeScript
+  clients wrap the lookups. Postgres adds a `derived_from` column and a GIN
+  index to each semantic table, `graph_nodes` and `graph_edges` at startup.
+  Building the indexes on large tables delays that start and blocks writes to
+  them meanwhile. Drivers written outside this repository must add
+  `ListDerived` (semantic), or `DerivedNodes` and `DerivedEdges` (graph).
 
 ### Changed
 

@@ -89,6 +89,21 @@ test("semantic: documents (get / multiGet / scan / expire by docId)", async () =
   assert.equal((await m.semantic.get("notes", ids[0])).found, false);
 });
 
+test("lineage: derivedFrom and listDerived in semantic and graph", async () => {
+  const run = `lin-${Date.now()}`;
+  const source = { block: "artifact", namespace: "blobs", id: run };
+  const part = { ...source, fragment: "page=1" };
+  await m.semantic.upsert("notes", [{ id: `${run}-c1`, content: "one", derivedFrom: [part] }]);
+  await m.graph.upsertNodes("knowledge", [{ id: `${run}-n`, derivedFrom: [part] }]);
+  const chunks = await m.semantic.listDerived("notes", source, { includeRecords: true });
+  assert.deepEqual(chunks.ids, [`${run}-c1`]);
+  assert.equal(chunks.records[0].derivedFrom[0].fragment, "page=1");
+  assert.equal(chunks.nextPageToken, "");
+  const graph = await m.graph.listDerived("knowledge", source);
+  assert.deepEqual(graph.nodeIds, [`${run}-n`]);
+  assert.deepEqual(graph.edgeIds, []);
+});
+
 test("artifact: put / get / stat (client-stream + server-stream)", async () => {
   const payload = enc.encode("x".repeat(200_000)); // spans multiple 64 KiB chunks
   const ref = await m.artifact.put("blobs", payload, { contentType: "application/octet-stream" });

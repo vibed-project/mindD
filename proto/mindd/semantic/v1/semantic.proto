@@ -74,8 +74,9 @@ message Record {
   // (0 = "must not exist yet"); otherwise the RPC fails FailedPrecondition.
   optional uint64 if_version = 13;
   // Tag 14 is left free for access labels.
-  // derived_from: what this record was derived from. At most 16. Not stored
-  // yet: an Upsert that sets it is rejected with Unimplemented.
+  // derived_from: what this record was derived from. At most 16, each naming a
+  // block, namespace and id. Stored and returned in order, never followed. An
+  // Upsert replaces the list.
   repeated mindd.common.v1.Ref derived_from = 15;
   // doc_id: the document this record is a part of. Empty if it is not part of
   // one.
@@ -306,7 +307,8 @@ message ListDerivedRequest {
   string namespace = 1;
   // Matched on block, namespace and id. version and fragment are ignored.
   mindd.common.v1.Ref ref = 2;
-  // 0 = server default. Hard-capped server-side.
+  // 0 = server default (100). Hard-capped at 1000. Ids are listed in ascending
+  // order.
   uint32 limit = 3;
   // next_page_token of the previous response; empty for the first page.
   string page_token = 4;

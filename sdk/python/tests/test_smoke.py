@@ -81,6 +81,24 @@ def test_semantic_documents(client):
     assert not client.semantic.get("notes", ids[0]).found
 
 
+def test_lineage(client):
+    from mindd.common.v1 import common_pb2
+    from mindd.graph.v1 import graph_pb2
+    from mindd.semantic.v1 import semantic_pb2
+    run = uuid.uuid4().hex
+    source = common_pb2.Ref(block="artifact", namespace="blobs", id=f"src-{run}")
+    part = common_pb2.Ref(block="artifact", namespace="blobs", id=f"src-{run}", fragment="page=1")
+    client.semantic.upsert("notes", [
+        semantic_pb2.Record(id=f"{run}-c1", content="one", derived_from=[part]),
+    ])
+    client.graph.upsert_nodes("knowledge", [graph_pb2.Node(id=f"{run}-n", derived_from=[part])])
+    chunks = client.semantic.list_derived("notes", source, include_records=True)
+    assert list(chunks.ids) == [f"{run}-c1"] and not chunks.next_page_token
+    assert chunks.records[0].derived_from[0].fragment == "page=1"
+    nodes = client.graph.list_derived("knowledge", source)
+    assert list(nodes.node_ids) == [f"{run}-n"] and not nodes.edge_ids
+
+
 def test_artifact_roundtrip(client):
     rid = f"smoke-{uuid.uuid4()}"
     payload = os.urandom(2048)

@@ -10,6 +10,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/vibed-project/mindD/internal/auth"
+	"github.com/vibed-project/mindD/internal/lineage"
 
 	graphv1 "github.com/vibed-project/mindD/gen/mindd/graph/v1"
 )
@@ -79,15 +80,16 @@ func (s *Service) UpsertNodes(ctx context.Context, req *graphv1.UpsertNodesReque
 		if n.GetId() == "" {
 			return nil, status.Errorf(codes.InvalidArgument, "nodes[%d]: id required", i)
 		}
-		// Refused rather than dropped, until the field is stored.
-		if len(n.GetDerivedFrom()) > 0 {
-			return nil, status.Error(codes.Unimplemented, "Node.derived_from is not implemented by this server")
+		derivedFrom, err := lineage.ListFromProto(n.GetDerivedFrom())
+		if err != nil {
+			return nil, status.Errorf(codes.InvalidArgument, "nodes[%d].%v", i, err)
 		}
 		nodes[i] = Node{
-			ID:        n.GetId(),
-			Labels:    n.GetLabels(),
-			Props:     n.GetProps(),
-			CreatedAt: tsToTime(n.GetCreatedAt()),
+			ID:          n.GetId(),
+			Labels:      n.GetLabels(),
+			Props:       n.GetProps(),
+			CreatedAt:   tsToTime(n.GetCreatedAt()),
+			DerivedFrom: derivedFrom,
 		}
 		ids[i] = n.GetId()
 	}
@@ -109,8 +111,9 @@ func (s *Service) UpsertEdges(ctx context.Context, req *graphv1.UpsertEdgesReque
 		if e.GetId() == "" || e.GetType() == "" || e.GetFrom() == "" || e.GetTo() == "" {
 			return nil, status.Errorf(codes.InvalidArgument, "edges[%d]: id, type, from, to are all required", i)
 		}
-		if len(e.GetDerivedFrom()) > 0 {
-			return nil, status.Error(codes.Unimplemented, "Edge.derived_from is not implemented by this server")
+		derivedFrom, err := lineage.ListFromProto(e.GetDerivedFrom())
+		if err != nil {
+			return nil, status.Errorf(codes.InvalidArgument, "edges[%d].%v", i, err)
 		}
 		edges[i] = Edge{
 			ID:        e.GetId(),
@@ -121,6 +124,8 @@ func (s *Service) UpsertEdges(ctx context.Context, req *graphv1.UpsertEdgesReque
 			CreatedAt: tsToTime(e.GetCreatedAt()),
 			ValidFrom: tsToTime(e.GetValidFrom()),
 			ValidTo:   tsToTime(e.GetValidTo()),
+
+			DerivedFrom: derivedFrom,
 		}
 		ids[i] = e.GetId()
 	}
@@ -200,6 +205,85 @@ func (s *Service) Traverse(ctx context.Context, req *graphv1.TraverseRequest) (*
 	return &graphv1.Subgraph{Nodes: nodesToProto(sub.Nodes), Edges: edgesToProto(sub.Edges)}, nil
 }
 
+// Page-token sections of Graph/ListDerived: all matching nodes come before any
+// matching edge.
+const (
+	derivedNodePage = 'n'
+	derivedEdgePage = 'e'
+)
+
+func (s *Service) ListDerived(ctx context.Context, req *graphv1.ListDerivedRequest) (*graphv1.ListDerivedResponse, error) {
+	ref := lineage.FromProto(req.GetRef())
+	if err := ref.Validate(); err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "ref: %v", err)
+	}
+	section, startAfter := byte(derivedNodePage), ""
+	if token := req.GetPageToken(); token != "" {
+		kind, last, err := lineage.ParsePageToken(token)
+		if err != nil || (kind != derivedNodePage && kind != derivedEdgePage) {
+			return nil, status.Error(codes.InvalidArgument, lineage.ErrPageToken.Error())
+		}
+		section, startAfter = kind, last
+	}
+	d, ns, err := s.resolve(ctx, req.GetNamespace(), auth.OpGraphQuery)
+	if err != nil {
+		return nil, err
+	}
+
+	// limit bounds nodes and edges together. Each read asks for one more than
+	// there is room for, to learn whether another page follows.
+	limit := int(lineage.PageSize(req.GetLimit()))
+	opts := DerivedOptions{
+		Ref:                ref,
+		StartAfter:         startAfter,
+		AsOf:               tsToTime(req.GetAsOf()),
+		IncludeInvalidated: req.GetIncludeInvalidated(),
+	}
+	var (
+		nodes []Node
+		edges []Edge
+		next  string
+	)
+	if section == derivedNodePage {
+		opts.Limit = uint32(limit) + 1 // #nosec G115 -- capped by PageSize
+		if nodes, err = d.DerivedNodes(ctx, ns, opts); err != nil {
+			return nil, status.Errorf(codes.Internal, "list derived nodes: %v", err)
+		}
+		if len(nodes) > limit {
+			nodes = nodes[:limit]
+			next = lineage.PageToken(derivedNodePage, nodes[limit-1].ID)
+		}
+		opts.StartAfter = "" // the edges start from the beginning
+	}
+	if next == "" {
+		room := limit - len(nodes)
+		opts.Limit = uint32(room) + 1 // #nosec G115 -- 0 <= room <= limit
+		if edges, err = d.DerivedEdges(ctx, ns, opts); err != nil {
+			return nil, status.Errorf(codes.Internal, "list derived edges: %v", err)
+		}
+		if len(edges) > room {
+			edges = edges[:room]
+			last := "" // the nodes filled the page: no edge sent yet
+			if room > 0 {
+				last = edges[room-1].ID
+			}
+			next = lineage.PageToken(derivedEdgePage, last)
+		}
+	}
+
+	resp := &graphv1.ListDerivedResponse{NextPageToken: next}
+	for _, n := range nodes {
+		resp.NodeIds = append(resp.NodeIds, n.ID)
+	}
+	for _, e := range edges {
+		resp.EdgeIds = append(resp.EdgeIds, e.ID)
+	}
+	if req.GetIncludeRecords() {
+		resp.Nodes, resp.Edges = nodesToProto(nodes), edgesToProto(edges)
+	}
+	return resp, nil
+}
+
 func (s *Service) DeleteNode(ctx context.Context, req *graphv1.DeleteNodeRequest) (*graphv1.DeleteNodeResponse, error) {
 	if req.GetId() == "" {
 		return nil, status.Error(codes.InvalidArgument, "id required")
@@ -264,7 +348,7 @@ func tsToTime(ts *timestamppb.Timestamp) time.Time {
 }
 
 func nodeToProto(n Node) *graphv1.Node {
-	out := &graphv1.Node{Id: n.ID, Labels: n.Labels, Props: n.Props}
+	out := &graphv1.Node{Id: n.ID, Labels: n.Labels, Props: n.Props, DerivedFrom: lineage.ListToProto(n.DerivedFrom)}
 	if !n.CreatedAt.IsZero() {
 		out.CreatedAt = timestamppb.New(n.CreatedAt)
 	}
@@ -272,7 +356,10 @@ func nodeToProto(n Node) *graphv1.Node {
 }
 
 func edgeToProto(e Edge) *graphv1.Edge {
-	out := &graphv1.Edge{Id: e.ID, Type: e.Type, From: e.From, To: e.To, Props: e.Props}
+	out := &graphv1.Edge{
+		Id: e.ID, Type: e.Type, From: e.From, To: e.To, Props: e.Props,
+		DerivedFrom: lineage.ListToProto(e.DerivedFrom),
+	}
 	if !e.CreatedAt.IsZero() {
 		out.CreatedAt = timestamppb.New(e.CreatedAt)
 	}
