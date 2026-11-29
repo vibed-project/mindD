@@ -134,6 +134,9 @@ jobs:
         with:
           # Keep in step with the buf version in README.md.
           version: "1.75.0"
+          # Without a token the action's GitHub API lookups share the runner
+          # IP's anonymous rate limit, which turned main red (run 46286440892).
+          github_token: ${{ github.token }}
       - run: buf lint
       - run: buf format --diff --exit-code
       - name: buf breaking
