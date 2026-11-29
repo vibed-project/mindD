@@ -21,7 +21,7 @@ DOCKER_IMAGE   ?= mindd
 DOCKER_TAG     ?= $(VERSION)
 HELM_CHART     := deploy/helm/mindd
 
-.PHONY: all build server mindctl proto test lint run-dev tidy clean \
+.PHONY: all build server mindctl proto test lint boundary run-dev tidy clean \
         docker docker-multiarch helm-lint helm-template docs-dev docs-build docs-clean
 
 all: build
@@ -57,6 +57,10 @@ test-integration:
 lint:
 	@which golangci-lint >/dev/null 2>&1 || { echo "golangci-lint not installed"; exit 1; }
 	golangci-lint run
+
+# Context-plane packages must not import sidecar internals (ADR-0004).
+boundary:
+	./scripts/check-import-boundary.sh
 
 run-dev: server
 	$(SERVER_BIN) --config configs/example.yaml
