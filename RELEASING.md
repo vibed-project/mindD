@@ -25,18 +25,40 @@ On PyPI, add a *pending* Trusted Publisher (Account → Publishing) matching:
 Repeat on [TestPyPI](https://test.pypi.org/) with environment `testpypi` if you
 want to rehearse (see below).
 
-Optionally create GitHub Environments named `pypi` and `testpypi`
-(Settings → Environments) to add approval gates.
+Then create the GitHub Environments `pypi` and `testpypi` (Settings →
+Environments) **before the first release**. A workflow that names an
+environment that doesn't exist creates it with no protection, so configure:
 
-### npm (automation token + provenance)
+- **Required reviewers:** the maintainers who may release.
+- **Deployment branches and tags:** selected tags only, pattern
+  `python-sdk-v*`.
 
-1. Ensure the `@mindd` scope/org exists on npm and the release account is a
-   publisher for it.
-2. Create an **Automation** access token (or a Granular token scoped to publish
-   `@mindd/*`) and add it as the repository secret **`NPM_TOKEN`**
-   (Settings → Secrets and variables → Actions).
-3. Provenance is already wired (`publishConfig.provenance` + `id-token: write`);
-   it needs no extra secret, just the OIDC permission the workflow grants.
+### npm (Trusted Publishing — no stored token)
+
+The TypeScript workflow authenticates with OIDC as well, so there's **no npm
+token to store**. npm can only attach a Trusted Publisher to a package that
+already exists, so the very first version is published by hand once:
+
+1. Ensure the `@mindd` scope/org exists on npm and your account can publish to
+   it (with 2FA).
+2. **First release only:** check out the tag and publish from your machine:
+   ```bash
+   git checkout typescript-sdk-v0.1.0
+   cd sdk/typescript && npm ci && npm run build && npm test
+   npm publish --access public
+   ```
+3. On npmjs.com → `@mindd/client` → Settings → **Trusted Publisher**, add
+   GitHub Actions with:
+   - **Organization or user:** `vibed-project` · **Repository:** `mindD`
+   - **Workflow filename:** `release-typescript-sdk.yml`
+   - **Environment:** `npm`
+4. In the same settings, set **Publishing access** to require 2FA and
+   disallow tokens, so only the workflow (or a 2FA human) can publish.
+5. Create the GitHub Environment `npm` with required reviewers and a
+   `typescript-sdk-v*` tag rule, as for PyPI above.
+
+Every later release goes through the workflow. Trusted publishing attaches
+build provenance automatically.
 
 ## Cutting a release
 
@@ -49,8 +71,10 @@ Optionally create GitHub Environments named `pypi` and `testpypi`
    git tag python-sdk-v0.1.0      # or typescript-sdk-v0.1.0
    git push origin python-sdk-v0.1.0
    ```
-3. The workflow builds, checks, and publishes. It also uploads the built
-   artifact (sdist+wheel / tarball) to the run for inspection.
+3. The workflow checks that the tag matches the manifest version, runs the
+   SDK tests, builds, and waits for an environment reviewer before it
+   publishes. It also uploads the built artifact (sdist+wheel / tarball) to
+   the run for inspection.
 
 ## Rehearsing without publishing
 
