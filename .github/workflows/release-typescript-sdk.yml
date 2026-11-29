@@ -1,10 +1,12 @@
 name: Release TypeScript SDK
 
 # Publishes sdk/typescript (@mindd/client) to npm on a `typescript-sdk-v*`
-# tag. Publishes with provenance (the `id-token: write` permission signs a
-# build-provenance attestation). Auth uses an npm automation token in the
-# `NPM_TOKEN` secret (see RELEASING.md). `workflow_dispatch` with dry_run=true
-# runs everything except the publish for a rehearsal.
+# tag. Uses npm Trusted Publishing (OIDC): no npm token is stored; the publish
+# job's `id-token: write` lets npm mint a short-lived credential once a
+# Trusted Publisher is configured for this repo + workflow + the `npm`
+# environment (see RELEASING.md). Trusted publishing also attaches build
+# provenance. `workflow_dispatch` with dry_run=true runs everything except the
+# publish for a rehearsal.
 on:
   push:
     tags:
@@ -20,12 +22,9 @@ permissions:
   contents: read
 
 jobs:
-  publish:
-    name: build + publish to npm
+  build:
+    name: build + test + pack
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write # provenance attestation
     defaults:
       run:
         working-directory: sdk/typescript
@@ -34,18 +33,52 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-          registry-url: "https://registry.npmjs.org"
+          cache: npm
+          cache-dependency-path: sdk/typescript/package-lock.json
+      - name: tag matches package.json version
+        if: ${{ github.event_name == 'push' }}
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          want="${TAG#typescript-sdk-v}"
+          have="$(node -p "require('./package.json').version")"
+          if [ "$want" != "$have" ]; then
+            echo "::error::tag $TAG does not match package.json version $have"
+            exit 1
+          fi
       - run: npm ci
       - run: npm run build
       - run: npm test
-      - name: pack (always, as a build artifact)
+      - name: pack
         run: npm pack
       - uses: actions/upload-artifact@v4
         with:
           name: typescript-sdk-tarball
           path: sdk/typescript/*.tgz
+          if-no-files-found: error
+
+  publish:
+    name: publish to npm
+    needs: build
+    if: ${{ github.event_name == 'push' || inputs.dry_run == false }}
+    runs-on: ubuntu-latest
+    # Give the environment required reviewers and a `typescript-sdk-v*` tag
+    # rule (Settings → Environments → npm); the Trusted Publisher names it.
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # npm Trusted Publishing (OIDC) + provenance
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+      # Trusted publishing needs npm >= 11.5.1; Node 22 bundles npm 10.
+      - run: npm install -g npm@^11.5.1
+      - uses: actions/download-artifact@v4
+        with:
+          name: typescript-sdk-tarball
+          path: dist/
+      # Publishes exactly the tarball the build job tested.
       - name: publish
-        if: ${{ github.event_name == 'push' || inputs.dry_run == false }}
-        run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish dist/*.tgz --provenance --access public
