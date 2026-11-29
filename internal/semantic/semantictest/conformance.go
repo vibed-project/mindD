@@ -49,6 +49,7 @@ func RunConformance(t *testing.T, h Harness) {
 		{"Lifecycle_UpsertResurrects", testLifecycleUpsertResurrects},
 		{"Supersedes_Invalidates", testSupersedesInvalidates},
 		{"Expire_ByFilter", testExpireByFilter},
+		{"Expire_EmptyFilter", testExpireEmptyFilter},
 		{"Versioning", testVersioning},
 		{"TenantIsolation", testTenantIsolation},
 	}
@@ -550,6 +551,29 @@ func testExpireByFilter(t *testing.T, h Harness) {
 	})
 	require.NoError(t, err)
 	assert.Empty(t, hits, "hard-deleted rows must be gone even with include_invalidated")
+}
+
+// testExpireEmptyFilter checks that no filter means every record, whether or
+// not it carries metadata.
+func testExpireEmptyFilter(t *testing.T, h Harness) {
+	for name, filter := range map[string]map[string]string{"nil": nil, "empty": {}} {
+		t.Run(name, func(t *testing.T) {
+			d := h.New(t, Dim)
+			ctx := context.Background()
+			require.NoError(t, d.Upsert(ctx, []semantic.Record{
+				{ID: "bare", Vector: axisVector(0)},
+				{ID: "empty", Vector: axisVector(0), Metadata: map[string]string{}},
+				{ID: "tagged", Vector: axisVector(0), Metadata: map[string]string{"k": "v"}},
+			}))
+			for _, action := range []semantic.ExpireAction{
+				semantic.ExpireInvalidate, semantic.ExpireSoftDelete, semantic.ExpireHardDelete,
+			} {
+				affected, err := d.Expire(ctx, semantic.ExpireOptions{Filter: filter, Action: action, MaxRows: 10})
+				require.NoError(t, err)
+				assert.Equal(t, uint64(3), affected, "action %d", action)
+			}
+		})
+	}
 }
 
 // testVersioning checks the monotonic per-id version counter and the if_version

@@ -545,35 +545,43 @@ func (d *Driver) Delete(ctx context.Context, id string, opts semantic.DeleteOpti
 }
 
 func (d *Driver) Expire(ctx context.Context, opts semantic.ExpireOptions) (uint64, error) {
-	// Reuse the same metadata @> jsonb predicate as Search; {} matches all.
 	// A bounded subselect caps the affected set (max_rows), so the whole
 	// operation is one localized statement (ADR-0003, U3).
 	// Both the outer statement and the bounded subselect are tenant-scoped: ids
 	// can collide across tenants, so id IN (…) alone could touch another
 	// tenant's row.
+	//
+	// No filter must mean no metadata condition: records written without
+	// metadata hold JSON null, which does not contain '{}', and a nil filter
+	// encodes as null, which contains nothing else.
+	match := "tenant = $1"
+	args := []any{opts.Tenant, int32(opts.MaxRows)}
+	if len(opts.Filter) > 0 {
+		args = append(args, mustMarshalFilter(opts.Filter))
+		match += " AND metadata @> $3::jsonb"
+	}
 	var stmt string
 	switch opts.Action {
 	case semantic.ExpireInvalidate:
 		stmt = `UPDATE %[1]s SET valid_to = now()
-		         WHERE tenant = $3 AND id IN (SELECT id FROM %[1]s
-		                       WHERE tenant = $3 AND metadata @> $1::jsonb AND deleted_at IS NULL
+		         WHERE tenant = $1 AND id IN (SELECT id FROM %[1]s
+		                       WHERE %[2]s AND deleted_at IS NULL
 		                         AND (valid_to IS NULL OR valid_to > now())
 		                       LIMIT $2)`
 	case semantic.ExpireSoftDelete:
 		stmt = `UPDATE %[1]s SET deleted_at = now()
-		         WHERE tenant = $3 AND id IN (SELECT id FROM %[1]s
-		                       WHERE tenant = $3 AND metadata @> $1::jsonb AND deleted_at IS NULL
+		         WHERE tenant = $1 AND id IN (SELECT id FROM %[1]s
+		                       WHERE %[2]s AND deleted_at IS NULL
 		                       LIMIT $2)`
 	case semantic.ExpireHardDelete:
 		stmt = `DELETE FROM %[1]s
-		         WHERE tenant = $3 AND id IN (SELECT id FROM %[1]s
-		                       WHERE tenant = $3 AND metadata @> $1::jsonb
+		         WHERE tenant = $1 AND id IN (SELECT id FROM %[1]s
+		                       WHERE %[2]s
 		                       LIMIT $2)`
 	default:
 		return 0, fmt.Errorf("semantic/postgres: unknown expire action %d", opts.Action)
 	}
-	ct, err := d.pool.Exec(ctx, fmt.Sprintf(stmt, d.tableName),
-		mustMarshalFilter(opts.Filter), int32(opts.MaxRows), opts.Tenant)
+	ct, err := d.pool.Exec(ctx, fmt.Sprintf(stmt, d.tableName, match), args...)
 	if err != nil {
 		return 0, fmt.Errorf("semantic/postgres: expire: %w", err)
 	}

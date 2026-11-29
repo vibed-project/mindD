@@ -37,6 +37,11 @@ minor versions.
 
 ### Fixed
 
+- `Semantic/Expire` with no filter now matches every record on Postgres, as
+  documented and as the memory driver does. It used to match **only records
+  written without metadata**. A request without a filter, which used to change
+  fewer records or none, can now change up to `max_rows` of any, including by
+  hard delete. Check any such caller before upgrading.
 - `make proto-python` used the newest protobuf plugin, which raised the
   runtime the generated stubs require above the minimum that
   `sdk/python/pyproject.toml` declares.
