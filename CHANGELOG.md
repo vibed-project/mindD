@@ -15,6 +15,10 @@ minor versions.
   outside the sidecar.
 - CI rejects incompatible proto changes, stale generated stubs, RPCs with no
   policy mapping, and context-plane imports of sidecar internals.
+- Tokens accept a block wildcard: `kv.*` grants every op in the `kv` block.
+- The `semantic.get` and `semantic.scan` ops, reserved for upcoming RPCs. A
+  verb-only grant (`get`, `scan`) does not match them; they need the dotted
+  form, `semantic.*` or `*`. Verb-only grants of existing ops are unchanged.
 
 ### Changed
 

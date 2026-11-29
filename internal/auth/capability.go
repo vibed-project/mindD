@@ -8,8 +8,7 @@ import (
 )
 
 // Op identifies an operation on a building block. Form: "<block>.<verb>",
-// e.g. "kv.get", "kv.put". Verb-only forms ("get", "put", ...) on a token's
-// allowed_ops are interpreted as matching any block.
+// e.g. "kv.get", "kv.put". See PermitsOp for how a token's allowed ops match.
 type Op string
 
 const (
@@ -27,6 +26,10 @@ const (
 	OpSemanticSearch Op = "semantic.search"
 	OpSemanticDelete Op = "semantic.delete"
 	OpSemanticExpire Op = "semantic.expire"
+	// OpSemanticGet and OpSemanticScan read records by id and by enumeration.
+	// A verb-only grant does not match them; see qualifiedOnly.
+	OpSemanticGet  Op = "semantic.get"
+	OpSemanticScan Op = "semantic.scan"
 
 	OpArtifactPut    Op = "artifact.put"
 	OpArtifactGet    Op = "artifact.get"
@@ -92,17 +95,27 @@ func matchNamespace(pattern, target string) bool {
 	return false
 }
 
-// PermitsOp reports whether the capability is allowed to perform op.
-// Tokens may list a fully-qualified op ("kv.put") or a verb-only form
-// ("put") that matches any block.
+// qualifiedOnly lists the ops that a verb-only grant never matches. A token
+// issued with "get,scan" before one of these ops existed was not meant to reach
+// it. Every op added from here on belongs in this list.
+var qualifiedOnly = map[Op]bool{
+	OpSemanticGet:  true,
+	OpSemanticScan: true,
+}
+
+// PermitsOp reports whether the capability is allowed to perform op. A token
+// grants it with the fully-qualified op ("kv.put"), a block wildcard ("kv.*")
+// or "*". For ops outside qualifiedOnly, the verb alone ("put") also grants it,
+// in every block that has that verb.
 func (c *Capability) PermitsOp(op Op) bool {
 	full := string(op)
-	verb := full
-	if i := strings.IndexByte(full, '.'); i >= 0 {
-		verb = full[i+1:]
-	}
+	block, verb, _ := strings.Cut(full, ".")
+	wildcard := block + ".*"
 	for _, a := range c.Scope.AllowedOps {
-		if a == "*" || a == full || a == verb {
+		if a == "*" || a == full || a == wildcard {
+			return true
+		}
+		if a == verb && !qualifiedOnly[op] {
 			return true
 		}
 	}

@@ -136,7 +136,9 @@ Mirror `internal/kv/`, then wire it in:
 1. Add `proto/mindd/<block>/v1/<block>.proto`, run `make proto`.
 2. Create `internal/<block>/`: `driver.go`, `registry.go`, `service.go`,
    `drivers/<name>/`, `<block>test/conformance.go`.
-3. Add op constants to `internal/auth/capability.go` (`Op<Block>*`).
+3. Add op constants to `internal/auth/capability.go` (`Op<Block>*`). A new op,
+   in a new block or an existing one, also goes in `qualifiedOnly`, so that
+   verb-only grants on existing tokens do not reach it.
 4. Map each gRPC method → op in `internal/interceptor/policy.go` (`methodToOp`).
    A test in `internal/server` fails for any method left unmapped; add the new
    registry to its `Deps`.
