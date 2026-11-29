@@ -55,6 +55,32 @@ def test_semantic_upsert_search(client):
     client.semantic.delete("notes", rid)
 
 
+def test_semantic_documents(client):
+    from mindd.semantic.v1 import semantic_pb2
+    doc = f"doc-{uuid.uuid4()}"
+    ids = [f"{doc}#r1#0", f"{doc}#r1#1"]
+    meta = {"doc_id": doc, "doc_rev": "r1"}
+    client.semantic.upsert("notes", [
+        semantic_pb2.Record(id=ids[0], content="first", doc_id=doc, metadata=meta),
+        semantic_pb2.Record(id=ids[1], content="second", doc_id=doc, chunk_index=1,
+                            modality=semantic_pb2.MODALITY_IMAGE, metadata=meta),
+    ])
+    one = client.semantic.get("notes", ids[0])
+    assert one.found and one.record.modality == semantic_pb2.MODALITY_TEXT
+    many = client.semantic.multi_get("notes", [ids[1], "absent", ids[0]])
+    assert [r.id for r in many] == [ids[1], ids[0]]
+    assert [r.id for r in client.semantic.scan("notes", doc_id=doc)] == ids
+    hits = client.semantic.search(
+        "notes", query_text="second", doc_id=doc, modalities=[semantic_pb2.MODALITY_IMAGE],
+    )
+    assert [h.record.id for h in hits] == [ids[1]]
+    assert client.semantic.expire(
+        "notes", doc_id=doc, filter=meta,
+        action=semantic_pb2.EXPIRE_ACTION_INVALIDATE, max_rows=10,
+    ) == 2
+    assert not client.semantic.get("notes", ids[0]).found
+
+
 def test_artifact_roundtrip(client):
     rid = f"smoke-{uuid.uuid4()}"
     payload = os.urandom(2048)

@@ -2,6 +2,8 @@ package semantic_test
 
 import (
 	"context"
+	"errors"
+	"io"
 	"net"
 	"testing"
 
@@ -31,9 +33,21 @@ func newTestServer(t *testing.T, cap *auth.Capability) semanticv1.SemanticClient
 
 	reg := semantic.NewRegistry()
 	require.NoError(t, reg.Bind("notes", semantic.BoundNamespace{Driver: drv, Embedder: emb}))
+	t.Cleanup(func() { _ = reg.Close() })
 
-	svc := semantic.NewService(reg, false)
+	return serve(t, semantic.NewService(reg, false), cap)
+}
 
+type capStream struct {
+	grpc.ServerStream
+	ctx context.Context
+}
+
+func (s capStream) Context() context.Context { return s.ctx }
+
+// serve runs svc behind a connection whose every call carries cap.
+func serve(t *testing.T, svc *semantic.Service, cap *auth.Capability) semanticv1.SemanticClient {
+	t.Helper()
 	inject := func(ctx context.Context) context.Context {
 		if cap == nil {
 			return ctx
@@ -45,6 +59,9 @@ func newTestServer(t *testing.T, cap *auth.Capability) semanticv1.SemanticClient
 		grpc.UnaryInterceptor(func(ctx context.Context, req any, _ *grpc.UnaryServerInfo, h grpc.UnaryHandler) (any, error) {
 			return h(inject(ctx), req)
 		}),
+		grpc.StreamInterceptor(func(srv any, ss grpc.ServerStream, _ *grpc.StreamServerInfo, h grpc.StreamHandler) error {
+			return h(srv, capStream{ServerStream: ss, ctx: inject(ss.Context())})
+		}),
 	)
 	semanticv1.RegisterSemanticServer(srv, svc)
 
@@ -52,7 +69,6 @@ func newTestServer(t *testing.T, cap *auth.Capability) semanticv1.SemanticClient
 	go func() { _ = srv.Serve(lis) }()
 	t.Cleanup(func() {
 		srv.GracefulStop()
-		_ = reg.Close()
 	})
 
 	conn, err := grpc.NewClient("passthrough:bufnet",
@@ -206,4 +222,65 @@ func TestService_Upsert_DimMismatch(t *testing.T) {
 	})
 	require.Error(t, err)
 	assert.Equal(t, codes.InvalidArgument, status.Code(err))
+}
+
+// With isolation on, every read and the document-scoped Expire must be limited
+// to the caller's tenant, even when ids and document ids collide.
+func TestService_DocumentReads_TenantIsolation(t *testing.T) {
+	emb, err := embedder.NewFake(embedder.FakeOptions{Dimensions: testDim})
+	require.NoError(t, err)
+	drv, err := memdrv.New(memdrv.Options{Dimensions: testDim})
+	require.NoError(t, err)
+	reg := semantic.NewRegistry()
+	require.NoError(t, reg.Bind("notes", semantic.BoundNamespace{Driver: drv, Embedder: emb}))
+	t.Cleanup(func() { _ = reg.Close() })
+	svc := semantic.NewService(reg, true)
+
+	tenant := func(name string) semanticv1.SemanticClient {
+		cap := fullScope()
+		cap.Scope.Tenant = name
+		return serve(t, svc, cap)
+	}
+	acme, beta := tenant("acme"), tenant("beta")
+	ctx := context.Background()
+	for name, c := range map[string]semanticv1.SemanticClient{"acme": acme, "beta": beta} {
+		_, err := c.Upsert(ctx, &semanticv1.UpsertRequest{Namespace: "notes", Records: []*semanticv1.Record{
+			{Id: "shared", DocId: "doc", Content: name},
+			{Id: name + "-only", DocId: "doc", Content: name},
+		}})
+		require.NoError(t, err)
+	}
+
+	contents := func(c semanticv1.SemanticClient) map[string]string {
+		stream, err := c.Scan(ctx, &semanticv1.ScanRequest{Namespace: "notes", DocId: "doc"})
+		require.NoError(t, err)
+		out := map[string]string{}
+		for {
+			r, err := stream.Recv()
+			if errors.Is(err, io.EOF) {
+				return out
+			}
+			require.NoError(t, err)
+			out[r.GetId()] = r.GetContent()
+		}
+	}
+
+	got, err := acme.Get(ctx, &semanticv1.GetRequest{Namespace: "notes", Id: "shared"})
+	require.NoError(t, err)
+	assert.Equal(t, "acme", got.GetRecord().GetContent())
+	got, err = acme.Get(ctx, &semanticv1.GetRequest{Namespace: "notes", Id: "beta-only", IncludeInvalidated: true})
+	require.NoError(t, err)
+	assert.False(t, got.GetFound())
+	multi, err := acme.MultiGet(ctx, &semanticv1.MultiGetRequest{Namespace: "notes", Ids: []string{"shared", "beta-only"}})
+	require.NoError(t, err)
+	require.Len(t, multi.GetRecords(), 1)
+	assert.Equal(t, "acme", multi.GetRecords()[0].GetContent())
+	assert.Equal(t, map[string]string{"shared": "acme", "acme-only": "acme"}, contents(acme))
+
+	resp, err := acme.Expire(ctx, &semanticv1.ExpireRequest{
+		Namespace: "notes", DocId: "doc", Action: semanticv1.ExpireAction_EXPIRE_ACTION_HARD_DELETE, MaxRows: 10,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, uint64(2), resp.GetAffected())
+	assert.Equal(t, map[string]string{"shared": "beta", "beta-only": "beta"}, contents(beta))
 }

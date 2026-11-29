@@ -52,6 +52,14 @@ func RunConformance(t *testing.T, h Harness) {
 		{"Expire_EmptyFilter", testExpireEmptyFilter},
 		{"Versioning", testVersioning},
 		{"TenantIsolation", testTenantIsolation},
+		{"DocumentFields", testDocumentFields},
+		{"Upsert_KeepsCreatedAt", testUpsertKeepsCreatedAt},
+		{"Get", testGet},
+		{"Scan_OrderAndPaging", testScanOrderAndPaging},
+		{"Reads_Lifecycle", testReadsLifecycle},
+		{"Reads_TenantIsolation", testReadsTenantIsolation},
+		{"Search_DocumentAndModality", testSearchDocumentAndModality},
+		{"Expire_ByDocument", testExpireByDocument},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) { tc.fn(t, h) })

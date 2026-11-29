@@ -224,7 +224,9 @@ class _Semantic:
         """Upsert records. The response carries the assigned ``ids`` and the new
         per-id ``versions`` (aligned with ids). Lifecycle fields
         (``valid_from``/``valid_to``/``deleted_at``/``supersedes``/``source``/
-        ``if_version``) are set directly on each ``semantic_pb2.Record``.
+        ``if_version``) and document fields (``doc_id``/``chunk_index``/``uri``/
+        ``content_type``/``modality``) are set directly on each
+        ``semantic_pb2.Record``.
         """
         return self._stub.Upsert(semantic_pb2.UpsertRequest(
             namespace=namespace, records=list(records),
@@ -241,11 +243,16 @@ class _Semantic:
         rerank_candidate_k: int = 0,
         include_payload: bool = False, include_vector: bool = False,
         as_of: Optional[_dt.datetime] = None, include_invalidated: bool = False,
-        ids_only: bool = False,
+        ids_only: bool = False, doc_id: str = "",
+        modalities: Optional[Iterable["semantic_pb2.Modality.ValueType"]] = None,
     ) -> List[semantic_pb2.Hit]:
         """Search a namespace. By default only records live and valid *now* are
         returned; pass ``as_of`` for point-in-time recall or
         ``include_invalidated=True`` to also see tombstoned/expired records.
+
+        ``doc_id`` restricts the search to one document's records and
+        ``modalities`` to records of any of the given kinds
+        (``semantic_pb2.MODALITY_TEXT``, ``_IMAGE``, …).
 
         ``filter`` is exact-match; ``predicates`` adds ranges and set membership
         (``semantic_pb2.FieldPredicate`` with ``PREDICATE_OP_GT``/``_IN``/…),
@@ -266,6 +273,7 @@ class _Semantic:
             mode=mode, rerank_candidate_k=rerank_candidate_k,
             include_payload=include_payload, include_vector=include_vector,
             include_invalidated=include_invalidated, ids_only=ids_only,
+            doc_id=doc_id, modalities=list(modalities or []),
         )
         if query_vector is not None:
             req.query_vector.extend(query_vector)
@@ -280,6 +288,62 @@ class _Semantic:
             req.created_before.CopyFrom(cb)
         return list(self._stub.Search(req).hits)
 
+    def get(
+        self, namespace: str, id: str, *,
+        include_payload: bool = False, include_vector: bool = False,
+        as_of: Optional[_dt.datetime] = None, include_invalidated: bool = False,
+    ) -> semantic_pb2.GetResponse:
+        """Read one record by id; check ``found``. Visibility matches
+        :meth:`search`. Needs the ``semantic.get`` op.
+        """
+        req = semantic_pb2.GetRequest(
+            namespace=namespace, id=id, include_payload=include_payload,
+            include_vector=include_vector, include_invalidated=include_invalidated,
+        )
+        ts = _to_timestamp(as_of)
+        if ts is not None:
+            req.as_of.CopyFrom(ts)
+        return self._stub.Get(req)
+
+    def multi_get(
+        self, namespace: str, ids: Iterable[str], *,
+        include_payload: bool = False, include_vector: bool = False,
+        as_of: Optional[_dt.datetime] = None, include_invalidated: bool = False,
+    ) -> List[semantic_pb2.Record]:
+        """Read up to 256 records by id. Records that are missing or not visible
+        are omitted and repeats are deduplicated; results follow the order of
+        ``ids``. Needs the ``semantic.get`` op.
+        """
+        req = semantic_pb2.MultiGetRequest(
+            namespace=namespace, ids=list(ids), include_payload=include_payload,
+            include_vector=include_vector, include_invalidated=include_invalidated,
+        )
+        ts = _to_timestamp(as_of)
+        if ts is not None:
+            req.as_of.CopyFrom(ts)
+        return list(self._stub.MultiGet(req).records)
+
+    def scan(
+        self, namespace: str, *, start_after: str = "", limit: int = 0,
+        doc_id: str = "", include_payload: bool = False,
+        include_vector: bool = False, as_of: Optional[_dt.datetime] = None,
+        include_invalidated: bool = False,
+    ) -> Iterator[semantic_pb2.Record]:
+        """Stream records in ascending (byte) order of id. ``start_after`` is an
+        exclusive resume cursor; ``limit`` caps the page (0 = unbounded).
+        ``doc_id`` selects one document, still ordered by id, not by
+        ``chunk_index``. Needs the ``semantic.scan`` op.
+        """
+        req = semantic_pb2.ScanRequest(
+            namespace=namespace, start_after=start_after, limit=limit,
+            doc_id=doc_id, include_payload=include_payload,
+            include_vector=include_vector, include_invalidated=include_invalidated,
+        )
+        ts = _to_timestamp(as_of)
+        if ts is not None:
+            req.as_of.CopyFrom(ts)
+        return iter(self._stub.Scan(req))
+
     def delete(self, namespace: str, id: str, *, hard: bool = False) -> bool:
         """Delete a record. Default is a soft delete (tombstone, still visible
         via ``include_invalidated``); pass ``hard=True`` to remove it entirely.
@@ -291,17 +355,20 @@ class _Semantic:
     def expire(
         self, namespace: str, *,
         action: "semantic_pb2.ExpireAction.ValueType", max_rows: int,
-        filter: Optional[Mapping[str, str]] = None,
+        filter: Optional[Mapping[str, str]] = None, doc_id: str = "",
     ) -> int:
         """Apply a bounded lifecycle action to every record matching ``filter``
-        (empty matches all), in one server-side operation. ``action`` is a
+        (empty matches all) and ``doc_id`` (if set), in one server-side operation.
+
+        A server older than the ``doc_id`` field ignores it. Where one may be
+        reached, also restrict ``filter`` to the same document. ``action`` is a
         ``semantic_pb2.ExpireAction`` value (``EXPIRE_ACTION_INVALIDATE`` /
         ``_SOFT_DELETE`` / ``_HARD_DELETE``); ``max_rows`` caps the affected set
         and is required. Returns the number of records affected.
         """
         return self._stub.Expire(semantic_pb2.ExpireRequest(
             namespace=namespace, filter=dict(filter or {}),
-            action=action, max_rows=max_rows,
+            action=action, max_rows=max_rows, doc_id=doc_id,
         )).affected
 
 

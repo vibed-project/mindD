@@ -3,6 +3,7 @@ package semantic
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"google.golang.org/grpc/codes"
@@ -17,6 +18,9 @@ import (
 const Block = "semantic"
 
 const defaultTopK = 10
+
+// maxMultiGetIDs bounds one MultiGet.
+const maxMultiGetIDs = 256
 
 // Service implements the generated SemanticServer.
 type Service struct {
@@ -57,9 +61,12 @@ func (s *Service) Upsert(ctx context.Context, req *semanticv1.UpsertRequest) (*s
 		return nil, err
 	}
 	pbRecs := req.GetRecords()
-	for _, r := range pbRecs {
+	for i, r := range pbRecs {
 		if err := checkRecordFields(r); err != nil {
 			return nil, err
+		}
+		if _, ok := modalityFromProto(r.GetModality()); !ok {
+			return nil, status.Errorf(codes.InvalidArgument, "records[%d]: unknown modality %d", i, r.GetModality())
 		}
 	}
 	if len(pbRecs) == 0 {
@@ -108,6 +115,7 @@ func (s *Service) Upsert(ctx context.Context, req *semanticv1.UpsertRequest) (*s
 
 	recs := make([]Record, len(pbRecs))
 	for i, r := range pbRecs {
+		modality, _ := modalityFromProto(r.GetModality()) // validated above
 		recs[i] = Record{
 			Tenant:     tenant,
 			ID:         r.GetId(),
@@ -121,6 +129,12 @@ func (s *Service) Upsert(ctx context.Context, req *semanticv1.UpsertRequest) (*s
 			Supersedes: r.GetSupersedes(),
 			Source:     r.GetSource(),
 			IfVersion:  r.IfVersion,
+
+			DocID:       r.GetDocId(),
+			ChunkIndex:  r.GetChunkIndex(),
+			URI:         r.GetUri(),
+			ContentType: r.GetContentType(),
+			Modality:    modality.OrText(),
 		}
 	}
 	for j, idx := range toEmbedIdx {
@@ -153,8 +167,10 @@ func (s *Service) Search(ctx context.Context, req *semanticv1.SearchRequest) (*s
 		return nil, err
 	}
 
-	if err := checkSearchFields(req); err != nil {
-		return nil, err
+	// Validated before anything is embedded.
+	modalities, err := modalityFilterFromProto(req.GetModalities())
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "%v", err)
 	}
 
 	mode := searchModeFromProto(req.GetMode())
@@ -229,6 +245,8 @@ func (s *Service) Search(ctx context.Context, req *semanticv1.SearchRequest) (*s
 		AsOf:               tsToTime(req.GetAsOf()),
 		IncludeInvalidated: req.GetIncludeInvalidated(),
 		IDsOnly:            req.GetIdsOnly(),
+		DocID:              req.GetDocId(),
+		Modalities:         modalities,
 	})
 	s.instr.backend(ctx, auth.OpSemanticSearch, req.GetNamespace(), time.Since(searchStart))
 	if err != nil {
@@ -278,13 +296,11 @@ func (s *Service) Expire(ctx context.Context, req *semanticv1.ExpireRequest) (*s
 	if err != nil {
 		return nil, err
 	}
-	if err := checkExpireFields(req); err != nil {
-		return nil, err
-	}
 	expStart := time.Now()
 	affected, err := b.Driver.Expire(ctx, ExpireOptions{
 		Tenant:  tenant,
 		Filter:  req.GetFilter(),
+		DocID:   req.GetDocId(),
 		Action:  action,
 		MaxRows: req.GetMaxRows(),
 	})
@@ -294,6 +310,163 @@ func (s *Service) Expire(ctx context.Context, req *semanticv1.ExpireRequest) (*s
 	}
 	s.instr.result(ctx, auth.OpSemanticExpire, req.GetNamespace(), int(affected))
 	return &semanticv1.ExpireResponse{Affected: affected}, nil
+}
+
+func (s *Service) Get(ctx context.Context, req *semanticv1.GetRequest) (*semanticv1.GetResponse, error) {
+	if req.GetId() == "" {
+		return nil, status.Error(codes.InvalidArgument, "id required")
+	}
+	b, tenant, err := s.resolve(ctx, req.GetNamespace(), auth.OpSemanticGet)
+	if err != nil {
+		return nil, err
+	}
+	recs, err := s.get(ctx, b, req.GetNamespace(), []string{req.GetId()}, GetOptions{
+		Tenant:             tenant,
+		IncludePayload:     req.GetIncludePayload(),
+		IncludeVector:      req.GetIncludeVector(),
+		AsOf:               tsToTime(req.GetAsOf()),
+		IncludeInvalidated: req.GetIncludeInvalidated(),
+	})
+	if err != nil {
+		return nil, err
+	}
+	if len(recs) == 0 {
+		return &semanticv1.GetResponse{}, nil
+	}
+	return &semanticv1.GetResponse{Found: true, Record: recordToProto(recs[0])}, nil
+}
+
+func (s *Service) MultiGet(ctx context.Context, req *semanticv1.MultiGetRequest) (*semanticv1.MultiGetResponse, error) {
+	ids := req.GetIds()
+	if len(ids) > maxMultiGetIDs {
+		return nil, status.Errorf(codes.InvalidArgument, "at most %d ids per request, got %d", maxMultiGetIDs, len(ids))
+	}
+	for i, id := range ids {
+		if id == "" {
+			return nil, status.Errorf(codes.InvalidArgument, "ids[%d] is empty", i)
+		}
+	}
+	b, tenant, err := s.resolve(ctx, req.GetNamespace(), auth.OpSemanticGet)
+	if err != nil {
+		return nil, err
+	}
+	if len(ids) == 0 {
+		return &semanticv1.MultiGetResponse{}, nil
+	}
+	recs, err := s.get(ctx, b, req.GetNamespace(), ids, GetOptions{
+		Tenant:             tenant,
+		IncludePayload:     req.GetIncludePayload(),
+		IncludeVector:      req.GetIncludeVector(),
+		AsOf:               tsToTime(req.GetAsOf()),
+		IncludeInvalidated: req.GetIncludeInvalidated(),
+	})
+	if err != nil {
+		return nil, err
+	}
+	resp := &semanticv1.MultiGetResponse{Records: make([]*semanticv1.Record, len(recs))}
+	for i, r := range recs {
+		resp.Records[i] = recordToProto(r)
+	}
+	return resp, nil
+}
+
+// get is the instrumented driver read behind Get and MultiGet.
+func (s *Service) get(ctx context.Context, b BoundNamespace, namespace string, ids []string, opts GetOptions) ([]Record, error) {
+	start := time.Now()
+	recs, err := b.Driver.Get(ctx, ids, opts)
+	s.instr.backend(ctx, auth.OpSemanticGet, namespace, time.Since(start))
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "get: %v", err)
+	}
+	s.instr.result(ctx, auth.OpSemanticGet, namespace, len(recs))
+	return recs, nil
+}
+
+func (s *Service) Scan(req *semanticv1.ScanRequest, stream semanticv1.Semantic_ScanServer) error {
+	ctx := stream.Context()
+	b, tenant, err := s.resolve(ctx, req.GetNamespace(), auth.OpSemanticScan)
+	if err != nil {
+		return err
+	}
+	// The driver call lasts as long as the client takes to read, so it is not
+	// recorded as backend latency.
+	var sent int
+	var sendErr error
+	err = b.Driver.Scan(ctx, ScanOptions{
+		Tenant:             tenant,
+		StartAfter:         req.GetStartAfter(),
+		Limit:              req.GetLimit(),
+		DocID:              req.GetDocId(),
+		IncludePayload:     req.GetIncludePayload(),
+		IncludeVector:      req.GetIncludeVector(),
+		AsOf:               tsToTime(req.GetAsOf()),
+		IncludeInvalidated: req.GetIncludeInvalidated(),
+	}, func(r Record) error {
+		if sendErr = stream.Send(recordToProto(r)); sendErr != nil {
+			return sendErr
+		}
+		sent++
+		return nil
+	})
+	s.instr.result(ctx, auth.OpSemanticScan, req.GetNamespace(), sent)
+	switch {
+	case sendErr != nil:
+		return sendErr
+	case ctx.Err() != nil:
+		return status.FromContextError(ctx.Err()).Err()
+	case err != nil:
+		return status.Errorf(codes.Internal, "scan: %v", err)
+	}
+	return nil
+}
+
+// modalityFromProto maps the wire enum, keeping unspecified as is and
+// reporting false for a value this server does not know.
+func modalityFromProto(m semanticv1.Modality) (Modality, bool) {
+	switch m {
+	case semanticv1.Modality_MODALITY_UNSPECIFIED:
+		return ModalityUnspecified, true
+	case semanticv1.Modality_MODALITY_TEXT:
+		return ModalityText, true
+	case semanticv1.Modality_MODALITY_IMAGE:
+		return ModalityImage, true
+	case semanticv1.Modality_MODALITY_AUDIO:
+		return ModalityAudio, true
+	case semanticv1.Modality_MODALITY_STRUCTURED:
+		return ModalityStructured, true
+	default:
+		return ModalityUnspecified, false
+	}
+}
+
+func modalityToProto(m Modality) semanticv1.Modality {
+	switch m {
+	case ModalityImage:
+		return semanticv1.Modality_MODALITY_IMAGE
+	case ModalityAudio:
+		return semanticv1.Modality_MODALITY_AUDIO
+	case ModalityStructured:
+		return semanticv1.Modality_MODALITY_STRUCTURED
+	default:
+		return semanticv1.Modality_MODALITY_TEXT
+	}
+}
+
+// modalityFilterFromProto converts SearchRequest.modalities. Unspecified is
+// rejected: in a filter it could mean "text" or "any".
+func modalityFilterFromProto(pb []semanticv1.Modality) ([]Modality, error) {
+	if len(pb) == 0 {
+		return nil, nil
+	}
+	out := make([]Modality, len(pb))
+	for i, p := range pb {
+		m, ok := modalityFromProto(p)
+		if !ok || m == ModalityUnspecified {
+			return nil, fmt.Errorf("modalities[%d]: unknown or unspecified modality %d", i, p)
+		}
+		out[i] = m
+	}
+	return out, nil
 }
 
 // expireActionFromProto maps the wire enum to the driver action, reporting
@@ -334,6 +507,14 @@ func recordToProto(r Record) *semanticv1.Record {
 	out.Supersedes = r.Supersedes
 	out.Source = r.Source
 	out.Version = r.Version
+	// An ids_only hit carries the id alone, so it gets no modality either.
+	out.DocId = r.DocID
+	out.ChunkIndex = r.ChunkIndex
+	out.Uri = r.URI
+	out.ContentType = r.ContentType
+	if r.Modality != ModalityUnspecified {
+		out.Modality = modalityToProto(r.Modality)
+	}
 	return out
 }
 

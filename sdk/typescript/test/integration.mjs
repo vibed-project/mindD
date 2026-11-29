@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { MindD } from "../dist/index.js";
+import { ExpireAction, MindD, Modality } from "../dist/index.js";
 
 const addr = process.env.MINDD_ADDR ?? "127.0.0.1:7777";
 const token = process.env.MINDD_TOKEN;
@@ -58,6 +58,35 @@ test("semantic: upsert / search (fake embedder)", async () => {
   const hits = await m.semantic.search("notes", { queryText: "apple", topK: 2 });
   assert.ok(hits.length >= 1, "expected at least one hit");
   assert.equal(hits[0].record?.id, "a", `top hit was ${hits[0].record?.id}`);
+});
+
+test("semantic: documents (get / multiGet / scan / expire by docId)", async () => {
+  const docId = `doc-${Date.now()}`;
+  const ids = [`${docId}#r1#0`, `${docId}#r1#1`];
+  await m.semantic.upsert("notes", [
+    { id: ids[0], content: "first", docId, metadata: { doc_id: docId, doc_rev: "r1" } },
+    { id: ids[1], content: "second", docId, chunkIndex: 1, modality: Modality.IMAGE,
+      metadata: { doc_id: docId, doc_rev: "r1" } },
+  ]);
+  const one = await m.semantic.get("notes", ids[0]);
+  assert.equal(one.found, true);
+  assert.equal(one.record?.modality, Modality.TEXT);
+  const many = await m.semantic.multiGet("notes", [ids[1], "absent", ids[0]]);
+  assert.deepEqual(many.map((r) => r.id), [ids[1], ids[0]]);
+  const scanned = [];
+  for await (const r of m.semantic.scan("notes", { docId })) {
+    scanned.push(r.id);
+  }
+  assert.deepEqual(scanned, ids);
+  const hits = await m.semantic.search("notes", {
+    queryText: "second", docId, modalities: [Modality.IMAGE],
+  });
+  assert.deepEqual(hits.map((h) => h.record?.id), [ids[1]]);
+  const affected = await m.semantic.expire("notes", {
+    docId, filter: { doc_id: docId, doc_rev: "r1" }, action: ExpireAction.INVALIDATE, maxRows: 10,
+  });
+  assert.equal(affected, 2n);
+  assert.equal((await m.semantic.get("notes", ids[0])).found, false);
 });
 
 test("artifact: put / get / stat (client-stream + server-stream)", async () => {

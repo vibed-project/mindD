@@ -11,6 +11,8 @@ export type {
   SemanticSearchOptions,
   SemanticExpireOptions,
   SemanticRecordInput,
+  SemanticGetOptions,
+  SemanticScanOptions,
   FieldPredicateInput,
   ArtifactPutOptions,
   ArtifactGetOptions,
@@ -25,7 +27,7 @@ export type {
 export { capabilityInterceptor, CAPABILITY_HEADER } from "./auth.js";
 
 // Enums (runtime values).
-export { SearchMode, PredicateOp, ExpireAction } from "./gen/mindd/semantic/v1/semantic_pb.js";
+export { SearchMode, PredicateOp, ExpireAction, Modality } from "./gen/mindd/semantic/v1/semantic_pb.js";
 // Episodic Expire has its own action enum, aliased to avoid colliding with the
 // semantic one above.
 export { ExpireAction as EpisodicExpireAction } from "./gen/mindd/episodic/v1/episodic_pb.js";
@@ -41,6 +43,7 @@ export type {
 export type { Event } from "./gen/mindd/episodic/v1/episodic_pb.js";
 export type {
   Record as SemanticRecord,
+  GetResponse as SemanticGetResponse,
   Hit,
   FieldPredicate,
   UpsertResponse,

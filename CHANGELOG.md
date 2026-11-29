@@ -16,7 +16,7 @@ minor versions.
 - CI rejects incompatible proto changes, stale generated stubs, RPCs with no
   policy mapping, and context-plane imports of sidecar internals.
 - Tokens accept a block wildcard: `kv.*` grants every op in the `kv` block.
-- The `semantic.get` and `semantic.scan` ops, reserved for upcoming RPCs. A
+- The `semantic.get` and `semantic.scan` ops, for the new reads by id. A
   verb-only grant (`get`, `scan`) does not match them; they need the dotted
   form, `semantic.*` or `*`. Verb-only grants of existing ops are unchanged.
 - A Go client, `pkg/client`, with token sources, per-call tokens, stream and
@@ -25,10 +25,18 @@ minor versions.
 - Wire definitions for lineage and documents: `mindd.common.v1.Ref`,
   `derived_from` on semantic records, graph nodes and edges, episodic events and
   artifacts, document fields on semantic records, and the `Get`, `MultiGet`,
-  `Scan` and `ListDerived` RPCs. **Not implemented yet:** the new RPCs answer
-  `Unimplemented`, and so does any request that sets one of the new fields, so
-  that nothing is silently ignored. Earlier servers do ignore them: an `Expire`
-  restricted only by `doc_id` would match their whole namespace.
+  `Scan` and `ListDerived` RPCs. Lineage is **not implemented yet:**
+  `ListDerived` answers `Unimplemented`, and so does any request that sets
+  `derived_from`, so that nothing is silently ignored. Earlier servers ignore
+  the new fields without an error: an `Expire` restricted only by `doc_id` can
+  reach records outside the document, so restrict its `filter` as well.
+- Semantic documents: `Get`, `MultiGet` and `Scan`; the `doc_id`,
+  `chunk_index`, `uri`, `content_type` and `modality` record fields; `doc_id` on
+  `Search` and `Expire`; and `modalities` on `Search`. Both drivers implement
+  them, and the Python, TypeScript and Go clients wrap them. Postgres adds the
+  columns and two indexes at startup. Building the indexes on a large table
+  delays that start and blocks writes to it meanwhile. Drivers written outside
+  this repository must add `Get` and `Scan`.
 
 ### Changed
 
@@ -42,6 +50,8 @@ minor versions.
   written without metadata**. A request without a filter, which used to change
   fewer records or none, can now change up to `max_rows` of any, including by
   hard delete. Check any such caller before upgrading.
+- The memory semantic driver keeps `created_at` when a record is upserted again,
+  as the Postgres driver does.
 - `make proto-python` used the newest protobuf plugin, which raised the
   runtime the generated stubs require above the minimum that
   `sdk/python/pyproject.toml` declares.

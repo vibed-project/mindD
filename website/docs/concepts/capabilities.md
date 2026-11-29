@@ -78,8 +78,6 @@ block wildcard or `*`.
 | `semantic.get` | `Semantic/Get` and `MultiGet`: reading records by id |
 | `semantic.scan` | `Semantic/Scan`: enumerating a namespace |
 
-These RPCs are declared but not implemented yet: they answer `Unimplemented`.
-
 Ops added in later releases follow the same rule.
 
 ## Op names

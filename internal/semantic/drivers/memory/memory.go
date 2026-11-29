@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -102,6 +103,9 @@ func (d *Driver) Upsert(_ context.Context, records []semantic.Record) error {
 		var current uint64
 		if exists {
 			current = existing.Version
+			// A later write of the same id keeps the creation time, as the
+			// postgres driver does.
+			r.CreatedAt = existing.CreatedAt
 		}
 		if r.CreatedAt.IsZero() {
 			r.CreatedAt = d.now().UTC()
@@ -112,6 +116,7 @@ func (d *Driver) Upsert(_ context.Context, records []semantic.Record) error {
 		r.Version = current + 1
 		stored := r // copy
 		stored.IfVersion = nil
+		stored.Modality = r.Modality.OrText()
 		stored.Vector = normalised(r.Vector)
 		stored.Payload = cloneBytes(r.Payload)
 		stored.Metadata = cloneMeta(r.Metadata)
@@ -122,6 +127,7 @@ func (d *Driver) Upsert(_ context.Context, records []semantic.Record) error {
 		d.byID[ck(stored.Tenant, stored.ID)] = &stored
 		// Reflect server-assigned id and new version back to the caller.
 		records[i].ID = stored.ID
+		records[i].CreatedAt = stored.CreatedAt
 		records[i].Version = stored.Version
 
 		// U2 (ADR-0003): bind a later fact to what it revises — invalidate each
@@ -157,7 +163,8 @@ func (d *Driver) Expire(_ context.Context, opts semantic.ExpireOptions) (uint64,
 			break
 		}
 		r, ok := d.byID[id]
-		if !ok || r.Tenant != opts.Tenant || !matchesFilter(r.Metadata, opts.Filter) {
+		if !ok || r.Tenant != opts.Tenant || !matchesFilter(r.Metadata, opts.Filter) ||
+			(opts.DocID != "" && r.DocID != opts.DocID) {
 			continue
 		}
 		switch opts.Action {
@@ -232,6 +239,12 @@ func (d *Driver) Search(_ context.Context, opts semantic.SearchOptions) ([]seman
 		if !matchesPredicates(r.Metadata, opts.Predicates) {
 			continue
 		}
+		if opts.DocID != "" && r.DocID != opts.DocID {
+			continue
+		}
+		if len(opts.Modalities) > 0 && !slices.Contains(opts.Modalities, r.Modality) {
+			continue
+		}
 		if !opts.CreatedAfter.IsZero() && !r.CreatedAt.After(opts.CreatedAfter) {
 			continue // created_at <= CreatedAfter → excluded (exclusive lower)
 		}
@@ -241,7 +254,7 @@ func (d *Driver) Search(_ context.Context, opts semantic.SearchOptions) ([]seman
 		if !opts.IncludeInvalidated && !liveAt(r, asOf) {
 			continue
 		}
-		c := candidate{rec: shallowCopyForResponse(*r, opts)}
+		c := candidate{rec: copyForSearch(*r, opts)}
 		if dense {
 			c.cosine = cosine(q, r.Vector)
 		}
@@ -261,6 +274,72 @@ func (d *Driver) Search(_ context.Context, opts semantic.SearchOptions) ([]seman
 	default:
 		return rankDense(cands, topK), nil
 	}
+}
+
+// Get returns the visible records among ids, in the order first requested.
+func (d *Driver) Get(_ context.Context, ids []string, opts semantic.GetOptions) ([]semantic.Record, error) {
+	asOf := opts.AsOf
+	if asOf.IsZero() {
+		asOf = d.now()
+	}
+
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	out := make([]semantic.Record, 0, len(ids))
+	seen := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		r, ok := d.byID[ck(opts.Tenant, id)]
+		if !ok || (!opts.IncludeInvalidated && !liveAt(r, asOf)) {
+			continue
+		}
+		out = append(out, copyForResponse(*r, opts.IncludePayload, opts.IncludeVector))
+	}
+	return out, nil
+}
+
+// Scan yields the visible records in ascending id order. The result set is
+// copied under the lock and yielded outside it, so a slow consumer does not
+// block writers.
+func (d *Driver) Scan(ctx context.Context, opts semantic.ScanOptions, yield func(semantic.Record) error) error {
+	asOf := opts.AsOf
+	if asOf.IsZero() {
+		asOf = d.now()
+	}
+
+	d.mu.RLock()
+	var matched []*semantic.Record
+	for _, r := range d.byID {
+		if r.Tenant != opts.Tenant ||
+			(opts.StartAfter != "" && r.ID <= opts.StartAfter) ||
+			(opts.DocID != "" && r.DocID != opts.DocID) ||
+			(!opts.IncludeInvalidated && !liveAt(r, asOf)) {
+			continue
+		}
+		matched = append(matched, r)
+	}
+	sort.Slice(matched, func(i, j int) bool { return matched[i].ID < matched[j].ID })
+	if opts.Limit > 0 && uint64(opts.Limit) < uint64(len(matched)) {
+		matched = matched[:opts.Limit]
+	}
+	out := make([]semantic.Record, len(matched))
+	for i, r := range matched {
+		out[i] = copyForResponse(*r, opts.IncludePayload, opts.IncludeVector)
+	}
+	d.mu.RUnlock()
+
+	for _, r := range out {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := yield(r); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func rerankK(opts semantic.SearchOptions) int {
@@ -424,15 +503,20 @@ func liveAt(r *semantic.Record, asOf time.Time) bool {
 	return true
 }
 
-func shallowCopyForResponse(r semantic.Record, opts semantic.SearchOptions) semantic.Record {
+func copyForSearch(r semantic.Record, opts semantic.SearchOptions) semantic.Record {
 	if opts.IDsOnly {
 		return semantic.Record{ID: r.ID}
 	}
+	return copyForResponse(r, opts.IncludePayload, opts.IncludeVector)
+}
+
+// copyForResponse returns r without the parts the caller did not ask for.
+func copyForResponse(r semantic.Record, includePayload, includeVector bool) semantic.Record {
 	out := r
-	if !opts.IncludePayload {
+	if !includePayload {
 		out.Payload = nil
 	}
-	if !opts.IncludeVector {
+	if !includeVector {
 		out.Vector = nil
 	} else {
 		v := make([]float32, len(r.Vector))

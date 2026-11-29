@@ -122,9 +122,8 @@ export type Record = Message<"mindd.semantic.v1.Record"> & {
 
   /**
    * Tag 14 is left free for access labels.
-   * The fields below are not stored yet. A server that does not implement them
-   * rejects an Upsert that sets one with Unimplemented.
-   * derived_from: what this record was derived from. At most 16.
+   * derived_from: what this record was derived from. At most 16. Not stored
+   * yet: an Upsert that sets it is rejected with Unimplemented.
    *
    * @generated from field: repeated mindd.common.v1.Ref derived_from = 15;
    */
@@ -345,18 +344,15 @@ export type SearchRequest = Message<"mindd.semantic.v1.SearchRequest"> & {
   rerankCandidateK: number;
 
   /**
-   * Only records of this document. A server that
-   * does not implement this yet rejects a request that sets it with
-   * Unimplemented.
+   * Only records of this document.
    *
    * @generated from field: string doc_id = 16;
    */
   docId: string;
 
   /**
-   * Only records of one of these modalities; empty means any. A server that
-   * does not implement this yet rejects a request that sets it with
-   * Unimplemented.
+   * Only records of one of these modalities; empty means any.
+   * MODALITY_UNSPECIFIED is not allowed here.
    *
    * @generated from field: repeated mindd.semantic.v1.Modality modalities = 17;
    */
@@ -520,13 +516,12 @@ export type ExpireRequest = Message<"mindd.semantic.v1.ExpireRequest"> & {
   maxRows: number;
 
   /**
-   * Only records of this document, ANDed with filter. A server that does not
-   * implement this yet rejects a request that sets it with Unimplemented.
+   * Only records of this document, ANDed with filter.
    *
    * A server that predates the field ignores it and applies the rest of the
-   * request. With an empty filter, that matches every record in the
-   * namespace. Where such a server may be reached, also restrict filter to the
-   * same document.
+   * request, which with an empty filter reaches records outside the document.
+   * Where such a server may be reached, also restrict filter to the same
+   * document.
    *
    * @generated from field: string doc_id = 5;
    */
@@ -635,7 +630,8 @@ export type MultiGetRequest = Message<"mindd.semantic.v1.MultiGetRequest"> & {
   namespace: string;
 
   /**
-   * At most 256.
+   * At most 256. A repeated id is returned once, and the response follows the
+   * order in which ids first appear here.
    *
    * @generated from field: repeated string ids = 2;
    */

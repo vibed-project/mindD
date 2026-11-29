@@ -418,6 +418,20 @@ func TestStreamIterators(t *testing.T) {
 	assert.Equal(t, []string{"a", "b", "c"}, types)
 	assert.Equal(t, episodicv1.Episodic_Range_FullMethodName, <-ended)
 
+	for _, id := range []string{"b", "a"} {
+		_, err := c.Semantic().Upsert(ctx, &semanticv1.UpsertRequest{
+			Namespace: "ns", Records: []*semanticv1.Record{{Id: id, Content: id}},
+		})
+		require.NoError(t, err)
+	}
+	var recordIDs []string
+	for r, err := range c.ScanRecords(ctx, &semanticv1.ScanRequest{Namespace: "ns"}) {
+		require.NoError(t, err)
+		recordIDs = append(recordIDs, r.GetId())
+	}
+	assert.Equal(t, []string{"a", "b"}, recordIDs)
+	assert.Equal(t, semanticv1.Semantic_Scan_FullMethodName, <-ended)
+
 	// Tail never ends by itself, so leaving the loop must cancel it.
 	seen := 0
 	for _, err := range c.TailEvents(ctx, &episodicv1.TailRequest{Namespace: "ns", IncludeHistorical: true}) {

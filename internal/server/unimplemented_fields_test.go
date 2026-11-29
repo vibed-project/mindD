@@ -52,46 +52,13 @@ func TestE2E_UnimplementedFieldsAreRefused(t *testing.T) {
 		return ids
 	}
 
-	// Dropping doc_id here would expire every record in the namespace.
-	t.Run("expire by document", func(t *testing.T) {
-		for _, action := range []semanticv1.ExpireAction{
-			semanticv1.ExpireAction_EXPIRE_ACTION_INVALIDATE,
-			semanticv1.ExpireAction_EXPIRE_ACTION_SOFT_DELETE,
-			semanticv1.ExpireAction_EXPIRE_ACTION_HARD_DELETE,
-		} {
-			_, err := f.Semantic.Expire(ctx, &semanticv1.ExpireRequest{
-				Namespace: "notes", DocId: "some-document", Action: action, MaxRows: 100,
-			})
-			refused(t, err)
-		}
-		assert.ElementsMatch(t, []string{"keep-1", "keep-2"}, live(t))
-	})
-
-	t.Run("search restrictions", func(t *testing.T) {
-		_, err := f.Semantic.Search(ctx, &semanticv1.SearchRequest{Namespace: "notes", QueryText: "x", DocId: "d"})
+	t.Run("semantic lineage", func(t *testing.T) {
+		// The valid record ahead of the refused one must not be written either.
+		_, err := f.Semantic.Upsert(ctx, &semanticv1.UpsertRequest{Namespace: "notes", Records: []*semanticv1.Record{
+			{Id: "sibling", Content: "text"},
+			{Id: "refused", Content: "text", DerivedFrom: refs()},
+		}})
 		refused(t, err)
-		_, err = f.Semantic.Search(ctx, &semanticv1.SearchRequest{
-			Namespace: "notes", QueryText: "x", Modalities: []semanticv1.Modality{semanticv1.Modality_MODALITY_IMAGE},
-		})
-		refused(t, err)
-	})
-
-	t.Run("record fields", func(t *testing.T) {
-		for name, rec := range map[string]*semanticv1.Record{
-			"derived_from": {DerivedFrom: refs()},
-			"doc_id":       {DocId: "d"},
-			"chunk_index":  {ChunkIndex: 1},
-			"uri":          {Uri: "s3://b/k"},
-			"content_type": {ContentType: "text/plain"},
-			"modality":     {Modality: semanticv1.Modality_MODALITY_TEXT},
-		} {
-			rec.Id, rec.Content = "refused-"+name, "text"
-			// The valid record ahead of it must not be written either.
-			_, err := f.Semantic.Upsert(ctx, &semanticv1.UpsertRequest{
-				Namespace: "notes", Records: []*semanticv1.Record{{Id: "sibling-" + name, Content: "text"}, rec},
-			})
-			refused(t, err)
-		}
 		assert.ElementsMatch(t, []string{"keep-1", "keep-2"}, live(t))
 	})
 
@@ -127,8 +94,8 @@ func TestE2E_UnimplementedFieldsAreRefused(t *testing.T) {
 		scope.AllowedOps = []string{string(auth.OpKVGet)}
 		narrow := metadata.AppendToOutgoingContext(context.Background(),
 			"x-mindd-capability", "Bearer "+f.mintToken(scope))
-		_, err := f.Semantic.Expire(narrow, &semanticv1.ExpireRequest{
-			Namespace: "notes", DocId: "d", Action: semanticv1.ExpireAction_EXPIRE_ACTION_INVALIDATE, MaxRows: 1,
+		_, err := f.Semantic.Upsert(narrow, &semanticv1.UpsertRequest{
+			Namespace: "notes", Records: []*semanticv1.Record{{Content: "text", DerivedFrom: refs()}},
 		})
 		assert.Equal(t, codes.PermissionDenied, status.Code(err))
 	})
