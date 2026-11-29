@@ -6,13 +6,15 @@ import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobu
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { Ref } from "../../common/v1/common_pb.js";
+import { file_mindd_common_v1_common } from "../../common/v1/common_pb.js";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file mindd/semantic/v1/semantic.proto.
  */
 export const file_mindd_semantic_v1_semantic: GenFile = /*@__PURE__*/
-  fileDesc("CiBtaW5kZC9zZW1hbnRpYy92MS9zZW1hbnRpYy5wcm90bxIRbWluZGQuc2VtYW50aWMudjEizQMKBlJlY29yZBIKCgJpZBgBIAEoCRIPCgdjb250ZW50GAIgASgJEg8KB3BheWxvYWQYAyABKAwSDgoGdmVjdG9yGAQgAygCEjkKCG1ldGFkYXRhGAUgAygLMicubWluZGQuc2VtYW50aWMudjEuUmVjb3JkLk1ldGFkYXRhRW50cnkSLgoKY3JlYXRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdmFsaWRfZnJvbRgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIdmFsaWRfdG8YCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmRlbGV0ZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCnN1cGVyc2VkZXMYCiADKAkSDgoGc291cmNlGAsgASgJEg8KB3ZlcnNpb24YDCABKAQSFwoKaWZfdmVyc2lvbhgNIAEoBEgAiAEBGi8KDU1ldGFkYXRhRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4AUINCgtfaWZfdmVyc2lvbiJOCg1VcHNlcnRSZXF1ZXN0EhEKCW5hbWVzcGFjZRgBIAEoCRIqCgdyZWNvcmRzGAIgAygLMhkubWluZGQuc2VtYW50aWMudjEuUmVjb3JkIi8KDlVwc2VydFJlc3BvbnNlEgsKA2lkcxgBIAMoCRIQCgh2ZXJzaW9ucxgCIAMoBCK6BAoNU2VhcmNoUmVxdWVzdBIRCgluYW1lc3BhY2UYASABKAkSEgoKcXVlcnlfdGV4dBgCIAEoCRIUCgxxdWVyeV92ZWN0b3IYAyADKAISDQoFdG9wX2sYBCABKA0SPAoGZmlsdGVyGAUgAygLMiwubWluZGQuc2VtYW50aWMudjEuU2VhcmNoUmVxdWVzdC5GaWx0ZXJFbnRyeRIXCg9pbmNsdWRlX3BheWxvYWQYBiABKAgSFgoOaW5jbHVkZV92ZWN0b3IYByABKAgSKQoFYXNfb2YYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhsKE2luY2x1ZGVfaW52YWxpZGF0ZWQYCSABKAgSEAoIaWRzX29ubHkYCiABKAgSNQoKcHJlZGljYXRlcxgLIAMoCzIhLm1pbmRkLnNlbWFudGljLnYxLkZpZWxkUHJlZGljYXRlEjEKDWNyZWF0ZWRfYWZ0ZXIYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjIKDmNyZWF0ZWRfYmVmb3JlGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCgRtb2RlGA4gASgOMh0ubWluZGQuc2VtYW50aWMudjEuU2VhcmNoTW9kZRIaChJyZXJhbmtfY2FuZGlkYXRlX2sYDyABKA0aLQoLRmlsdGVyRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJZCg5GaWVsZFByZWRpY2F0ZRILCgNrZXkYASABKAkSKgoCb3AYAiABKA4yHi5taW5kZC5zZW1hbnRpYy52MS5QcmVkaWNhdGVPcBIOCgZ2YWx1ZXMYAyADKAkiNgoOU2VhcmNoUmVzcG9uc2USJAoEaGl0cxgBIAMoCzIWLm1pbmRkLnNlbWFudGljLnYxLkhpdCI/CgNIaXQSKQoGcmVjb3JkGAEgASgLMhkubWluZGQuc2VtYW50aWMudjEuUmVjb3JkEg0KBXNjb3JlGAIgASgCIjwKDURlbGV0ZVJlcXVlc3QSEQoJbmFtZXNwYWNlGAEgASgJEgoKAmlkGAIgASgJEgwKBGhhcmQYAyABKAgiIQoORGVsZXRlUmVzcG9uc2USDwoHZXhpc3RlZBgBIAEoCCLSAQoNRXhwaXJlUmVxdWVzdBIRCgluYW1lc3BhY2UYASABKAkSPAoGZmlsdGVyGAIgAygLMiwubWluZGQuc2VtYW50aWMudjEuRXhwaXJlUmVxdWVzdC5GaWx0ZXJFbnRyeRIvCgZhY3Rpb24YAyABKA4yHy5taW5kZC5zZW1hbnRpYy52MS5FeHBpcmVBY3Rpb24SEAoIbWF4X3Jvd3MYBCABKA0aLQoLRmlsdGVyRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASIiCg5FeHBpcmVSZXNwb25zZRIQCghhZmZlY3RlZBgBIAEoBCpwCgpTZWFyY2hNb2RlEhsKF1NFQVJDSF9NT0RFX1VOU1BFQ0lGSUVEEAASFQoRU0VBUkNIX01PREVfREVOU0UQARIWChJTRUFSQ0hfTU9ERV9TUEFSU0UQAhIWChJTRUFSQ0hfTU9ERV9IWUJSSUQQAyrBAQoLUHJlZGljYXRlT3ASHAoYUFJFRElDQVRFX09QX1VOU1BFQ0lGSUVEEAASEwoPUFJFRElDQVRFX09QX0VREAESFAoQUFJFRElDQVRFX09QX05FURACEhMKD1BSRURJQ0FURV9PUF9HVBADEhQKEFBSRURJQ0FURV9PUF9HVEUQBBITCg9QUkVESUNBVEVfT1BfTFQQBRIUChBQUkVESUNBVEVfT1BfTFRFEAYSEwoPUFJFRElDQVRFX09QX0lOEAcqiQEKDEV4cGlyZUFjdGlvbhIdChlFWFBJUkVfQUNUSU9OX1VOU1BFQ0lGSUVEEAASHAoYRVhQSVJFX0FDVElPTl9JTlZBTElEQVRFEAESHQoZRVhQSVJFX0FDVElPTl9TT0ZUX0RFTEVURRACEh0KGUVYUElSRV9BQ1RJT05fSEFSRF9ERUxFVEUQAzLGAgoIU2VtYW50aWMSTQoGVXBzZXJ0EiAubWluZGQuc2VtYW50aWMudjEuVXBzZXJ0UmVxdWVzdBohLm1pbmRkLnNlbWFudGljLnYxLlVwc2VydFJlc3BvbnNlEk0KBlNlYXJjaBIgLm1pbmRkLnNlbWFudGljLnYxLlNlYXJjaFJlcXVlc3QaIS5taW5kZC5zZW1hbnRpYy52MS5TZWFyY2hSZXNwb25zZRJNCgZEZWxldGUSIC5taW5kZC5zZW1hbnRpYy52MS5EZWxldGVSZXF1ZXN0GiEubWluZGQuc2VtYW50aWMudjEuRGVsZXRlUmVzcG9uc2USTQoGRXhwaXJlEiAubWluZGQuc2VtYW50aWMudjEuRXhwaXJlUmVxdWVzdBohLm1pbmRkLnNlbWFudGljLnYxLkV4cGlyZVJlc3BvbnNlQkFaP2dpdGh1Yi5jb20vdmliZWQtcHJvamVjdC9taW5kRC9nZW4vbWluZGQvc2VtYW50aWMvdjE7c2VtYW50aWN2MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("CiBtaW5kZC9zZW1hbnRpYy92MS9zZW1hbnRpYy5wcm90bxIRbWluZGQuc2VtYW50aWMudjEi8AQKBlJlY29yZBIKCgJpZBgBIAEoCRIPCgdjb250ZW50GAIgASgJEg8KB3BheWxvYWQYAyABKAwSDgoGdmVjdG9yGAQgAygCEjkKCG1ldGFkYXRhGAUgAygLMicubWluZGQuc2VtYW50aWMudjEuUmVjb3JkLk1ldGFkYXRhRW50cnkSLgoKY3JlYXRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdmFsaWRfZnJvbRgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIdmFsaWRfdG8YCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmRlbGV0ZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCnN1cGVyc2VkZXMYCiADKAkSDgoGc291cmNlGAsgASgJEg8KB3ZlcnNpb24YDCABKAQSFwoKaWZfdmVyc2lvbhgNIAEoBEgAiAEBEioKDGRlcml2ZWRfZnJvbRgPIAMoCzIULm1pbmRkLmNvbW1vbi52MS5SZWYSDgoGZG9jX2lkGBAgASgJEhMKC2NodW5rX2luZGV4GBEgASgNEgsKA3VyaRgSIAEoCRIUCgxjb250ZW50X3R5cGUYEyABKAkSLQoIbW9kYWxpdHkYFCABKA4yGy5taW5kZC5zZW1hbnRpYy52MS5Nb2RhbGl0eRovCg1NZXRhZGF0YUVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAFCDQoLX2lmX3ZlcnNpb24iTgoNVXBzZXJ0UmVxdWVzdBIRCgluYW1lc3BhY2UYASABKAkSKgoHcmVjb3JkcxgCIAMoCzIZLm1pbmRkLnNlbWFudGljLnYxLlJlY29yZCIvCg5VcHNlcnRSZXNwb25zZRILCgNpZHMYASADKAkSEAoIdmVyc2lvbnMYAiADKAQi+wQKDVNlYXJjaFJlcXVlc3QSEQoJbmFtZXNwYWNlGAEgASgJEhIKCnF1ZXJ5X3RleHQYAiABKAkSFAoMcXVlcnlfdmVjdG9yGAMgAygCEg0KBXRvcF9rGAQgASgNEjwKBmZpbHRlchgFIAMoCzIsLm1pbmRkLnNlbWFudGljLnYxLlNlYXJjaFJlcXVlc3QuRmlsdGVyRW50cnkSFwoPaW5jbHVkZV9wYXlsb2FkGAYgASgIEhYKDmluY2x1ZGVfdmVjdG9yGAcgASgIEikKBWFzX29mGAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIbChNpbmNsdWRlX2ludmFsaWRhdGVkGAkgASgIEhAKCGlkc19vbmx5GAogASgIEjUKCnByZWRpY2F0ZXMYCyADKAsyIS5taW5kZC5zZW1hbnRpYy52MS5GaWVsZFByZWRpY2F0ZRIxCg1jcmVhdGVkX2FmdGVyGAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIyCg5jcmVhdGVkX2JlZm9yZRgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKwoEbW9kZRgOIAEoDjIdLm1pbmRkLnNlbWFudGljLnYxLlNlYXJjaE1vZGUSGgoScmVyYW5rX2NhbmRpZGF0ZV9rGA8gASgNEg4KBmRvY19pZBgQIAEoCRIvCgptb2RhbGl0aWVzGBEgAygOMhsubWluZGQuc2VtYW50aWMudjEuTW9kYWxpdHkaLQoLRmlsdGVyRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJZCg5GaWVsZFByZWRpY2F0ZRILCgNrZXkYASABKAkSKgoCb3AYAiABKA4yHi5taW5kZC5zZW1hbnRpYy52MS5QcmVkaWNhdGVPcBIOCgZ2YWx1ZXMYAyADKAkiNgoOU2VhcmNoUmVzcG9uc2USJAoEaGl0cxgBIAMoCzIWLm1pbmRkLnNlbWFudGljLnYxLkhpdCI/CgNIaXQSKQoGcmVjb3JkGAEgASgLMhkubWluZGQuc2VtYW50aWMudjEuUmVjb3JkEg0KBXNjb3JlGAIgASgCIjwKDURlbGV0ZVJlcXVlc3QSEQoJbmFtZXNwYWNlGAEgASgJEgoKAmlkGAIgASgJEgwKBGhhcmQYAyABKAgiIQoORGVsZXRlUmVzcG9uc2USDwoHZXhpc3RlZBgBIAEoCCLiAQoNRXhwaXJlUmVxdWVzdBIRCgluYW1lc3BhY2UYASABKAkSPAoGZmlsdGVyGAIgAygLMiwubWluZGQuc2VtYW50aWMudjEuRXhwaXJlUmVxdWVzdC5GaWx0ZXJFbnRyeRIvCgZhY3Rpb24YAyABKA4yHy5taW5kZC5zZW1hbnRpYy52MS5FeHBpcmVBY3Rpb24SEAoIbWF4X3Jvd3MYBCABKA0SDgoGZG9jX2lkGAUgASgJGi0KC0ZpbHRlckVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiIgoORXhwaXJlUmVzcG9uc2USEAoIYWZmZWN0ZWQYASABKAQipAEKCkdldFJlcXVlc3QSEQoJbmFtZXNwYWNlGAEgASgJEgoKAmlkGAIgASgJEhcKD2luY2x1ZGVfcGF5bG9hZBgDIAEoCBIWCg5pbmNsdWRlX3ZlY3RvchgEIAEoCBIpCgVhc19vZhgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGwoTaW5jbHVkZV9pbnZhbGlkYXRlZBgGIAEoCCJHCgtHZXRSZXNwb25zZRINCgVmb3VuZBgBIAEoCBIpCgZyZWNvcmQYAiABKAsyGS5taW5kZC5zZW1hbnRpYy52MS5SZWNvcmQiqgEKD011bHRpR2V0UmVxdWVzdBIRCgluYW1lc3BhY2UYASABKAkSCwoDaWRzGAIgAygJEhcKD2luY2x1ZGVfcGF5bG9hZBgDIAEoCBIWCg5pbmNsdWRlX3ZlY3RvchgEIAEoCBIpCgVhc19vZhgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGwoTaW5jbHVkZV9pbnZhbGlkYXRlZBgGIAEoCCI+ChBNdWx0aUdldFJlc3BvbnNlEioKB3JlY29yZHMYASADKAsyGS5taW5kZC5zZW1hbnRpYy52MS5SZWNvcmQizQEKC1NjYW5SZXF1ZXN0EhEKCW5hbWVzcGFjZRgBIAEoCRITCgtzdGFydF9hZnRlchgCIAEoCRINCgVsaW1pdBgDIAEoDRIXCg9pbmNsdWRlX3BheWxvYWQYBCABKAgSFgoOaW5jbHVkZV92ZWN0b3IYBSABKAgSKQoFYXNfb2YYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhsKE2luY2x1ZGVfaW52YWxpZGF0ZWQYByABKAgSDgoGZG9jX2lkGAggASgJIv8BChJMaXN0RGVyaXZlZFJlcXVlc3QSEQoJbmFtZXNwYWNlGAEgASgJEiEKA3JlZhgCIAEoCzIULm1pbmRkLmNvbW1vbi52MS5SZWYSDQoFbGltaXQYAyABKA0SEgoKcGFnZV90b2tlbhgEIAEoCRIXCg9pbmNsdWRlX3JlY29yZHMYBSABKAgSFwoPaW5jbHVkZV9wYXlsb2FkGAYgASgIEhYKDmluY2x1ZGVfdmVjdG9yGAcgASgIEikKBWFzX29mGAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIbChNpbmNsdWRlX2ludmFsaWRhdGVkGAkgASgIImcKE0xpc3REZXJpdmVkUmVzcG9uc2USCwoDaWRzGAEgAygJEioKB3JlY29yZHMYAiADKAsyGS5taW5kZC5zZW1hbnRpYy52MS5SZWNvcmQSFwoPbmV4dF9wYWdlX3Rva2VuGAMgASgJKngKCE1vZGFsaXR5EhgKFE1PREFMSVRZX1VOU1BFQ0lGSUVEEAASEQoNTU9EQUxJVFlfVEVYVBABEhIKDk1PREFMSVRZX0lNQUdFEAISEgoOTU9EQUxJVFlfQVVESU8QAxIXChNNT0RBTElUWV9TVFJVQ1RVUkVEEAQqcAoKU2VhcmNoTW9kZRIbChdTRUFSQ0hfTU9ERV9VTlNQRUNJRklFRBAAEhUKEVNFQVJDSF9NT0RFX0RFTlNFEAESFgoSU0VBUkNIX01PREVfU1BBUlNFEAISFgoSU0VBUkNIX01PREVfSFlCUklEEAMqwQEKC1ByZWRpY2F0ZU9wEhwKGFBSRURJQ0FURV9PUF9VTlNQRUNJRklFRBAAEhMKD1BSRURJQ0FURV9PUF9FURABEhQKEFBSRURJQ0FURV9PUF9ORVEQAhITCg9QUkVESUNBVEVfT1BfR1QQAxIUChBQUkVESUNBVEVfT1BfR1RFEAQSEwoPUFJFRElDQVRFX09QX0xUEAUSFAoQUFJFRElDQVRFX09QX0xURRAGEhMKD1BSRURJQ0FURV9PUF9JThAHKokBCgxFeHBpcmVBY3Rpb24SHQoZRVhQSVJFX0FDVElPTl9VTlNQRUNJRklFRBAAEhwKGEVYUElSRV9BQ1RJT05fSU5WQUxJREFURRABEh0KGUVYUElSRV9BQ1RJT05fU09GVF9ERUxFVEUQAhIdChlFWFBJUkVfQUNUSU9OX0hBUkRfREVMRVRFEAMyhAUKCFNlbWFudGljEk0KBlVwc2VydBIgLm1pbmRkLnNlbWFudGljLnYxLlVwc2VydFJlcXVlc3QaIS5taW5kZC5zZW1hbnRpYy52MS5VcHNlcnRSZXNwb25zZRJNCgZTZWFyY2gSIC5taW5kZC5zZW1hbnRpYy52MS5TZWFyY2hSZXF1ZXN0GiEubWluZGQuc2VtYW50aWMudjEuU2VhcmNoUmVzcG9uc2USTQoGRGVsZXRlEiAubWluZGQuc2VtYW50aWMudjEuRGVsZXRlUmVxdWVzdBohLm1pbmRkLnNlbWFudGljLnYxLkRlbGV0ZVJlc3BvbnNlEk0KBkV4cGlyZRIgLm1pbmRkLnNlbWFudGljLnYxLkV4cGlyZVJlcXVlc3QaIS5taW5kZC5zZW1hbnRpYy52MS5FeHBpcmVSZXNwb25zZRJECgNHZXQSHS5taW5kZC5zZW1hbnRpYy52MS5HZXRSZXF1ZXN0Gh4ubWluZGQuc2VtYW50aWMudjEuR2V0UmVzcG9uc2USUwoITXVsdGlHZXQSIi5taW5kZC5zZW1hbnRpYy52MS5NdWx0aUdldFJlcXVlc3QaIy5taW5kZC5zZW1hbnRpYy52MS5NdWx0aUdldFJlc3BvbnNlEkMKBFNjYW4SHi5taW5kZC5zZW1hbnRpYy52MS5TY2FuUmVxdWVzdBoZLm1pbmRkLnNlbWFudGljLnYxLlJlY29yZDABElwKC0xpc3REZXJpdmVkEiUubWluZGQuc2VtYW50aWMudjEuTGlzdERlcml2ZWRSZXF1ZXN0GiYubWluZGQuc2VtYW50aWMudjEuTGlzdERlcml2ZWRSZXNwb25zZUJBWj9naXRodWIuY29tL3ZpYmVkLXByb2plY3QvbWluZEQvZ2VuL21pbmRkL3NlbWFudGljL3YxO3NlbWFudGljdjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_mindd_common_v1_common]);
 
 /**
  * @generated from message mindd.semantic.v1.Record
@@ -117,6 +119,53 @@ export type Record = Message<"mindd.semantic.v1.Record"> & {
    * @generated from field: optional uint64 if_version = 13;
    */
   ifVersion?: bigint | undefined;
+
+  /**
+   * Tag 14 is left free for access labels.
+   * The fields below are not stored yet. A server that does not implement them
+   * rejects an Upsert that sets one with Unimplemented.
+   * derived_from: what this record was derived from. At most 16.
+   *
+   * @generated from field: repeated mindd.common.v1.Ref derived_from = 15;
+   */
+  derivedFrom: Ref[];
+
+  /**
+   * doc_id: the document this record is a part of. Empty if it is not part of
+   * one.
+   *
+   * @generated from field: string doc_id = 16;
+   */
+  docId: string;
+
+  /**
+   * chunk_index: position within the document, from 0. Meaningful only with
+   * doc_id.
+   *
+   * @generated from field: uint32 chunk_index = 17;
+   */
+  chunkIndex: number;
+
+  /**
+   * uri: where the content came from.
+   *
+   * @generated from field: string uri = 18;
+   */
+  uri: string;
+
+  /**
+   * content_type: media type of the source content.
+   *
+   * @generated from field: string content_type = 19;
+   */
+  contentType: string;
+
+  /**
+   * modality: unspecified means text.
+   *
+   * @generated from field: mindd.semantic.v1.Modality modality = 20;
+   */
+  modality: Modality;
 };
 
 /**
@@ -294,6 +343,24 @@ export type SearchRequest = Message<"mindd.semantic.v1.SearchRequest"> & {
    * @generated from field: uint32 rerank_candidate_k = 15;
    */
   rerankCandidateK: number;
+
+  /**
+   * Only records of this document. A server that
+   * does not implement this yet rejects a request that sets it with
+   * Unimplemented.
+   *
+   * @generated from field: string doc_id = 16;
+   */
+  docId: string;
+
+  /**
+   * Only records of one of these modalities; empty means any. A server that
+   * does not implement this yet rejects a request that sets it with
+   * Unimplemented.
+   *
+   * @generated from field: repeated mindd.semantic.v1.Modality modalities = 17;
+   */
+  modalities: Modality[];
 };
 
 /**
@@ -451,6 +518,19 @@ export type ExpireRequest = Message<"mindd.semantic.v1.ExpireRequest"> & {
    * @generated from field: uint32 max_rows = 4;
    */
   maxRows: number;
+
+  /**
+   * Only records of this document, ANDed with filter. A server that does not
+   * implement this yet rejects a request that sets it with Unimplemented.
+   *
+   * A server that predates the field ignores it and applies the rest of the
+   * request. With an empty filter, that matches every record in the
+   * namespace. Where such a server may be reached, also restrict filter to the
+   * same document.
+   *
+   * @generated from field: string doc_id = 5;
+   */
+  docId: string;
 };
 
 /**
@@ -478,6 +558,327 @@ export type ExpireResponse = Message<"mindd.semantic.v1.ExpireResponse"> & {
  */
 export const ExpireResponseSchema: GenMessage<ExpireResponse> = /*@__PURE__*/
   messageDesc(file_mindd_semantic_v1_semantic, 10);
+
+/**
+ * @generated from message mindd.semantic.v1.GetRequest
+ */
+export type GetRequest = Message<"mindd.semantic.v1.GetRequest"> & {
+  /**
+   * @generated from field: string namespace = 1;
+   */
+  namespace: string;
+
+  /**
+   * @generated from field: string id = 2;
+   */
+  id: string;
+
+  /**
+   * @generated from field: bool include_payload = 3;
+   */
+  includePayload: boolean;
+
+  /**
+   * @generated from field: bool include_vector = 4;
+   */
+  includeVector: boolean;
+
+  /**
+   * Lifecycle, as in SearchRequest.
+   *
+   * @generated from field: google.protobuf.Timestamp as_of = 5;
+   */
+  asOf?: Timestamp | undefined;
+
+  /**
+   * @generated from field: bool include_invalidated = 6;
+   */
+  includeInvalidated: boolean;
+};
+
+/**
+ * Describes the message mindd.semantic.v1.GetRequest.
+ * Use `create(GetRequestSchema)` to create a new message.
+ */
+export const GetRequestSchema: GenMessage<GetRequest> = /*@__PURE__*/
+  messageDesc(file_mindd_semantic_v1_semantic, 11);
+
+/**
+ * @generated from message mindd.semantic.v1.GetResponse
+ */
+export type GetResponse = Message<"mindd.semantic.v1.GetResponse"> & {
+  /**
+   * @generated from field: bool found = 1;
+   */
+  found: boolean;
+
+  /**
+   * @generated from field: mindd.semantic.v1.Record record = 2;
+   */
+  record?: Record | undefined;
+};
+
+/**
+ * Describes the message mindd.semantic.v1.GetResponse.
+ * Use `create(GetResponseSchema)` to create a new message.
+ */
+export const GetResponseSchema: GenMessage<GetResponse> = /*@__PURE__*/
+  messageDesc(file_mindd_semantic_v1_semantic, 12);
+
+/**
+ * @generated from message mindd.semantic.v1.MultiGetRequest
+ */
+export type MultiGetRequest = Message<"mindd.semantic.v1.MultiGetRequest"> & {
+  /**
+   * @generated from field: string namespace = 1;
+   */
+  namespace: string;
+
+  /**
+   * At most 256.
+   *
+   * @generated from field: repeated string ids = 2;
+   */
+  ids: string[];
+
+  /**
+   * @generated from field: bool include_payload = 3;
+   */
+  includePayload: boolean;
+
+  /**
+   * @generated from field: bool include_vector = 4;
+   */
+  includeVector: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp as_of = 5;
+   */
+  asOf?: Timestamp | undefined;
+
+  /**
+   * @generated from field: bool include_invalidated = 6;
+   */
+  includeInvalidated: boolean;
+};
+
+/**
+ * Describes the message mindd.semantic.v1.MultiGetRequest.
+ * Use `create(MultiGetRequestSchema)` to create a new message.
+ */
+export const MultiGetRequestSchema: GenMessage<MultiGetRequest> = /*@__PURE__*/
+  messageDesc(file_mindd_semantic_v1_semantic, 13);
+
+/**
+ * @generated from message mindd.semantic.v1.MultiGetResponse
+ */
+export type MultiGetResponse = Message<"mindd.semantic.v1.MultiGetResponse"> & {
+  /**
+   * @generated from field: repeated mindd.semantic.v1.Record records = 1;
+   */
+  records: Record[];
+};
+
+/**
+ * Describes the message mindd.semantic.v1.MultiGetResponse.
+ * Use `create(MultiGetResponseSchema)` to create a new message.
+ */
+export const MultiGetResponseSchema: GenMessage<MultiGetResponse> = /*@__PURE__*/
+  messageDesc(file_mindd_semantic_v1_semantic, 14);
+
+/**
+ * @generated from message mindd.semantic.v1.ScanRequest
+ */
+export type ScanRequest = Message<"mindd.semantic.v1.ScanRequest"> & {
+  /**
+   * @generated from field: string namespace = 1;
+   */
+  namespace: string;
+
+  /**
+   * Resume cursor: an exclusive lower bound on id. Pass the last id received
+   * to continue; empty starts from the beginning.
+   *
+   * @generated from field: string start_after = 2;
+   */
+  startAfter: string;
+
+  /**
+   * 0 = unbounded.
+   *
+   * @generated from field: uint32 limit = 3;
+   */
+  limit: number;
+
+  /**
+   * @generated from field: bool include_payload = 4;
+   */
+  includePayload: boolean;
+
+  /**
+   * @generated from field: bool include_vector = 5;
+   */
+  includeVector: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp as_of = 6;
+   */
+  asOf?: Timestamp | undefined;
+
+  /**
+   * @generated from field: bool include_invalidated = 7;
+   */
+  includeInvalidated: boolean;
+
+  /**
+   * Only records of this document. The order is still by id, not by
+   * chunk_index.
+   *
+   * @generated from field: string doc_id = 8;
+   */
+  docId: string;
+};
+
+/**
+ * Describes the message mindd.semantic.v1.ScanRequest.
+ * Use `create(ScanRequestSchema)` to create a new message.
+ */
+export const ScanRequestSchema: GenMessage<ScanRequest> = /*@__PURE__*/
+  messageDesc(file_mindd_semantic_v1_semantic, 15);
+
+/**
+ * @generated from message mindd.semantic.v1.ListDerivedRequest
+ */
+export type ListDerivedRequest = Message<"mindd.semantic.v1.ListDerivedRequest"> & {
+  /**
+   * @generated from field: string namespace = 1;
+   */
+  namespace: string;
+
+  /**
+   * Matched on block, namespace and id. version and fragment are ignored.
+   *
+   * @generated from field: mindd.common.v1.Ref ref = 2;
+   */
+  ref?: Ref | undefined;
+
+  /**
+   * 0 = server default. Hard-capped server-side.
+   *
+   * @generated from field: uint32 limit = 3;
+   */
+  limit: number;
+
+  /**
+   * next_page_token of the previous response; empty for the first page.
+   *
+   * @generated from field: string page_token = 4;
+   */
+  pageToken: string;
+
+  /**
+   * Also return the records, not only their ids.
+   *
+   * @generated from field: bool include_records = 5;
+   */
+  includeRecords: boolean;
+
+  /**
+   * @generated from field: bool include_payload = 6;
+   */
+  includePayload: boolean;
+
+  /**
+   * @generated from field: bool include_vector = 7;
+   */
+  includeVector: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp as_of = 8;
+   */
+  asOf?: Timestamp | undefined;
+
+  /**
+   * @generated from field: bool include_invalidated = 9;
+   */
+  includeInvalidated: boolean;
+};
+
+/**
+ * Describes the message mindd.semantic.v1.ListDerivedRequest.
+ * Use `create(ListDerivedRequestSchema)` to create a new message.
+ */
+export const ListDerivedRequestSchema: GenMessage<ListDerivedRequest> = /*@__PURE__*/
+  messageDesc(file_mindd_semantic_v1_semantic, 16);
+
+/**
+ * @generated from message mindd.semantic.v1.ListDerivedResponse
+ */
+export type ListDerivedResponse = Message<"mindd.semantic.v1.ListDerivedResponse"> & {
+  /**
+   * @generated from field: repeated string ids = 1;
+   */
+  ids: string[];
+
+  /**
+   * Set when include_records is; aligned with ids.
+   *
+   * @generated from field: repeated mindd.semantic.v1.Record records = 2;
+   */
+  records: Record[];
+
+  /**
+   * Empty when there are no more results.
+   *
+   * @generated from field: string next_page_token = 3;
+   */
+  nextPageToken: string;
+};
+
+/**
+ * Describes the message mindd.semantic.v1.ListDerivedResponse.
+ * Use `create(ListDerivedResponseSchema)` to create a new message.
+ */
+export const ListDerivedResponseSchema: GenMessage<ListDerivedResponse> = /*@__PURE__*/
+  messageDesc(file_mindd_semantic_v1_semantic, 17);
+
+/**
+ * Modality is the kind of content a record was made from.
+ *
+ * @generated from enum mindd.semantic.v1.Modality
+ */
+export enum Modality {
+  /**
+   * @generated from enum value: MODALITY_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: MODALITY_TEXT = 1;
+   */
+  TEXT = 1,
+
+  /**
+   * @generated from enum value: MODALITY_IMAGE = 2;
+   */
+  IMAGE = 2,
+
+  /**
+   * @generated from enum value: MODALITY_AUDIO = 3;
+   */
+  AUDIO = 3,
+
+  /**
+   * @generated from enum value: MODALITY_STRUCTURED = 4;
+   */
+  STRUCTURED = 4,
+}
+
+/**
+ * Describes the enum mindd.semantic.v1.Modality.
+ */
+export const ModalitySchema: GenEnum<Modality> = /*@__PURE__*/
+  enumDesc(file_mindd_semantic_v1_semantic, 0);
 
 /**
  * SearchMode selects the retrieval lanes. Unspecified is treated as DENSE, so
@@ -511,7 +912,7 @@ export enum SearchMode {
  * Describes the enum mindd.semantic.v1.SearchMode.
  */
 export const SearchModeSchema: GenEnum<SearchMode> = /*@__PURE__*/
-  enumDesc(file_mindd_semantic_v1_semantic, 0);
+  enumDesc(file_mindd_semantic_v1_semantic, 1);
 
 /**
  * PredicateOp is the comparison in a FieldPredicate. EQ/NEQ/IN compare the
@@ -567,7 +968,7 @@ export enum PredicateOp {
  * Describes the enum mindd.semantic.v1.PredicateOp.
  */
 export const PredicateOpSchema: GenEnum<PredicateOp> = /*@__PURE__*/
-  enumDesc(file_mindd_semantic_v1_semantic, 1);
+  enumDesc(file_mindd_semantic_v1_semantic, 2);
 
 /**
  * ExpireAction selects what Expire does to each matched record.
@@ -606,7 +1007,7 @@ export enum ExpireAction {
  * Describes the enum mindd.semantic.v1.ExpireAction.
  */
 export const ExpireActionSchema: GenEnum<ExpireAction> = /*@__PURE__*/
-  enumDesc(file_mindd_semantic_v1_semantic, 2);
+  enumDesc(file_mindd_semantic_v1_semantic, 3);
 
 /**
  * Semantic provides embed-and-search over arbitrary records, scoped by
@@ -652,6 +1053,50 @@ export const Semantic: GenService<{
     methodKind: "unary";
     input: typeof ExpireRequestSchema;
     output: typeof ExpireResponseSchema;
+  },
+  /**
+   * Reads by id and by enumeration. Like Search, they return only records that
+   * are live and valid now, unless as_of or include_invalidated says
+   * otherwise. Get and MultiGet need the semantic.get op and Scan needs
+   * semantic.scan; a verb-only grant gives neither.
+   *
+   * @generated from rpc mindd.semantic.v1.Semantic.Get
+   */
+  get: {
+    methodKind: "unary";
+    input: typeof GetRequestSchema;
+    output: typeof GetResponseSchema;
+  },
+  /**
+   * Records that are missing, or not visible, are omitted from the response.
+   *
+   * @generated from rpc mindd.semantic.v1.Semantic.MultiGet
+   */
+  multiGet: {
+    methodKind: "unary";
+    input: typeof MultiGetRequestSchema;
+    output: typeof MultiGetResponseSchema;
+  },
+  /**
+   * Scan streams records in ascending id order, for export and reconciliation.
+   *
+   * @generated from rpc mindd.semantic.v1.Semantic.Scan
+   */
+  scan: {
+    methodKind: "server_streaming";
+    input: typeof ScanRequestSchema;
+    output: typeof RecordSchema;
+  },
+  /**
+   * ListDerived answers "what came from this?": the records whose derived_from
+   * names a reference. It needs the semantic.search op.
+   *
+   * @generated from rpc mindd.semantic.v1.Semantic.ListDerived
+   */
+  listDerived: {
+    methodKind: "unary";
+    input: typeof ListDerivedRequestSchema;
+    output: typeof ListDerivedResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_mindd_semantic_v1_semantic, 0);

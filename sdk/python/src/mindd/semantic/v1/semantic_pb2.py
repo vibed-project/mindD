@@ -23,9 +23,10 @@ _sym_db = _symbol_database.Default()
 
 
 from google.protobuf import timestamp_pb2 as google_dot_protobuf_dot_timestamp__pb2
+from mindd.common.v1 import common_pb2 as mindd_dot_common_dot_v1_dot_common__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n mindd/semantic/v1/semantic.proto\x12\x11mindd.semantic.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd3\x04\n\x06Record\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n\x07\x63ontent\x18\x02 \x01(\tR\x07\x63ontent\x12\x18\n\x07payload\x18\x03 \x01(\x0cR\x07payload\x12\x16\n\x06vector\x18\x04 \x03(\x02R\x06vector\x12\x43\n\x08metadata\x18\x05 \x03(\x0b\x32\'.mindd.semantic.v1.Record.MetadataEntryR\x08metadata\x12\x39\n\ncreated_at\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x39\n\nvalid_from\x18\x07 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tvalidFrom\x12\x35\n\x08valid_to\x18\x08 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\x07validTo\x12\x39\n\ndeleted_at\x18\t \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tdeletedAt\x12\x1e\n\nsupersedes\x18\n \x03(\tR\nsupersedes\x12\x16\n\x06source\x18\x0b \x01(\tR\x06source\x12\x18\n\x07version\x18\x0c \x01(\x04R\x07version\x12\"\n\nif_version\x18\r \x01(\x04H\x00R\tifVersion\x88\x01\x01\x1a;\n\rMetadataEntry\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n\x05value\x18\x02 \x01(\tR\x05value:\x02\x38\x01\x42\r\n\x0b_if_version\"b\n\rUpsertRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x33\n\x07records\x18\x02 \x03(\x0b\x32\x19.mindd.semantic.v1.RecordR\x07records\">\n\x0eUpsertResponse\x12\x10\n\x03ids\x18\x01 \x03(\tR\x03ids\x12\x1a\n\x08versions\x18\x02 \x03(\x04R\x08versions\"\xfa\x05\n\rSearchRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x1d\n\nquery_text\x18\x02 \x01(\tR\tqueryText\x12!\n\x0cquery_vector\x18\x03 \x03(\x02R\x0bqueryVector\x12\x13\n\x05top_k\x18\x04 \x01(\rR\x04topK\x12\x44\n\x06\x66ilter\x18\x05 \x03(\x0b\x32,.mindd.semantic.v1.SearchRequest.FilterEntryR\x06\x66ilter\x12\'\n\x0finclude_payload\x18\x06 \x01(\x08R\x0eincludePayload\x12%\n\x0einclude_vector\x18\x07 \x01(\x08R\rincludeVector\x12/\n\x05\x61s_of\x18\x08 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\x04\x61sOf\x12/\n\x13include_invalidated\x18\t \x01(\x08R\x12includeInvalidated\x12\x19\n\x08ids_only\x18\n \x01(\x08R\x07idsOnly\x12\x41\n\npredicates\x18\x0b \x03(\x0b\x32!.mindd.semantic.v1.FieldPredicateR\npredicates\x12?\n\rcreated_after\x18\x0c \x01(\x0b\x32\x1a.google.protobuf.TimestampR\x0c\x63reatedAfter\x12\x41\n\x0e\x63reated_before\x18\r \x01(\x0b\x32\x1a.google.protobuf.TimestampR\rcreatedBefore\x12\x31\n\x04mode\x18\x0e \x01(\x0e\x32\x1d.mindd.semantic.v1.SearchModeR\x04mode\x12,\n\x12rerank_candidate_k\x18\x0f \x01(\rR\x10rerankCandidateK\x1a\x39\n\x0b\x46ilterEntry\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n\x05value\x18\x02 \x01(\tR\x05value:\x02\x38\x01\"j\n\x0e\x46ieldPredicate\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12.\n\x02op\x18\x02 \x01(\x0e\x32\x1e.mindd.semantic.v1.PredicateOpR\x02op\x12\x16\n\x06values\x18\x03 \x03(\tR\x06values\"<\n\x0eSearchResponse\x12*\n\x04hits\x18\x01 \x03(\x0b\x32\x16.mindd.semantic.v1.HitR\x04hits\"N\n\x03Hit\x12\x31\n\x06record\x18\x01 \x01(\x0b\x32\x19.mindd.semantic.v1.RecordR\x06record\x12\x14\n\x05score\x18\x02 \x01(\x02R\x05score\"Q\n\rDeleteRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x0e\n\x02id\x18\x02 \x01(\tR\x02id\x12\x12\n\x04hard\x18\x03 \x01(\x08R\x04hard\"*\n\x0e\x44\x65leteResponse\x12\x18\n\x07\x65xisted\x18\x01 \x01(\x08R\x07\x65xisted\"\x82\x02\n\rExpireRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x44\n\x06\x66ilter\x18\x02 \x03(\x0b\x32,.mindd.semantic.v1.ExpireRequest.FilterEntryR\x06\x66ilter\x12\x37\n\x06\x61\x63tion\x18\x03 \x01(\x0e\x32\x1f.mindd.semantic.v1.ExpireActionR\x06\x61\x63tion\x12\x19\n\x08max_rows\x18\x04 \x01(\rR\x07maxRows\x1a\x39\n\x0b\x46ilterEntry\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n\x05value\x18\x02 \x01(\tR\x05value:\x02\x38\x01\",\n\x0e\x45xpireResponse\x12\x1a\n\x08\x61\x66\x66\x65\x63ted\x18\x01 \x01(\x04R\x08\x61\x66\x66\x65\x63ted*p\n\nSearchMode\x12\x1b\n\x17SEARCH_MODE_UNSPECIFIED\x10\x00\x12\x15\n\x11SEARCH_MODE_DENSE\x10\x01\x12\x16\n\x12SEARCH_MODE_SPARSE\x10\x02\x12\x16\n\x12SEARCH_MODE_HYBRID\x10\x03*\xc1\x01\n\x0bPredicateOp\x12\x1c\n\x18PREDICATE_OP_UNSPECIFIED\x10\x00\x12\x13\n\x0fPREDICATE_OP_EQ\x10\x01\x12\x14\n\x10PREDICATE_OP_NEQ\x10\x02\x12\x13\n\x0fPREDICATE_OP_GT\x10\x03\x12\x14\n\x10PREDICATE_OP_GTE\x10\x04\x12\x13\n\x0fPREDICATE_OP_LT\x10\x05\x12\x14\n\x10PREDICATE_OP_LTE\x10\x06\x12\x13\n\x0fPREDICATE_OP_IN\x10\x07*\x89\x01\n\x0c\x45xpireAction\x12\x1d\n\x19\x45XPIRE_ACTION_UNSPECIFIED\x10\x00\x12\x1c\n\x18\x45XPIRE_ACTION_INVALIDATE\x10\x01\x12\x1d\n\x19\x45XPIRE_ACTION_SOFT_DELETE\x10\x02\x12\x1d\n\x19\x45XPIRE_ACTION_HARD_DELETE\x10\x03\x32\xc6\x02\n\x08Semantic\x12M\n\x06Upsert\x12 .mindd.semantic.v1.UpsertRequest\x1a!.mindd.semantic.v1.UpsertResponse\x12M\n\x06Search\x12 .mindd.semantic.v1.SearchRequest\x1a!.mindd.semantic.v1.SearchResponse\x12M\n\x06\x44\x65lete\x12 .mindd.semantic.v1.DeleteRequest\x1a!.mindd.semantic.v1.DeleteResponse\x12M\n\x06\x45xpire\x12 .mindd.semantic.v1.ExpireRequest\x1a!.mindd.semantic.v1.ExpireResponseBAZ?github.com/vibed-project/mindD/gen/mindd/semantic/v1;semanticv1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n mindd/semantic/v1/semantic.proto\x12\x11mindd.semantic.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cmindd/common/v1/common.proto\"\xb2\x06\n\x06Record\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n\x07\x63ontent\x18\x02 \x01(\tR\x07\x63ontent\x12\x18\n\x07payload\x18\x03 \x01(\x0cR\x07payload\x12\x16\n\x06vector\x18\x04 \x03(\x02R\x06vector\x12\x43\n\x08metadata\x18\x05 \x03(\x0b\x32\'.mindd.semantic.v1.Record.MetadataEntryR\x08metadata\x12\x39\n\ncreated_at\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x39\n\nvalid_from\x18\x07 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tvalidFrom\x12\x35\n\x08valid_to\x18\x08 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\x07validTo\x12\x39\n\ndeleted_at\x18\t \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tdeletedAt\x12\x1e\n\nsupersedes\x18\n \x03(\tR\nsupersedes\x12\x16\n\x06source\x18\x0b \x01(\tR\x06source\x12\x18\n\x07version\x18\x0c \x01(\x04R\x07version\x12\"\n\nif_version\x18\r \x01(\x04H\x00R\tifVersion\x88\x01\x01\x12\x37\n\x0c\x64\x65rived_from\x18\x0f \x03(\x0b\x32\x14.mindd.common.v1.RefR\x0b\x64\x65rivedFrom\x12\x15\n\x06\x64oc_id\x18\x10 \x01(\tR\x05\x64ocId\x12\x1f\n\x0b\x63hunk_index\x18\x11 \x01(\rR\nchunkIndex\x12\x10\n\x03uri\x18\x12 \x01(\tR\x03uri\x12!\n\x0c\x63ontent_type\x18\x13 \x01(\tR\x0b\x63ontentType\x12\x37\n\x08modality\x18\x14 \x01(\x0e\x32\x1b.mindd.semantic.v1.ModalityR\x08modality\x1a;\n\rMetadataEntry\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n\x05value\x18\x02 \x01(\tR\x05value:\x02\x38\x01\x42\r\n\x0b_if_version\"b\n\rUpsertRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x33\n\x07records\x18\x02 \x03(\x0b\x32\x19.mindd.semantic.v1.RecordR\x07records\">\n\x0eUpsertResponse\x12\x10\n\x03ids\x18\x01 \x03(\tR\x03ids\x12\x1a\n\x08versions\x18\x02 \x03(\x04R\x08versions\"\xce\x06\n\rSearchRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x1d\n\nquery_text\x18\x02 \x01(\tR\tqueryText\x12!\n\x0cquery_vector\x18\x03 \x03(\x02R\x0bqueryVector\x12\x13\n\x05top_k\x18\x04 \x01(\rR\x04topK\x12\x44\n\x06\x66ilter\x18\x05 \x03(\x0b\x32,.mindd.semantic.v1.SearchRequest.FilterEntryR\x06\x66ilter\x12\'\n\x0finclude_payload\x18\x06 \x01(\x08R\x0eincludePayload\x12%\n\x0einclude_vector\x18\x07 \x01(\x08R\rincludeVector\x12/\n\x05\x61s_of\x18\x08 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\x04\x61sOf\x12/\n\x13include_invalidated\x18\t \x01(\x08R\x12includeInvalidated\x12\x19\n\x08ids_only\x18\n \x01(\x08R\x07idsOnly\x12\x41\n\npredicates\x18\x0b \x03(\x0b\x32!.mindd.semantic.v1.FieldPredicateR\npredicates\x12?\n\rcreated_after\x18\x0c \x01(\x0b\x32\x1a.google.protobuf.TimestampR\x0c\x63reatedAfter\x12\x41\n\x0e\x63reated_before\x18\r \x01(\x0b\x32\x1a.google.protobuf.TimestampR\rcreatedBefore\x12\x31\n\x04mode\x18\x0e \x01(\x0e\x32\x1d.mindd.semantic.v1.SearchModeR\x04mode\x12,\n\x12rerank_candidate_k\x18\x0f \x01(\rR\x10rerankCandidateK\x12\x15\n\x06\x64oc_id\x18\x10 \x01(\tR\x05\x64ocId\x12;\n\nmodalities\x18\x11 \x03(\x0e\x32\x1b.mindd.semantic.v1.ModalityR\nmodalities\x1a\x39\n\x0b\x46ilterEntry\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n\x05value\x18\x02 \x01(\tR\x05value:\x02\x38\x01\"j\n\x0e\x46ieldPredicate\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12.\n\x02op\x18\x02 \x01(\x0e\x32\x1e.mindd.semantic.v1.PredicateOpR\x02op\x12\x16\n\x06values\x18\x03 \x03(\tR\x06values\"<\n\x0eSearchResponse\x12*\n\x04hits\x18\x01 \x03(\x0b\x32\x16.mindd.semantic.v1.HitR\x04hits\"N\n\x03Hit\x12\x31\n\x06record\x18\x01 \x01(\x0b\x32\x19.mindd.semantic.v1.RecordR\x06record\x12\x14\n\x05score\x18\x02 \x01(\x02R\x05score\"Q\n\rDeleteRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x0e\n\x02id\x18\x02 \x01(\tR\x02id\x12\x12\n\x04hard\x18\x03 \x01(\x08R\x04hard\"*\n\x0e\x44\x65leteResponse\x12\x18\n\x07\x65xisted\x18\x01 \x01(\x08R\x07\x65xisted\"\x99\x02\n\rExpireRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x44\n\x06\x66ilter\x18\x02 \x03(\x0b\x32,.mindd.semantic.v1.ExpireRequest.FilterEntryR\x06\x66ilter\x12\x37\n\x06\x61\x63tion\x18\x03 \x01(\x0e\x32\x1f.mindd.semantic.v1.ExpireActionR\x06\x61\x63tion\x12\x19\n\x08max_rows\x18\x04 \x01(\rR\x07maxRows\x12\x15\n\x06\x64oc_id\x18\x05 \x01(\tR\x05\x64ocId\x1a\x39\n\x0b\x46ilterEntry\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n\x05value\x18\x02 \x01(\tR\x05value:\x02\x38\x01\",\n\x0e\x45xpireResponse\x12\x1a\n\x08\x61\x66\x66\x65\x63ted\x18\x01 \x01(\x04R\x08\x61\x66\x66\x65\x63ted\"\xec\x01\n\nGetRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x0e\n\x02id\x18\x02 \x01(\tR\x02id\x12\'\n\x0finclude_payload\x18\x03 \x01(\x08R\x0eincludePayload\x12%\n\x0einclude_vector\x18\x04 \x01(\x08R\rincludeVector\x12/\n\x05\x61s_of\x18\x05 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\x04\x61sOf\x12/\n\x13include_invalidated\x18\x06 \x01(\x08R\x12includeInvalidated\"V\n\x0bGetResponse\x12\x14\n\x05\x66ound\x18\x01 \x01(\x08R\x05\x66ound\x12\x31\n\x06record\x18\x02 \x01(\x0b\x32\x19.mindd.semantic.v1.RecordR\x06record\"\xf3\x01\n\x0fMultiGetRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x10\n\x03ids\x18\x02 \x03(\tR\x03ids\x12\'\n\x0finclude_payload\x18\x03 \x01(\x08R\x0eincludePayload\x12%\n\x0einclude_vector\x18\x04 \x01(\x08R\rincludeVector\x12/\n\x05\x61s_of\x18\x05 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\x04\x61sOf\x12/\n\x13include_invalidated\x18\x06 \x01(\x08R\x12includeInvalidated\"G\n\x10MultiGetResponse\x12\x33\n\x07records\x18\x01 \x03(\x0b\x32\x19.mindd.semantic.v1.RecordR\x07records\"\xab\x02\n\x0bScanRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x1f\n\x0bstart_after\x18\x02 \x01(\tR\nstartAfter\x12\x14\n\x05limit\x18\x03 \x01(\rR\x05limit\x12\'\n\x0finclude_payload\x18\x04 \x01(\x08R\x0eincludePayload\x12%\n\x0einclude_vector\x18\x05 \x01(\x08R\rincludeVector\x12/\n\x05\x61s_of\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\x04\x61sOf\x12/\n\x13include_invalidated\x18\x07 \x01(\x08R\x12includeInvalidated\x12\x15\n\x06\x64oc_id\x18\x08 \x01(\tR\x05\x64ocId\"\xea\x02\n\x12ListDerivedRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12&\n\x03ref\x18\x02 \x01(\x0b\x32\x14.mindd.common.v1.RefR\x03ref\x12\x14\n\x05limit\x18\x03 \x01(\rR\x05limit\x12\x1d\n\npage_token\x18\x04 \x01(\tR\tpageToken\x12\'\n\x0finclude_records\x18\x05 \x01(\x08R\x0eincludeRecords\x12\'\n\x0finclude_payload\x18\x06 \x01(\x08R\x0eincludePayload\x12%\n\x0einclude_vector\x18\x07 \x01(\x08R\rincludeVector\x12/\n\x05\x61s_of\x18\x08 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\x04\x61sOf\x12/\n\x13include_invalidated\x18\t \x01(\x08R\x12includeInvalidated\"\x84\x01\n\x13ListDerivedResponse\x12\x10\n\x03ids\x18\x01 \x03(\tR\x03ids\x12\x33\n\x07records\x18\x02 \x03(\x0b\x32\x19.mindd.semantic.v1.RecordR\x07records\x12&\n\x0fnext_page_token\x18\x03 \x01(\tR\rnextPageToken*x\n\x08Modality\x12\x18\n\x14MODALITY_UNSPECIFIED\x10\x00\x12\x11\n\rMODALITY_TEXT\x10\x01\x12\x12\n\x0eMODALITY_IMAGE\x10\x02\x12\x12\n\x0eMODALITY_AUDIO\x10\x03\x12\x17\n\x13MODALITY_STRUCTURED\x10\x04*p\n\nSearchMode\x12\x1b\n\x17SEARCH_MODE_UNSPECIFIED\x10\x00\x12\x15\n\x11SEARCH_MODE_DENSE\x10\x01\x12\x16\n\x12SEARCH_MODE_SPARSE\x10\x02\x12\x16\n\x12SEARCH_MODE_HYBRID\x10\x03*\xc1\x01\n\x0bPredicateOp\x12\x1c\n\x18PREDICATE_OP_UNSPECIFIED\x10\x00\x12\x13\n\x0fPREDICATE_OP_EQ\x10\x01\x12\x14\n\x10PREDICATE_OP_NEQ\x10\x02\x12\x13\n\x0fPREDICATE_OP_GT\x10\x03\x12\x14\n\x10PREDICATE_OP_GTE\x10\x04\x12\x13\n\x0fPREDICATE_OP_LT\x10\x05\x12\x14\n\x10PREDICATE_OP_LTE\x10\x06\x12\x13\n\x0fPREDICATE_OP_IN\x10\x07*\x89\x01\n\x0c\x45xpireAction\x12\x1d\n\x19\x45XPIRE_ACTION_UNSPECIFIED\x10\x00\x12\x1c\n\x18\x45XPIRE_ACTION_INVALIDATE\x10\x01\x12\x1d\n\x19\x45XPIRE_ACTION_SOFT_DELETE\x10\x02\x12\x1d\n\x19\x45XPIRE_ACTION_HARD_DELETE\x10\x03\x32\x84\x05\n\x08Semantic\x12M\n\x06Upsert\x12 .mindd.semantic.v1.UpsertRequest\x1a!.mindd.semantic.v1.UpsertResponse\x12M\n\x06Search\x12 .mindd.semantic.v1.SearchRequest\x1a!.mindd.semantic.v1.SearchResponse\x12M\n\x06\x44\x65lete\x12 .mindd.semantic.v1.DeleteRequest\x1a!.mindd.semantic.v1.DeleteResponse\x12M\n\x06\x45xpire\x12 .mindd.semantic.v1.ExpireRequest\x1a!.mindd.semantic.v1.ExpireResponse\x12\x44\n\x03Get\x12\x1d.mindd.semantic.v1.GetRequest\x1a\x1e.mindd.semantic.v1.GetResponse\x12S\n\x08MultiGet\x12\".mindd.semantic.v1.MultiGetRequest\x1a#.mindd.semantic.v1.MultiGetResponse\x12\x43\n\x04Scan\x12\x1e.mindd.semantic.v1.ScanRequest\x1a\x19.mindd.semantic.v1.Record0\x01\x12\\\n\x0bListDerived\x12%.mindd.semantic.v1.ListDerivedRequest\x1a&.mindd.semantic.v1.ListDerivedResponseBAZ?github.com/vibed-project/mindD/gen/mindd/semantic/v1;semanticv1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -39,40 +40,56 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_SEARCHREQUEST_FILTERENTRY']._serialized_options = b'8\001'
   _globals['_EXPIREREQUEST_FILTERENTRY']._loaded_options = None
   _globals['_EXPIREREQUEST_FILTERENTRY']._serialized_options = b'8\001'
-  _globals['_SEARCHMODE']._serialized_start=2299
-  _globals['_SEARCHMODE']._serialized_end=2411
-  _globals['_PREDICATEOP']._serialized_start=2414
-  _globals['_PREDICATEOP']._serialized_end=2607
-  _globals['_EXPIREACTION']._serialized_start=2610
-  _globals['_EXPIREACTION']._serialized_end=2747
-  _globals['_RECORD']._serialized_start=89
-  _globals['_RECORD']._serialized_end=684
-  _globals['_RECORD_METADATAENTRY']._serialized_start=610
-  _globals['_RECORD_METADATAENTRY']._serialized_end=669
-  _globals['_UPSERTREQUEST']._serialized_start=686
-  _globals['_UPSERTREQUEST']._serialized_end=784
-  _globals['_UPSERTRESPONSE']._serialized_start=786
-  _globals['_UPSERTRESPONSE']._serialized_end=848
-  _globals['_SEARCHREQUEST']._serialized_start=851
-  _globals['_SEARCHREQUEST']._serialized_end=1613
-  _globals['_SEARCHREQUEST_FILTERENTRY']._serialized_start=1556
-  _globals['_SEARCHREQUEST_FILTERENTRY']._serialized_end=1613
-  _globals['_FIELDPREDICATE']._serialized_start=1615
-  _globals['_FIELDPREDICATE']._serialized_end=1721
-  _globals['_SEARCHRESPONSE']._serialized_start=1723
-  _globals['_SEARCHRESPONSE']._serialized_end=1783
-  _globals['_HIT']._serialized_start=1785
-  _globals['_HIT']._serialized_end=1863
-  _globals['_DELETEREQUEST']._serialized_start=1865
-  _globals['_DELETEREQUEST']._serialized_end=1946
-  _globals['_DELETERESPONSE']._serialized_start=1948
-  _globals['_DELETERESPONSE']._serialized_end=1990
-  _globals['_EXPIREREQUEST']._serialized_start=1993
-  _globals['_EXPIREREQUEST']._serialized_end=2251
-  _globals['_EXPIREREQUEST_FILTERENTRY']._serialized_start=1556
-  _globals['_EXPIREREQUEST_FILTERENTRY']._serialized_end=1613
-  _globals['_EXPIRERESPONSE']._serialized_start=2253
-  _globals['_EXPIRERESPONSE']._serialized_end=2297
-  _globals['_SEMANTIC']._serialized_start=2750
-  _globals['_SEMANTIC']._serialized_end=3076
+  _globals['_MODALITY']._serialized_start=4107
+  _globals['_MODALITY']._serialized_end=4227
+  _globals['_SEARCHMODE']._serialized_start=4229
+  _globals['_SEARCHMODE']._serialized_end=4341
+  _globals['_PREDICATEOP']._serialized_start=4344
+  _globals['_PREDICATEOP']._serialized_end=4537
+  _globals['_EXPIREACTION']._serialized_start=4540
+  _globals['_EXPIREACTION']._serialized_end=4677
+  _globals['_RECORD']._serialized_start=119
+  _globals['_RECORD']._serialized_end=937
+  _globals['_RECORD_METADATAENTRY']._serialized_start=863
+  _globals['_RECORD_METADATAENTRY']._serialized_end=922
+  _globals['_UPSERTREQUEST']._serialized_start=939
+  _globals['_UPSERTREQUEST']._serialized_end=1037
+  _globals['_UPSERTRESPONSE']._serialized_start=1039
+  _globals['_UPSERTRESPONSE']._serialized_end=1101
+  _globals['_SEARCHREQUEST']._serialized_start=1104
+  _globals['_SEARCHREQUEST']._serialized_end=1950
+  _globals['_SEARCHREQUEST_FILTERENTRY']._serialized_start=1893
+  _globals['_SEARCHREQUEST_FILTERENTRY']._serialized_end=1950
+  _globals['_FIELDPREDICATE']._serialized_start=1952
+  _globals['_FIELDPREDICATE']._serialized_end=2058
+  _globals['_SEARCHRESPONSE']._serialized_start=2060
+  _globals['_SEARCHRESPONSE']._serialized_end=2120
+  _globals['_HIT']._serialized_start=2122
+  _globals['_HIT']._serialized_end=2200
+  _globals['_DELETEREQUEST']._serialized_start=2202
+  _globals['_DELETEREQUEST']._serialized_end=2283
+  _globals['_DELETERESPONSE']._serialized_start=2285
+  _globals['_DELETERESPONSE']._serialized_end=2327
+  _globals['_EXPIREREQUEST']._serialized_start=2330
+  _globals['_EXPIREREQUEST']._serialized_end=2611
+  _globals['_EXPIREREQUEST_FILTERENTRY']._serialized_start=1893
+  _globals['_EXPIREREQUEST_FILTERENTRY']._serialized_end=1950
+  _globals['_EXPIRERESPONSE']._serialized_start=2613
+  _globals['_EXPIRERESPONSE']._serialized_end=2657
+  _globals['_GETREQUEST']._serialized_start=2660
+  _globals['_GETREQUEST']._serialized_end=2896
+  _globals['_GETRESPONSE']._serialized_start=2898
+  _globals['_GETRESPONSE']._serialized_end=2984
+  _globals['_MULTIGETREQUEST']._serialized_start=2987
+  _globals['_MULTIGETREQUEST']._serialized_end=3230
+  _globals['_MULTIGETRESPONSE']._serialized_start=3232
+  _globals['_MULTIGETRESPONSE']._serialized_end=3303
+  _globals['_SCANREQUEST']._serialized_start=3306
+  _globals['_SCANREQUEST']._serialized_end=3605
+  _globals['_LISTDERIVEDREQUEST']._serialized_start=3608
+  _globals['_LISTDERIVEDREQUEST']._serialized_end=3970
+  _globals['_LISTDERIVEDRESPONSE']._serialized_start=3973
+  _globals['_LISTDERIVEDRESPONSE']._serialized_end=4105
+  _globals['_SEMANTIC']._serialized_start=4680
+  _globals['_SEMANTIC']._serialized_end=5324
 # @@protoc_insertion_point(module_scope)

@@ -79,6 +79,10 @@ func (s *Service) UpsertNodes(ctx context.Context, req *graphv1.UpsertNodesReque
 		if n.GetId() == "" {
 			return nil, status.Errorf(codes.InvalidArgument, "nodes[%d]: id required", i)
 		}
+		// Refused rather than dropped, until the field is stored.
+		if len(n.GetDerivedFrom()) > 0 {
+			return nil, status.Error(codes.Unimplemented, "Node.derived_from is not implemented by this server")
+		}
 		nodes[i] = Node{
 			ID:        n.GetId(),
 			Labels:    n.GetLabels(),
@@ -104,6 +108,9 @@ func (s *Service) UpsertEdges(ctx context.Context, req *graphv1.UpsertEdgesReque
 	for i, e := range pe {
 		if e.GetId() == "" || e.GetType() == "" || e.GetFrom() == "" || e.GetTo() == "" {
 			return nil, status.Errorf(codes.InvalidArgument, "edges[%d]: id, type, from, to are all required", i)
+		}
+		if len(e.GetDerivedFrom()) > 0 {
+			return nil, status.Error(codes.Unimplemented, "Edge.derived_from is not implemented by this server")
 		}
 		edges[i] = Edge{
 			ID:        e.GetId(),

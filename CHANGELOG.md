@@ -22,6 +22,13 @@ minor versions.
 - A Go client, `pkg/client`, with token sources, per-call tokens, stream and
   artifact helpers, and retries for reads. `mindctl` uses it, so its read
   commands and MCP tools now retry when the server is unavailable.
+- Wire definitions for lineage and documents: `mindd.common.v1.Ref`,
+  `derived_from` on semantic records, graph nodes and edges, episodic events and
+  artifacts, document fields on semantic records, and the `Get`, `MultiGet`,
+  `Scan` and `ListDerived` RPCs. **Not implemented yet:** the new RPCs answer
+  `Unimplemented`, and so does any request that sets one of the new fields, so
+  that nothing is silently ignored. Earlier servers do ignore them: an `Expire`
+  restricted only by `doc_id` would match their whole namespace.
 
 ### Changed
 

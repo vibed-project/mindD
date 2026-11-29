@@ -38,6 +38,26 @@ class SemanticStub:
                 request_serializer=mindd_dot_semantic_dot_v1_dot_semantic__pb2.ExpireRequest.SerializeToString,
                 response_deserializer=mindd_dot_semantic_dot_v1_dot_semantic__pb2.ExpireResponse.FromString,
                 _registered_method=True)
+        self.Get = channel.unary_unary(
+                '/mindd.semantic.v1.Semantic/Get',
+                request_serializer=mindd_dot_semantic_dot_v1_dot_semantic__pb2.GetRequest.SerializeToString,
+                response_deserializer=mindd_dot_semantic_dot_v1_dot_semantic__pb2.GetResponse.FromString,
+                _registered_method=True)
+        self.MultiGet = channel.unary_unary(
+                '/mindd.semantic.v1.Semantic/MultiGet',
+                request_serializer=mindd_dot_semantic_dot_v1_dot_semantic__pb2.MultiGetRequest.SerializeToString,
+                response_deserializer=mindd_dot_semantic_dot_v1_dot_semantic__pb2.MultiGetResponse.FromString,
+                _registered_method=True)
+        self.Scan = channel.unary_stream(
+                '/mindd.semantic.v1.Semantic/Scan',
+                request_serializer=mindd_dot_semantic_dot_v1_dot_semantic__pb2.ScanRequest.SerializeToString,
+                response_deserializer=mindd_dot_semantic_dot_v1_dot_semantic__pb2.Record.FromString,
+                _registered_method=True)
+        self.ListDerived = channel.unary_unary(
+                '/mindd.semantic.v1.Semantic/ListDerived',
+                request_serializer=mindd_dot_semantic_dot_v1_dot_semantic__pb2.ListDerivedRequest.SerializeToString,
+                response_deserializer=mindd_dot_semantic_dot_v1_dot_semantic__pb2.ListDerivedResponse.FromString,
+                _registered_method=True)
 
 
 class SemanticServicer:
@@ -74,6 +94,38 @@ class SemanticServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def Get(self, request, context):
+        """Reads by id and by enumeration. Like Search, they return only records that
+        are live and valid now, unless as_of or include_invalidated says
+        otherwise. Get and MultiGet need the semantic.get op and Scan needs
+        semantic.scan; a verb-only grant gives neither.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def MultiGet(self, request, context):
+        """Records that are missing, or not visible, are omitted from the response.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def Scan(self, request, context):
+        """Scan streams records in ascending id order, for export and reconciliation.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def ListDerived(self, request, context):
+        """ListDerived answers "what came from this?": the records whose derived_from
+        names a reference. It needs the semantic.search op.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_SemanticServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -96,6 +148,26 @@ def add_SemanticServicer_to_server(servicer, server):
                     servicer.Expire,
                     request_deserializer=mindd_dot_semantic_dot_v1_dot_semantic__pb2.ExpireRequest.FromString,
                     response_serializer=mindd_dot_semantic_dot_v1_dot_semantic__pb2.ExpireResponse.SerializeToString,
+            ),
+            'Get': grpc.unary_unary_rpc_method_handler(
+                    servicer.Get,
+                    request_deserializer=mindd_dot_semantic_dot_v1_dot_semantic__pb2.GetRequest.FromString,
+                    response_serializer=mindd_dot_semantic_dot_v1_dot_semantic__pb2.GetResponse.SerializeToString,
+            ),
+            'MultiGet': grpc.unary_unary_rpc_method_handler(
+                    servicer.MultiGet,
+                    request_deserializer=mindd_dot_semantic_dot_v1_dot_semantic__pb2.MultiGetRequest.FromString,
+                    response_serializer=mindd_dot_semantic_dot_v1_dot_semantic__pb2.MultiGetResponse.SerializeToString,
+            ),
+            'Scan': grpc.unary_stream_rpc_method_handler(
+                    servicer.Scan,
+                    request_deserializer=mindd_dot_semantic_dot_v1_dot_semantic__pb2.ScanRequest.FromString,
+                    response_serializer=mindd_dot_semantic_dot_v1_dot_semantic__pb2.Record.SerializeToString,
+            ),
+            'ListDerived': grpc.unary_unary_rpc_method_handler(
+                    servicer.ListDerived,
+                    request_deserializer=mindd_dot_semantic_dot_v1_dot_semantic__pb2.ListDerivedRequest.FromString,
+                    response_serializer=mindd_dot_semantic_dot_v1_dot_semantic__pb2.ListDerivedResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -210,6 +282,114 @@ class Semantic:
             '/mindd.semantic.v1.Semantic/Expire',
             mindd_dot_semantic_dot_v1_dot_semantic__pb2.ExpireRequest.SerializeToString,
             mindd_dot_semantic_dot_v1_dot_semantic__pb2.ExpireResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Get(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/mindd.semantic.v1.Semantic/Get',
+            mindd_dot_semantic_dot_v1_dot_semantic__pb2.GetRequest.SerializeToString,
+            mindd_dot_semantic_dot_v1_dot_semantic__pb2.GetResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def MultiGet(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/mindd.semantic.v1.Semantic/MultiGet',
+            mindd_dot_semantic_dot_v1_dot_semantic__pb2.MultiGetRequest.SerializeToString,
+            mindd_dot_semantic_dot_v1_dot_semantic__pb2.MultiGetResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Scan(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_stream(
+            request,
+            target,
+            '/mindd.semantic.v1.Semantic/Scan',
+            mindd_dot_semantic_dot_v1_dot_semantic__pb2.ScanRequest.SerializeToString,
+            mindd_dot_semantic_dot_v1_dot_semantic__pb2.Record.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ListDerived(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/mindd.semantic.v1.Semantic/ListDerived',
+            mindd_dot_semantic_dot_v1_dot_semantic__pb2.ListDerivedRequest.SerializeToString,
+            mindd_dot_semantic_dot_v1_dot_semantic__pb2.ListDerivedResponse.FromString,
             options,
             channel_credentials,
             insecure,

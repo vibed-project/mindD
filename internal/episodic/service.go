@@ -59,6 +59,10 @@ func (s *Service) Append(ctx context.Context, req *episodicv1.AppendRequest) (*e
 	if err != nil {
 		return nil, err
 	}
+	// Refused rather than dropped, until the field is stored.
+	if len(req.GetDerivedFrom()) > 0 {
+		return nil, status.Error(codes.Unimplemented, "AppendRequest.derived_from is not implemented by this server")
+	}
 	ev, err := d.Append(ctx, ns, AppendOptions{
 		Type:       req.GetType(),
 		Payload:    req.GetPayload(),

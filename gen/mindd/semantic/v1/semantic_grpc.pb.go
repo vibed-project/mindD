@@ -19,10 +19,14 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	Semantic_Upsert_FullMethodName = "/mindd.semantic.v1.Semantic/Upsert"
-	Semantic_Search_FullMethodName = "/mindd.semantic.v1.Semantic/Search"
-	Semantic_Delete_FullMethodName = "/mindd.semantic.v1.Semantic/Delete"
-	Semantic_Expire_FullMethodName = "/mindd.semantic.v1.Semantic/Expire"
+	Semantic_Upsert_FullMethodName      = "/mindd.semantic.v1.Semantic/Upsert"
+	Semantic_Search_FullMethodName      = "/mindd.semantic.v1.Semantic/Search"
+	Semantic_Delete_FullMethodName      = "/mindd.semantic.v1.Semantic/Delete"
+	Semantic_Expire_FullMethodName      = "/mindd.semantic.v1.Semantic/Expire"
+	Semantic_Get_FullMethodName         = "/mindd.semantic.v1.Semantic/Get"
+	Semantic_MultiGet_FullMethodName    = "/mindd.semantic.v1.Semantic/MultiGet"
+	Semantic_Scan_FullMethodName        = "/mindd.semantic.v1.Semantic/Scan"
+	Semantic_ListDerived_FullMethodName = "/mindd.semantic.v1.Semantic/ListDerived"
 )
 
 // SemanticClient is the client API for Semantic service.
@@ -41,6 +45,18 @@ type SemanticClient interface {
 	// filter, in one bounded server-side operation (ADR-0003, U3). max_rows caps
 	// the affected set so maintenance stays localized.
 	Expire(ctx context.Context, in *ExpireRequest, opts ...grpc.CallOption) (*ExpireResponse, error)
+	// Reads by id and by enumeration. Like Search, they return only records that
+	// are live and valid now, unless as_of or include_invalidated says
+	// otherwise. Get and MultiGet need the semantic.get op and Scan needs
+	// semantic.scan; a verb-only grant gives neither.
+	Get(ctx context.Context, in *GetRequest, opts ...grpc.CallOption) (*GetResponse, error)
+	// Records that are missing, or not visible, are omitted from the response.
+	MultiGet(ctx context.Context, in *MultiGetRequest, opts ...grpc.CallOption) (*MultiGetResponse, error)
+	// Scan streams records in ascending id order, for export and reconciliation.
+	Scan(ctx context.Context, in *ScanRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[Record], error)
+	// ListDerived answers "what came from this?": the records whose derived_from
+	// names a reference. It needs the semantic.search op.
+	ListDerived(ctx context.Context, in *ListDerivedRequest, opts ...grpc.CallOption) (*ListDerivedResponse, error)
 }
 
 type semanticClient struct {
@@ -91,6 +107,55 @@ func (c *semanticClient) Expire(ctx context.Context, in *ExpireRequest, opts ...
 	return out, nil
 }
 
+func (c *semanticClient) Get(ctx context.Context, in *GetRequest, opts ...grpc.CallOption) (*GetResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetResponse)
+	err := c.cc.Invoke(ctx, Semantic_Get_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *semanticClient) MultiGet(ctx context.Context, in *MultiGetRequest, opts ...grpc.CallOption) (*MultiGetResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MultiGetResponse)
+	err := c.cc.Invoke(ctx, Semantic_MultiGet_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *semanticClient) Scan(ctx context.Context, in *ScanRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[Record], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &Semantic_ServiceDesc.Streams[0], Semantic_Scan_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[ScanRequest, Record]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type Semantic_ScanClient = grpc.ServerStreamingClient[Record]
+
+func (c *semanticClient) ListDerived(ctx context.Context, in *ListDerivedRequest, opts ...grpc.CallOption) (*ListDerivedResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListDerivedResponse)
+	err := c.cc.Invoke(ctx, Semantic_ListDerived_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SemanticServer is the server API for Semantic service.
 // All implementations must embed UnimplementedSemanticServer
 // for forward compatibility.
@@ -107,6 +172,18 @@ type SemanticServer interface {
 	// filter, in one bounded server-side operation (ADR-0003, U3). max_rows caps
 	// the affected set so maintenance stays localized.
 	Expire(context.Context, *ExpireRequest) (*ExpireResponse, error)
+	// Reads by id and by enumeration. Like Search, they return only records that
+	// are live and valid now, unless as_of or include_invalidated says
+	// otherwise. Get and MultiGet need the semantic.get op and Scan needs
+	// semantic.scan; a verb-only grant gives neither.
+	Get(context.Context, *GetRequest) (*GetResponse, error)
+	// Records that are missing, or not visible, are omitted from the response.
+	MultiGet(context.Context, *MultiGetRequest) (*MultiGetResponse, error)
+	// Scan streams records in ascending id order, for export and reconciliation.
+	Scan(*ScanRequest, grpc.ServerStreamingServer[Record]) error
+	// ListDerived answers "what came from this?": the records whose derived_from
+	// names a reference. It needs the semantic.search op.
+	ListDerived(context.Context, *ListDerivedRequest) (*ListDerivedResponse, error)
 	mustEmbedUnimplementedSemanticServer()
 }
 
@@ -128,6 +205,18 @@ func (UnimplementedSemanticServer) Delete(context.Context, *DeleteRequest) (*Del
 }
 func (UnimplementedSemanticServer) Expire(context.Context, *ExpireRequest) (*ExpireResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Expire not implemented")
+}
+func (UnimplementedSemanticServer) Get(context.Context, *GetRequest) (*GetResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Get not implemented")
+}
+func (UnimplementedSemanticServer) MultiGet(context.Context, *MultiGetRequest) (*MultiGetResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MultiGet not implemented")
+}
+func (UnimplementedSemanticServer) Scan(*ScanRequest, grpc.ServerStreamingServer[Record]) error {
+	return status.Error(codes.Unimplemented, "method Scan not implemented")
+}
+func (UnimplementedSemanticServer) ListDerived(context.Context, *ListDerivedRequest) (*ListDerivedResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListDerived not implemented")
 }
 func (UnimplementedSemanticServer) mustEmbedUnimplementedSemanticServer() {}
 func (UnimplementedSemanticServer) testEmbeddedByValue()                  {}
@@ -222,6 +311,71 @@ func _Semantic_Expire_Handler(srv interface{}, ctx context.Context, dec func(int
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Semantic_Get_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SemanticServer).Get(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Semantic_Get_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SemanticServer).Get(ctx, req.(*GetRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Semantic_MultiGet_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MultiGetRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SemanticServer).MultiGet(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Semantic_MultiGet_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SemanticServer).MultiGet(ctx, req.(*MultiGetRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Semantic_Scan_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(ScanRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(SemanticServer).Scan(m, &grpc.GenericServerStream[ScanRequest, Record]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type Semantic_ScanServer = grpc.ServerStreamingServer[Record]
+
+func _Semantic_ListDerived_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListDerivedRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SemanticServer).ListDerived(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Semantic_ListDerived_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SemanticServer).ListDerived(ctx, req.(*ListDerivedRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Semantic_ServiceDesc is the grpc.ServiceDesc for Semantic service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -245,7 +399,25 @@ var Semantic_ServiceDesc = grpc.ServiceDesc{
 			MethodName: "Expire",
 			Handler:    _Semantic_Expire_Handler,
 		},
+		{
+			MethodName: "Get",
+			Handler:    _Semantic_Get_Handler,
+		},
+		{
+			MethodName: "MultiGet",
+			Handler:    _Semantic_MultiGet_Handler,
+		},
+		{
+			MethodName: "ListDerived",
+			Handler:    _Semantic_ListDerived_Handler,
+		},
 	},
-	Streams:  []grpc.StreamDesc{},
+	Streams: []grpc.StreamDesc{
+		{
+			StreamName:    "Scan",
+			Handler:       _Semantic_Scan_Handler,
+			ServerStreams: true,
+		},
+	},
 	Metadata: "mindd/semantic/v1/semantic.proto",
 }

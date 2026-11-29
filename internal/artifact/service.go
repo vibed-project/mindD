@@ -75,6 +75,11 @@ func (s *Service) Put(stream artifactv1.Artifact_PutServer) error {
 		return err
 	}
 
+	// Refused rather than dropped, until the field is stored.
+	if len(init.GetDerivedFrom()) > 0 {
+		return status.Error(codes.Unimplemented, "PutInit.derived_from is not implemented by this server")
+	}
+
 	// Stream the rest of the inbound chunks through an io.Pipe, with a
 	// TeeReader feeding a sha256 + byte-counter as the driver pulls bytes.
 	pr, pw := io.Pipe()

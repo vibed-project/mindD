@@ -7,6 +7,7 @@
 package artifactv1
 
 import (
+	v1 "github.com/vibed-project/mindD/gen/mindd/common/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -108,9 +109,14 @@ type PutInit struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	Namespace string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
 	// Client-provided id. If empty, the server assigns a UUID.
-	Id            string            `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
-	ContentType   string            `protobuf:"bytes,3,opt,name=content_type,json=contentType,proto3" json:"content_type,omitempty"`
-	Metadata      map[string]string `protobuf:"bytes,4,rep,name=metadata,proto3" json:"metadata,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Id          string            `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	ContentType string            `protobuf:"bytes,3,opt,name=content_type,json=contentType,proto3" json:"content_type,omitempty"`
+	Metadata    map[string]string `protobuf:"bytes,4,rep,name=metadata,proto3" json:"metadata,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Tag 5 is left free for access labels.
+	// derived_from: what this artifact was derived from. At most 16. Not stored
+	// yet: a server that does not implement it rejects a Put that sets it with
+	// Unimplemented.
+	DerivedFrom   []*v1.Ref `protobuf:"bytes,6,rep,name=derived_from,json=derivedFrom,proto3" json:"derived_from,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -169,6 +175,13 @@ func (x *PutInit) GetContentType() string {
 func (x *PutInit) GetMetadata() map[string]string {
 	if x != nil {
 		return x.Metadata
+	}
+	return nil
+}
+
+func (x *PutInit) GetDerivedFrom() []*v1.Ref {
+	if x != nil {
+		return x.DerivedFrom
 	}
 	return nil
 }
@@ -852,13 +865,15 @@ func (x *ArtifactRef) GetCreatedAt() *timestamppb.Timestamp {
 }
 
 type ArtifactMeta struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Size          uint64                 `protobuf:"varint,2,opt,name=size,proto3" json:"size,omitempty"`
-	ContentType   string                 `protobuf:"bytes,3,opt,name=content_type,json=contentType,proto3" json:"content_type,omitempty"`
-	Sha256        string                 `protobuf:"bytes,4,opt,name=sha256,proto3" json:"sha256,omitempty"`
-	Metadata      map[string]string      `protobuf:"bytes,5,rep,name=metadata,proto3" json:"metadata,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Size        uint64                 `protobuf:"varint,2,opt,name=size,proto3" json:"size,omitempty"`
+	ContentType string                 `protobuf:"bytes,3,opt,name=content_type,json=contentType,proto3" json:"content_type,omitempty"`
+	Sha256      string                 `protobuf:"bytes,4,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	Metadata    map[string]string      `protobuf:"bytes,5,rep,name=metadata,proto3" json:"metadata,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	CreatedAt   *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Tag 7 is left free for access labels.
+	DerivedFrom   []*v1.Ref `protobuf:"bytes,8,rep,name=derived_from,json=derivedFrom,proto3" json:"derived_from,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -935,21 +950,29 @@ func (x *ArtifactMeta) GetCreatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *ArtifactMeta) GetDerivedFrom() []*v1.Ref {
+	if x != nil {
+		return x.DerivedFrom
+	}
+	return nil
+}
+
 var File_mindd_artifact_v1_artifact_proto protoreflect.FileDescriptor
 
 const file_mindd_artifact_v1_artifact_proto_rawDesc = "" +
 	"\n" +
-	" mindd/artifact/v1/artifact.proto\x12\x11mindd.artifact.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"{\n" +
+	" mindd/artifact/v1/artifact.proto\x12\x11mindd.artifact.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cmindd/common/v1/common.proto\"{\n" +
 	"\n" +
 	"PutRequest\x120\n" +
 	"\x04init\x18\x01 \x01(\v2\x1a.mindd.artifact.v1.PutInitH\x00R\x04init\x123\n" +
 	"\x05chunk\x18\x02 \x01(\v2\x1b.mindd.artifact.v1.PutChunkH\x00R\x05chunkB\x06\n" +
-	"\x04body\"\xdd\x01\n" +
+	"\x04body\"\x96\x02\n" +
 	"\aPutInit\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12!\n" +
 	"\fcontent_type\x18\x03 \x01(\tR\vcontentType\x12D\n" +
-	"\bmetadata\x18\x04 \x03(\v2(.mindd.artifact.v1.PutInit.MetadataEntryR\bmetadata\x1a;\n" +
+	"\bmetadata\x18\x04 \x03(\v2(.mindd.artifact.v1.PutInit.MetadataEntryR\bmetadata\x127\n" +
+	"\fderived_from\x18\x06 \x03(\v2\x14.mindd.common.v1.RefR\vderivedFrom\x1a;\n" +
 	"\rMetadataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x1e\n" +
@@ -997,7 +1020,7 @@ const file_mindd_artifact_v1_artifact_proto_rawDesc = "" +
 	"\fcontent_type\x18\x03 \x01(\tR\vcontentType\x12\x16\n" +
 	"\x06sha256\x18\x04 \x01(\tR\x06sha256\x129\n" +
 	"\n" +
-	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\xb0\x02\n" +
+	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\xe9\x02\n" +
 	"\fArtifactMeta\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04size\x18\x02 \x01(\x04R\x04size\x12!\n" +
@@ -1005,7 +1028,8 @@ const file_mindd_artifact_v1_artifact_proto_rawDesc = "" +
 	"\x06sha256\x18\x04 \x01(\tR\x06sha256\x12I\n" +
 	"\bmetadata\x18\x05 \x03(\v2-.mindd.artifact.v1.ArtifactMeta.MetadataEntryR\bmetadata\x129\n" +
 	"\n" +
-	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x1a;\n" +
+	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x127\n" +
+	"\fderived_from\x18\b \x03(\v2\x14.mindd.common.v1.RefR\vderivedFrom\x1a;\n" +
 	"\rMetadataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x012\xfd\x02\n" +
@@ -1049,36 +1073,39 @@ var file_mindd_artifact_v1_artifact_proto_goTypes = []any{
 	nil,                           // 15: mindd.artifact.v1.PutInit.MetadataEntry
 	nil,                           // 16: mindd.artifact.v1.ListRequest.FilterEntry
 	nil,                           // 17: mindd.artifact.v1.ArtifactMeta.MetadataEntry
-	(*timestamppb.Timestamp)(nil), // 18: google.protobuf.Timestamp
+	(*v1.Ref)(nil),                // 18: mindd.common.v1.Ref
+	(*timestamppb.Timestamp)(nil), // 19: google.protobuf.Timestamp
 }
 var file_mindd_artifact_v1_artifact_proto_depIdxs = []int32{
 	1,  // 0: mindd.artifact.v1.PutRequest.init:type_name -> mindd.artifact.v1.PutInit
 	2,  // 1: mindd.artifact.v1.PutRequest.chunk:type_name -> mindd.artifact.v1.PutChunk
 	15, // 2: mindd.artifact.v1.PutInit.metadata:type_name -> mindd.artifact.v1.PutInit.MetadataEntry
-	13, // 3: mindd.artifact.v1.PutResponse.ref:type_name -> mindd.artifact.v1.ArtifactRef
-	6,  // 4: mindd.artifact.v1.GetResponse.header:type_name -> mindd.artifact.v1.GetHeader
-	7,  // 5: mindd.artifact.v1.GetResponse.chunk:type_name -> mindd.artifact.v1.GetChunk
-	14, // 6: mindd.artifact.v1.GetHeader.meta:type_name -> mindd.artifact.v1.ArtifactMeta
-	14, // 7: mindd.artifact.v1.StatResponse.meta:type_name -> mindd.artifact.v1.ArtifactMeta
-	16, // 8: mindd.artifact.v1.ListRequest.filter:type_name -> mindd.artifact.v1.ListRequest.FilterEntry
-	18, // 9: mindd.artifact.v1.ArtifactRef.created_at:type_name -> google.protobuf.Timestamp
-	17, // 10: mindd.artifact.v1.ArtifactMeta.metadata:type_name -> mindd.artifact.v1.ArtifactMeta.MetadataEntry
-	18, // 11: mindd.artifact.v1.ArtifactMeta.created_at:type_name -> google.protobuf.Timestamp
-	0,  // 12: mindd.artifact.v1.Artifact.Put:input_type -> mindd.artifact.v1.PutRequest
-	4,  // 13: mindd.artifact.v1.Artifact.Get:input_type -> mindd.artifact.v1.GetRequest
-	8,  // 14: mindd.artifact.v1.Artifact.Stat:input_type -> mindd.artifact.v1.StatRequest
-	10, // 15: mindd.artifact.v1.Artifact.Delete:input_type -> mindd.artifact.v1.DeleteRequest
-	12, // 16: mindd.artifact.v1.Artifact.List:input_type -> mindd.artifact.v1.ListRequest
-	3,  // 17: mindd.artifact.v1.Artifact.Put:output_type -> mindd.artifact.v1.PutResponse
-	5,  // 18: mindd.artifact.v1.Artifact.Get:output_type -> mindd.artifact.v1.GetResponse
-	9,  // 19: mindd.artifact.v1.Artifact.Stat:output_type -> mindd.artifact.v1.StatResponse
-	11, // 20: mindd.artifact.v1.Artifact.Delete:output_type -> mindd.artifact.v1.DeleteResponse
-	14, // 21: mindd.artifact.v1.Artifact.List:output_type -> mindd.artifact.v1.ArtifactMeta
-	17, // [17:22] is the sub-list for method output_type
-	12, // [12:17] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	18, // 3: mindd.artifact.v1.PutInit.derived_from:type_name -> mindd.common.v1.Ref
+	13, // 4: mindd.artifact.v1.PutResponse.ref:type_name -> mindd.artifact.v1.ArtifactRef
+	6,  // 5: mindd.artifact.v1.GetResponse.header:type_name -> mindd.artifact.v1.GetHeader
+	7,  // 6: mindd.artifact.v1.GetResponse.chunk:type_name -> mindd.artifact.v1.GetChunk
+	14, // 7: mindd.artifact.v1.GetHeader.meta:type_name -> mindd.artifact.v1.ArtifactMeta
+	14, // 8: mindd.artifact.v1.StatResponse.meta:type_name -> mindd.artifact.v1.ArtifactMeta
+	16, // 9: mindd.artifact.v1.ListRequest.filter:type_name -> mindd.artifact.v1.ListRequest.FilterEntry
+	19, // 10: mindd.artifact.v1.ArtifactRef.created_at:type_name -> google.protobuf.Timestamp
+	17, // 11: mindd.artifact.v1.ArtifactMeta.metadata:type_name -> mindd.artifact.v1.ArtifactMeta.MetadataEntry
+	19, // 12: mindd.artifact.v1.ArtifactMeta.created_at:type_name -> google.protobuf.Timestamp
+	18, // 13: mindd.artifact.v1.ArtifactMeta.derived_from:type_name -> mindd.common.v1.Ref
+	0,  // 14: mindd.artifact.v1.Artifact.Put:input_type -> mindd.artifact.v1.PutRequest
+	4,  // 15: mindd.artifact.v1.Artifact.Get:input_type -> mindd.artifact.v1.GetRequest
+	8,  // 16: mindd.artifact.v1.Artifact.Stat:input_type -> mindd.artifact.v1.StatRequest
+	10, // 17: mindd.artifact.v1.Artifact.Delete:input_type -> mindd.artifact.v1.DeleteRequest
+	12, // 18: mindd.artifact.v1.Artifact.List:input_type -> mindd.artifact.v1.ListRequest
+	3,  // 19: mindd.artifact.v1.Artifact.Put:output_type -> mindd.artifact.v1.PutResponse
+	5,  // 20: mindd.artifact.v1.Artifact.Get:output_type -> mindd.artifact.v1.GetResponse
+	9,  // 21: mindd.artifact.v1.Artifact.Stat:output_type -> mindd.artifact.v1.StatResponse
+	11, // 22: mindd.artifact.v1.Artifact.Delete:output_type -> mindd.artifact.v1.DeleteResponse
+	14, // 23: mindd.artifact.v1.Artifact.List:output_type -> mindd.artifact.v1.ArtifactMeta
+	19, // [19:24] is the sub-list for method output_type
+	14, // [14:19] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_mindd_artifact_v1_artifact_proto_init() }

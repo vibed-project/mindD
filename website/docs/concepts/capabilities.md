@@ -75,8 +75,10 @@ block wildcard or `*`.
 
 | Op | Guards |
 |---|---|
-| `semantic.get` | reading semantic records by id. Reserved: no RPC uses it yet |
-| `semantic.scan` | enumerating a semantic namespace. Reserved: no RPC uses it yet |
+| `semantic.get` | `Semantic/Get` and `MultiGet`: reading records by id |
+| `semantic.scan` | `Semantic/Scan`: enumerating a namespace |
+
+These RPCs are declared but not implemented yet: they answer `Unimplemented`.
 
 Ops added in later releases follow the same rule.
 
@@ -86,11 +88,14 @@ Ops added in later releases follow the same rule.
 |---|---|
 | `kv` | `kv.get`, `kv.put`, `kv.delete`, `kv.scan` |
 | `episodic` | `episodic.append`, `episodic.range`, `episodic.tail`, `episodic.expire` |
-| `semantic` | `semantic.upsert`, `semantic.search`, `semantic.delete`, `semantic.expire` |
+| `semantic` | `semantic.upsert`, `semantic.search`, `semantic.delete`, `semantic.expire`, `semantic.get`, `semantic.scan` |
 | `artifact` | `artifact.put`, `artifact.get`, `artifact.stat`, `artifact.delete`, `artifact.list` |
 | `lease` | `lease.acquire`, `lease.renew`, `lease.release`, `lease.inspect`, `lease.list` |
 | `graph` | `graph.upsert`, `graph.get`, `graph.query`, `graph.delete` |
 | `admin` | `admin.inspect` (cross-namespace; not tied to any `--ns` pattern) |
+
+`ListDerived` uses an existing op in each block: `semantic.search` for
+`Semantic/ListDerived` and `graph.query` for `Graph/ListDerived`.
 
 ## Authority chain
 

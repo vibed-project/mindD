@@ -24,6 +24,7 @@ const (
 	Graph_GetNode_FullMethodName     = "/mindd.graph.v1.Graph/GetNode"
 	Graph_Neighbors_FullMethodName   = "/mindd.graph.v1.Graph/Neighbors"
 	Graph_Traverse_FullMethodName    = "/mindd.graph.v1.Graph/Traverse"
+	Graph_ListDerived_FullMethodName = "/mindd.graph.v1.Graph/ListDerived"
 	Graph_DeleteNode_FullMethodName  = "/mindd.graph.v1.Graph/DeleteNode"
 	Graph_DeleteEdge_FullMethodName  = "/mindd.graph.v1.Graph/DeleteEdge"
 )
@@ -46,6 +47,9 @@ type GraphClient interface {
 	GetNode(ctx context.Context, in *GetNodeRequest, opts ...grpc.CallOption) (*Node, error)
 	Neighbors(ctx context.Context, in *NeighborsRequest, opts ...grpc.CallOption) (*NeighborsResponse, error)
 	Traverse(ctx context.Context, in *TraverseRequest, opts ...grpc.CallOption) (*Subgraph, error)
+	// ListDerived returns the nodes and edges whose derived_from names a
+	// reference. It needs the graph.query op.
+	ListDerived(ctx context.Context, in *ListDerivedRequest, opts ...grpc.CallOption) (*ListDerivedResponse, error)
 	// Deletes.
 	DeleteNode(ctx context.Context, in *DeleteNodeRequest, opts ...grpc.CallOption) (*DeleteNodeResponse, error)
 	DeleteEdge(ctx context.Context, in *DeleteEdgeRequest, opts ...grpc.CallOption) (*DeleteEdgeResponse, error)
@@ -109,6 +113,16 @@ func (c *graphClient) Traverse(ctx context.Context, in *TraverseRequest, opts ..
 	return out, nil
 }
 
+func (c *graphClient) ListDerived(ctx context.Context, in *ListDerivedRequest, opts ...grpc.CallOption) (*ListDerivedResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListDerivedResponse)
+	err := c.cc.Invoke(ctx, Graph_ListDerived_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *graphClient) DeleteNode(ctx context.Context, in *DeleteNodeRequest, opts ...grpc.CallOption) (*DeleteNodeResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(DeleteNodeResponse)
@@ -147,6 +161,9 @@ type GraphServer interface {
 	GetNode(context.Context, *GetNodeRequest) (*Node, error)
 	Neighbors(context.Context, *NeighborsRequest) (*NeighborsResponse, error)
 	Traverse(context.Context, *TraverseRequest) (*Subgraph, error)
+	// ListDerived returns the nodes and edges whose derived_from names a
+	// reference. It needs the graph.query op.
+	ListDerived(context.Context, *ListDerivedRequest) (*ListDerivedResponse, error)
 	// Deletes.
 	DeleteNode(context.Context, *DeleteNodeRequest) (*DeleteNodeResponse, error)
 	DeleteEdge(context.Context, *DeleteEdgeRequest) (*DeleteEdgeResponse, error)
@@ -174,6 +191,9 @@ func (UnimplementedGraphServer) Neighbors(context.Context, *NeighborsRequest) (*
 }
 func (UnimplementedGraphServer) Traverse(context.Context, *TraverseRequest) (*Subgraph, error) {
 	return nil, status.Error(codes.Unimplemented, "method Traverse not implemented")
+}
+func (UnimplementedGraphServer) ListDerived(context.Context, *ListDerivedRequest) (*ListDerivedResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListDerived not implemented")
 }
 func (UnimplementedGraphServer) DeleteNode(context.Context, *DeleteNodeRequest) (*DeleteNodeResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteNode not implemented")
@@ -292,6 +312,24 @@ func _Graph_Traverse_Handler(srv interface{}, ctx context.Context, dec func(inte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Graph_ListDerived_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListDerivedRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(GraphServer).ListDerived(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Graph_ListDerived_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(GraphServer).ListDerived(ctx, req.(*ListDerivedRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Graph_DeleteNode_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(DeleteNodeRequest)
 	if err := dec(in); err != nil {
@@ -354,6 +392,10 @@ var Graph_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Traverse",
 			Handler:    _Graph_Traverse_Handler,
+		},
+		{
+			MethodName: "ListDerived",
+			Handler:    _Graph_ListDerived_Handler,
 		},
 		{
 			MethodName: "DeleteNode",

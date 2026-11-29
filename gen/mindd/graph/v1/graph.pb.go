@@ -7,6 +7,7 @@
 package graphv1
 
 import (
+	v1 "github.com/vibed-project/mindD/gen/mindd/common/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -80,10 +81,16 @@ type Node struct {
 	// Caller-supplied id. Can be shared with a semantic record id to seed a
 	// "semantic search then graph expand" recall pattern (orchestrated by the
 	// agent, not the sidecar). Empty is rejected on upsert.
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Labels        []string               `protobuf:"bytes,2,rep,name=labels,proto3" json:"labels,omitempty"` // entity types, e.g. ["Person"]
-	Props         map[string]string      `protobuf:"bytes,3,rep,name=props,proto3" json:"props,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	Id        string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Labels    []string               `protobuf:"bytes,2,rep,name=labels,proto3" json:"labels,omitempty"` // entity types, e.g. ["Person"]
+	Props     map[string]string      `protobuf:"bytes,3,rep,name=props,proto3" json:"props,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Tags 5 to 10 are left free for payload, validity, versioning and access
+	// labels.
+	// derived_from: what this node was derived from. At most 16. Not stored yet:
+	// a server that does not implement it rejects an upsert that sets it with
+	// Unimplemented.
+	DerivedFrom   []*v1.Ref `protobuf:"bytes,11,rep,name=derived_from,json=derivedFrom,proto3" json:"derived_from,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -146,6 +153,13 @@ func (x *Node) GetCreatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Node) GetDerivedFrom() []*v1.Ref {
+	if x != nil {
+		return x.DerivedFrom
+	}
+	return nil
+}
+
 type Edge struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	Id        string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`     // caller-supplied; empty is rejected on upsert
@@ -158,8 +172,11 @@ type Edge struct {
 	// relationship holds while valid_from <= t < valid_to. Unset valid_from means
 	// "always started"; unset valid_to means "open-ended". Default reads exclude
 	// edges not valid now; existing edges (both unset) read as always-valid.
-	ValidFrom     *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=valid_from,json=validFrom,proto3" json:"valid_from,omitempty"`
-	ValidTo       *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=valid_to,json=validTo,proto3" json:"valid_to,omitempty"`
+	ValidFrom *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=valid_from,json=validFrom,proto3" json:"valid_from,omitempty"`
+	ValidTo   *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=valid_to,json=validTo,proto3" json:"valid_to,omitempty"`
+	// Tag 9 is left free for access labels.
+	// derived_from: as on Node.
+	DerivedFrom   []*v1.Ref `protobuf:"bytes,10,rep,name=derived_from,json=derivedFrom,proto3" json:"derived_from,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -246,6 +263,13 @@ func (x *Edge) GetValidFrom() *timestamppb.Timestamp {
 func (x *Edge) GetValidTo() *timestamppb.Timestamp {
 	if x != nil {
 		return x.ValidTo
+	}
+	return nil
+}
+
+func (x *Edge) GetDerivedFrom() []*v1.Ref {
+	if x != nil {
+		return x.DerivedFrom
 	}
 	return nil
 }
@@ -989,21 +1013,199 @@ func (x *DeleteEdgeResponse) GetExisted() bool {
 	return false
 }
 
+type ListDerivedRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Namespace string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
+	// Matched on block, namespace and id. version and fragment are ignored.
+	Ref *v1.Ref `protobuf:"bytes,2,opt,name=ref,proto3" json:"ref,omitempty"`
+	// Bounds nodes and edges together. 0 = server default. Hard-capped
+	// server-side.
+	Limit uint32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	// next_page_token of the previous response; empty for the first page.
+	PageToken string `protobuf:"bytes,4,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// Also return the nodes and edges, not only their ids.
+	IncludeRecords bool `protobuf:"varint,5,opt,name=include_records,json=includeRecords,proto3" json:"include_records,omitempty"`
+	// Evaluate edge validity at this instant instead of now.
+	AsOf *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=as_of,json=asOf,proto3" json:"as_of,omitempty"`
+	// Also return edges that are not valid at that instant.
+	IncludeInvalidated bool `protobuf:"varint,7,opt,name=include_invalidated,json=includeInvalidated,proto3" json:"include_invalidated,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *ListDerivedRequest) Reset() {
+	*x = ListDerivedRequest{}
+	mi := &file_mindd_graph_v1_graph_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDerivedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDerivedRequest) ProtoMessage() {}
+
+func (x *ListDerivedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_mindd_graph_v1_graph_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDerivedRequest.ProtoReflect.Descriptor instead.
+func (*ListDerivedRequest) Descriptor() ([]byte, []int) {
+	return file_mindd_graph_v1_graph_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ListDerivedRequest) GetNamespace() string {
+	if x != nil {
+		return x.Namespace
+	}
+	return ""
+}
+
+func (x *ListDerivedRequest) GetRef() *v1.Ref {
+	if x != nil {
+		return x.Ref
+	}
+	return nil
+}
+
+func (x *ListDerivedRequest) GetLimit() uint32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *ListDerivedRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+func (x *ListDerivedRequest) GetIncludeRecords() bool {
+	if x != nil {
+		return x.IncludeRecords
+	}
+	return false
+}
+
+func (x *ListDerivedRequest) GetAsOf() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AsOf
+	}
+	return nil
+}
+
+func (x *ListDerivedRequest) GetIncludeInvalidated() bool {
+	if x != nil {
+		return x.IncludeInvalidated
+	}
+	return false
+}
+
+type ListDerivedResponse struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	NodeIds []string               `protobuf:"bytes,1,rep,name=node_ids,json=nodeIds,proto3" json:"node_ids,omitempty"`
+	EdgeIds []string               `protobuf:"bytes,2,rep,name=edge_ids,json=edgeIds,proto3" json:"edge_ids,omitempty"`
+	// Set when include_records is; aligned with the ids.
+	Nodes []*Node `protobuf:"bytes,3,rep,name=nodes,proto3" json:"nodes,omitempty"`
+	Edges []*Edge `protobuf:"bytes,4,rep,name=edges,proto3" json:"edges,omitempty"`
+	// Empty when there are no more results.
+	NextPageToken string `protobuf:"bytes,5,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListDerivedResponse) Reset() {
+	*x = ListDerivedResponse{}
+	mi := &file_mindd_graph_v1_graph_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDerivedResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDerivedResponse) ProtoMessage() {}
+
+func (x *ListDerivedResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_mindd_graph_v1_graph_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDerivedResponse.ProtoReflect.Descriptor instead.
+func (*ListDerivedResponse) Descriptor() ([]byte, []int) {
+	return file_mindd_graph_v1_graph_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ListDerivedResponse) GetNodeIds() []string {
+	if x != nil {
+		return x.NodeIds
+	}
+	return nil
+}
+
+func (x *ListDerivedResponse) GetEdgeIds() []string {
+	if x != nil {
+		return x.EdgeIds
+	}
+	return nil
+}
+
+func (x *ListDerivedResponse) GetNodes() []*Node {
+	if x != nil {
+		return x.Nodes
+	}
+	return nil
+}
+
+func (x *ListDerivedResponse) GetEdges() []*Edge {
+	if x != nil {
+		return x.Edges
+	}
+	return nil
+}
+
+func (x *ListDerivedResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
 var File_mindd_graph_v1_graph_proto protoreflect.FileDescriptor
 
 const file_mindd_graph_v1_graph_proto_rawDesc = "" +
 	"\n" +
-	"\x1amindd/graph/v1/graph.proto\x12\x0emindd.graph.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xda\x01\n" +
+	"\x1amindd/graph/v1/graph.proto\x12\x0emindd.graph.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cmindd/common/v1/common.proto\"\x93\x02\n" +
 	"\x04Node\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06labels\x18\x02 \x03(\tR\x06labels\x125\n" +
 	"\x05props\x18\x03 \x03(\v2\x1f.mindd.graph.v1.Node.PropsEntryR\x05props\x129\n" +
 	"\n" +
-	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x1a8\n" +
+	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x127\n" +
+	"\fderived_from\x18\v \x03(\v2\x14.mindd.common.v1.RefR\vderivedFrom\x1a8\n" +
 	"\n" +
 	"PropsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xec\x02\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa5\x03\n" +
 	"\x04Edge\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x12\n" +
@@ -1014,7 +1216,9 @@ const file_mindd_graph_v1_graph_proto_rawDesc = "" +
 	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
 	"valid_from\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tvalidFrom\x125\n" +
-	"\bvalid_to\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\avalidTo\x1a8\n" +
+	"\bvalid_to\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\avalidTo\x127\n" +
+	"\fderived_from\x18\n" +
+	" \x03(\v2\x14.mindd.common.v1.RefR\vderivedFrom\x1a8\n" +
 	"\n" +
 	"PropsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
@@ -1067,18 +1271,34 @@ const file_mindd_graph_v1_graph_proto_rawDesc = "" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\".\n" +
 	"\x12DeleteEdgeResponse\x12\x18\n" +
-	"\aexisted\x18\x01 \x01(\bR\aexisted*_\n" +
+	"\aexisted\x18\x01 \x01(\bR\aexisted\"\x9a\x02\n" +
+	"\x12ListDerivedRequest\x12\x1c\n" +
+	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12&\n" +
+	"\x03ref\x18\x02 \x01(\v2\x14.mindd.common.v1.RefR\x03ref\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\rR\x05limit\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x04 \x01(\tR\tpageToken\x12'\n" +
+	"\x0finclude_records\x18\x05 \x01(\bR\x0eincludeRecords\x12/\n" +
+	"\x05as_of\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x04asOf\x12/\n" +
+	"\x13include_invalidated\x18\a \x01(\bR\x12includeInvalidated\"\xcb\x01\n" +
+	"\x13ListDerivedResponse\x12\x19\n" +
+	"\bnode_ids\x18\x01 \x03(\tR\anodeIds\x12\x19\n" +
+	"\bedge_ids\x18\x02 \x03(\tR\aedgeIds\x12*\n" +
+	"\x05nodes\x18\x03 \x03(\v2\x14.mindd.graph.v1.NodeR\x05nodes\x12*\n" +
+	"\x05edges\x18\x04 \x03(\v2\x14.mindd.graph.v1.EdgeR\x05edges\x12&\n" +
+	"\x0fnext_page_token\x18\x05 \x01(\tR\rnextPageToken*_\n" +
 	"\tDirection\x12\x19\n" +
 	"\x15DIRECTION_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rDIRECTION_OUT\x10\x01\x12\x10\n" +
 	"\fDIRECTION_IN\x10\x02\x12\x12\n" +
-	"\x0eDIRECTION_BOTH\x10\x032\xbb\x04\n" +
+	"\x0eDIRECTION_BOTH\x10\x032\x93\x05\n" +
 	"\x05Graph\x12V\n" +
 	"\vUpsertNodes\x12\".mindd.graph.v1.UpsertNodesRequest\x1a#.mindd.graph.v1.UpsertNodesResponse\x12V\n" +
 	"\vUpsertEdges\x12\".mindd.graph.v1.UpsertEdgesRequest\x1a#.mindd.graph.v1.UpsertEdgesResponse\x12?\n" +
 	"\aGetNode\x12\x1e.mindd.graph.v1.GetNodeRequest\x1a\x14.mindd.graph.v1.Node\x12P\n" +
 	"\tNeighbors\x12 .mindd.graph.v1.NeighborsRequest\x1a!.mindd.graph.v1.NeighborsResponse\x12E\n" +
-	"\bTraverse\x12\x1f.mindd.graph.v1.TraverseRequest\x1a\x18.mindd.graph.v1.Subgraph\x12S\n" +
+	"\bTraverse\x12\x1f.mindd.graph.v1.TraverseRequest\x1a\x18.mindd.graph.v1.Subgraph\x12V\n" +
+	"\vListDerived\x12\".mindd.graph.v1.ListDerivedRequest\x1a#.mindd.graph.v1.ListDerivedResponse\x12S\n" +
 	"\n" +
 	"DeleteNode\x12!.mindd.graph.v1.DeleteNodeRequest\x1a\".mindd.graph.v1.DeleteNodeResponse\x12S\n" +
 	"\n" +
@@ -1099,7 +1319,7 @@ func file_mindd_graph_v1_graph_proto_rawDescGZIP() []byte {
 }
 
 var file_mindd_graph_v1_graph_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_mindd_graph_v1_graph_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_mindd_graph_v1_graph_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_mindd_graph_v1_graph_proto_goTypes = []any{
 	(Direction)(0),                // 0: mindd.graph.v1.Direction
 	(*Node)(nil),                  // 1: mindd.graph.v1.Node
@@ -1117,46 +1337,57 @@ var file_mindd_graph_v1_graph_proto_goTypes = []any{
 	(*DeleteNodeResponse)(nil),    // 13: mindd.graph.v1.DeleteNodeResponse
 	(*DeleteEdgeRequest)(nil),     // 14: mindd.graph.v1.DeleteEdgeRequest
 	(*DeleteEdgeResponse)(nil),    // 15: mindd.graph.v1.DeleteEdgeResponse
-	nil,                           // 16: mindd.graph.v1.Node.PropsEntry
-	nil,                           // 17: mindd.graph.v1.Edge.PropsEntry
-	(*timestamppb.Timestamp)(nil), // 18: google.protobuf.Timestamp
+	(*ListDerivedRequest)(nil),    // 16: mindd.graph.v1.ListDerivedRequest
+	(*ListDerivedResponse)(nil),   // 17: mindd.graph.v1.ListDerivedResponse
+	nil,                           // 18: mindd.graph.v1.Node.PropsEntry
+	nil,                           // 19: mindd.graph.v1.Edge.PropsEntry
+	(*timestamppb.Timestamp)(nil), // 20: google.protobuf.Timestamp
+	(*v1.Ref)(nil),                // 21: mindd.common.v1.Ref
 }
 var file_mindd_graph_v1_graph_proto_depIdxs = []int32{
-	16, // 0: mindd.graph.v1.Node.props:type_name -> mindd.graph.v1.Node.PropsEntry
-	18, // 1: mindd.graph.v1.Node.created_at:type_name -> google.protobuf.Timestamp
-	17, // 2: mindd.graph.v1.Edge.props:type_name -> mindd.graph.v1.Edge.PropsEntry
-	18, // 3: mindd.graph.v1.Edge.created_at:type_name -> google.protobuf.Timestamp
-	18, // 4: mindd.graph.v1.Edge.valid_from:type_name -> google.protobuf.Timestamp
-	18, // 5: mindd.graph.v1.Edge.valid_to:type_name -> google.protobuf.Timestamp
-	1,  // 6: mindd.graph.v1.UpsertNodesRequest.nodes:type_name -> mindd.graph.v1.Node
-	2,  // 7: mindd.graph.v1.UpsertEdgesRequest.edges:type_name -> mindd.graph.v1.Edge
-	0,  // 8: mindd.graph.v1.NeighborsRequest.direction:type_name -> mindd.graph.v1.Direction
-	18, // 9: mindd.graph.v1.NeighborsRequest.as_of:type_name -> google.protobuf.Timestamp
-	1,  // 10: mindd.graph.v1.NeighborsResponse.nodes:type_name -> mindd.graph.v1.Node
-	2,  // 11: mindd.graph.v1.NeighborsResponse.edges:type_name -> mindd.graph.v1.Edge
-	0,  // 12: mindd.graph.v1.TraverseRequest.direction:type_name -> mindd.graph.v1.Direction
-	18, // 13: mindd.graph.v1.TraverseRequest.as_of:type_name -> google.protobuf.Timestamp
-	1,  // 14: mindd.graph.v1.Subgraph.nodes:type_name -> mindd.graph.v1.Node
-	2,  // 15: mindd.graph.v1.Subgraph.edges:type_name -> mindd.graph.v1.Edge
-	3,  // 16: mindd.graph.v1.Graph.UpsertNodes:input_type -> mindd.graph.v1.UpsertNodesRequest
-	5,  // 17: mindd.graph.v1.Graph.UpsertEdges:input_type -> mindd.graph.v1.UpsertEdgesRequest
-	7,  // 18: mindd.graph.v1.Graph.GetNode:input_type -> mindd.graph.v1.GetNodeRequest
-	8,  // 19: mindd.graph.v1.Graph.Neighbors:input_type -> mindd.graph.v1.NeighborsRequest
-	10, // 20: mindd.graph.v1.Graph.Traverse:input_type -> mindd.graph.v1.TraverseRequest
-	12, // 21: mindd.graph.v1.Graph.DeleteNode:input_type -> mindd.graph.v1.DeleteNodeRequest
-	14, // 22: mindd.graph.v1.Graph.DeleteEdge:input_type -> mindd.graph.v1.DeleteEdgeRequest
-	4,  // 23: mindd.graph.v1.Graph.UpsertNodes:output_type -> mindd.graph.v1.UpsertNodesResponse
-	6,  // 24: mindd.graph.v1.Graph.UpsertEdges:output_type -> mindd.graph.v1.UpsertEdgesResponse
-	1,  // 25: mindd.graph.v1.Graph.GetNode:output_type -> mindd.graph.v1.Node
-	9,  // 26: mindd.graph.v1.Graph.Neighbors:output_type -> mindd.graph.v1.NeighborsResponse
-	11, // 27: mindd.graph.v1.Graph.Traverse:output_type -> mindd.graph.v1.Subgraph
-	13, // 28: mindd.graph.v1.Graph.DeleteNode:output_type -> mindd.graph.v1.DeleteNodeResponse
-	15, // 29: mindd.graph.v1.Graph.DeleteEdge:output_type -> mindd.graph.v1.DeleteEdgeResponse
-	23, // [23:30] is the sub-list for method output_type
-	16, // [16:23] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	18, // 0: mindd.graph.v1.Node.props:type_name -> mindd.graph.v1.Node.PropsEntry
+	20, // 1: mindd.graph.v1.Node.created_at:type_name -> google.protobuf.Timestamp
+	21, // 2: mindd.graph.v1.Node.derived_from:type_name -> mindd.common.v1.Ref
+	19, // 3: mindd.graph.v1.Edge.props:type_name -> mindd.graph.v1.Edge.PropsEntry
+	20, // 4: mindd.graph.v1.Edge.created_at:type_name -> google.protobuf.Timestamp
+	20, // 5: mindd.graph.v1.Edge.valid_from:type_name -> google.protobuf.Timestamp
+	20, // 6: mindd.graph.v1.Edge.valid_to:type_name -> google.protobuf.Timestamp
+	21, // 7: mindd.graph.v1.Edge.derived_from:type_name -> mindd.common.v1.Ref
+	1,  // 8: mindd.graph.v1.UpsertNodesRequest.nodes:type_name -> mindd.graph.v1.Node
+	2,  // 9: mindd.graph.v1.UpsertEdgesRequest.edges:type_name -> mindd.graph.v1.Edge
+	0,  // 10: mindd.graph.v1.NeighborsRequest.direction:type_name -> mindd.graph.v1.Direction
+	20, // 11: mindd.graph.v1.NeighborsRequest.as_of:type_name -> google.protobuf.Timestamp
+	1,  // 12: mindd.graph.v1.NeighborsResponse.nodes:type_name -> mindd.graph.v1.Node
+	2,  // 13: mindd.graph.v1.NeighborsResponse.edges:type_name -> mindd.graph.v1.Edge
+	0,  // 14: mindd.graph.v1.TraverseRequest.direction:type_name -> mindd.graph.v1.Direction
+	20, // 15: mindd.graph.v1.TraverseRequest.as_of:type_name -> google.protobuf.Timestamp
+	1,  // 16: mindd.graph.v1.Subgraph.nodes:type_name -> mindd.graph.v1.Node
+	2,  // 17: mindd.graph.v1.Subgraph.edges:type_name -> mindd.graph.v1.Edge
+	21, // 18: mindd.graph.v1.ListDerivedRequest.ref:type_name -> mindd.common.v1.Ref
+	20, // 19: mindd.graph.v1.ListDerivedRequest.as_of:type_name -> google.protobuf.Timestamp
+	1,  // 20: mindd.graph.v1.ListDerivedResponse.nodes:type_name -> mindd.graph.v1.Node
+	2,  // 21: mindd.graph.v1.ListDerivedResponse.edges:type_name -> mindd.graph.v1.Edge
+	3,  // 22: mindd.graph.v1.Graph.UpsertNodes:input_type -> mindd.graph.v1.UpsertNodesRequest
+	5,  // 23: mindd.graph.v1.Graph.UpsertEdges:input_type -> mindd.graph.v1.UpsertEdgesRequest
+	7,  // 24: mindd.graph.v1.Graph.GetNode:input_type -> mindd.graph.v1.GetNodeRequest
+	8,  // 25: mindd.graph.v1.Graph.Neighbors:input_type -> mindd.graph.v1.NeighborsRequest
+	10, // 26: mindd.graph.v1.Graph.Traverse:input_type -> mindd.graph.v1.TraverseRequest
+	16, // 27: mindd.graph.v1.Graph.ListDerived:input_type -> mindd.graph.v1.ListDerivedRequest
+	12, // 28: mindd.graph.v1.Graph.DeleteNode:input_type -> mindd.graph.v1.DeleteNodeRequest
+	14, // 29: mindd.graph.v1.Graph.DeleteEdge:input_type -> mindd.graph.v1.DeleteEdgeRequest
+	4,  // 30: mindd.graph.v1.Graph.UpsertNodes:output_type -> mindd.graph.v1.UpsertNodesResponse
+	6,  // 31: mindd.graph.v1.Graph.UpsertEdges:output_type -> mindd.graph.v1.UpsertEdgesResponse
+	1,  // 32: mindd.graph.v1.Graph.GetNode:output_type -> mindd.graph.v1.Node
+	9,  // 33: mindd.graph.v1.Graph.Neighbors:output_type -> mindd.graph.v1.NeighborsResponse
+	11, // 34: mindd.graph.v1.Graph.Traverse:output_type -> mindd.graph.v1.Subgraph
+	17, // 35: mindd.graph.v1.Graph.ListDerived:output_type -> mindd.graph.v1.ListDerivedResponse
+	13, // 36: mindd.graph.v1.Graph.DeleteNode:output_type -> mindd.graph.v1.DeleteNodeResponse
+	15, // 37: mindd.graph.v1.Graph.DeleteEdge:output_type -> mindd.graph.v1.DeleteEdgeResponse
+	30, // [30:38] is the sub-list for method output_type
+	22, // [22:30] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_mindd_graph_v1_graph_proto_init() }
@@ -1170,7 +1401,7 @@ func file_mindd_graph_v1_graph_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_mindd_graph_v1_graph_proto_rawDesc), len(file_mindd_graph_v1_graph_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   17,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
