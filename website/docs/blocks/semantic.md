@@ -247,6 +247,13 @@ namespaces:
 The pgvector driver creates the table `semantic_notes` on startup with
 `vector(1536)`.
 
+The table name is `semantic_<namespace>`, with `-` turned into `_`. Postgres
+ignores case in it and cuts it at 63 bytes. So `team-a` and `team_a`, `Notes`
+and `notes`, or two names that agree on their first 54 characters, would share a
+table. `mindd` refuses to start when two namespaces configured with the same DSN
+would. It cannot see another server using the same database, or one database
+reached through two different DSNs: keep names distinct there yourself.
+
 Each namespace keeps a bounded **embedding cache** in front of its embedder:
 identical content is embedded once and reused, so re-indexing the same text or
 running a repeated `query_text` skips the provider round-trip. Tune it with

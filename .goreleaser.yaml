@@ -99,6 +99,11 @@ release:
     between minor versions. See CHANGELOG.md for the curated notes, including
     known limitations.
 
+    ### Upgrading
+
+    Read the **Upgrading** notes for this version in CHANGELOG.md before you
+    replace a running server.
+
     ### Container image
 
     ```

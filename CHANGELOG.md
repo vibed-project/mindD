@@ -9,6 +9,69 @@ minor versions.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-29
+
+Semantic documents and lineage, a Go client, and security fixes. **Everyone on
+0.1.0 should upgrade; read the upgrade notes first.**
+
+### Upgrading from 0.1.0
+
+Check these before you replace a running server.
+
+- **`mindd` may refuse to start.** It does when two semantic namespaces on one
+  Postgres database would use the same table. If both have been in use, that
+  table holds the records of both, and renaming a namespace does not separate
+  them: load separate namespaces again from a trusted source. See **Security**.
+- **`Semantic/Expire` without a filter now matches every record on Postgres**,
+  up to `max_rows`, including for hard delete. It used to match only records
+  written without metadata. Check every caller that sends no filter.
+- **Namespace and `cap` policy rules now apply to streaming RPCs.** A call that
+  your rules did not reach before may now be denied or rate limited.
+- **The first start changes the Postgres schema.** It adds columns to semantic
+  and graph tables and builds indexes, including any that were missing for
+  semantic namespaces of 52 characters or more. On large tables this delays the
+  start and blocks writes.
+- **Rolling back:** 0.1.0 runs against the upgraded database, but brings its
+  bugs back, and a record it rewrites keeps the document fields and
+  `derived_from` that 0.2.0 stored.
+- **Docker Compose** now uses SeaweedFS in place of MinIO and starts with an
+  empty store. Artifacts kept by the old stack are not carried over.
+- **Helm:** the chart's default image tag, `0.1.0`, was never published, so a
+  default install could not pull its image. It is now `v0.2.0`. If you set
+  `image.tag` yourself, update it.
+
+### Security
+
+- **Two semantic namespaces could share one Postgres table, bypassing
+  namespace-scoped authorization**
+  ([GHSA-4r47-v2f8-9x27](https://github.com/vibed-project/mindD/security/advisories/GHSA-4r47-v2f8-9x27);
+  affects 0.1.0). The table name is `semantic_<namespace>` with `-` turned into
+  `_`, matched without regard to case and cut at 63 bytes, so for example
+  `team-a` and `team_a` shared a table, and a token for one namespace could
+  read, change and delete the other's records through its own. `mindd` now
+  refuses to start when two namespaces configured with the same database
+  connection string would use one table. It does not separate records already
+  mixed, and does not detect two different strings that reach one database.
+
+- **Namespace-scoped policy rules now apply to streaming RPCs.** `PolicyStream`
+  built its hook with an empty `Namespace`, because the namespace arrives in
+  the stream's first message rather than in the interceptor's arguments. A rule
+  such as `deny namespace: ["secret-*"]` — the shape used in
+  `configs/example.yaml` — therefore never matched `KV/Scan`,
+  `Episodic/Range`, `Episodic/Tail`, `Artifact/Put`, `Artifact/Get` or
+  `Artifact/List`, and those calls fell through to the default effect. `cap`
+  rules were inert on the same methods for the same reason.
+
+  The decision is now deferred to the first `RecvMsg`, where the request is
+  available and the hook is populated exactly as the unary path does. It is
+  evaluated once per RPC, not once per message: a `rate_limit` rule consumes a
+  bucket token per evaluation, so a per-message check would charge a streaming
+  call many times over. A handler that reports success without ever receiving
+  a message now fails closed rather than reading as an allow.
+
+  Note this only affected the *policy engine*. The capability token's own
+  namespace pattern was, and is, enforced on every RPC inside each service.
+
 ### Added
 
 - ADR-0004 places data intake and context serving in a planned context plane,
@@ -87,26 +150,24 @@ minor versions.
 
   `src/mindd/py.typed` is now included in the wheel.
 
-### Security
+### Known limitations
 
-- **Namespace-scoped policy rules now apply to streaming RPCs.** `PolicyStream`
-  built its hook with an empty `Namespace`, because the namespace arrives in
-  the stream's first message rather than in the interceptor's arguments. A rule
-  such as `deny namespace: ["secret-*"]` — the shape used in
-  `configs/example.yaml` — therefore never matched `KV/Scan`,
-  `Episodic/Range`, `Episodic/Tail`, `Artifact/Put`, `Artifact/Get` or
-  `Artifact/List`, and those calls fell through to the default effect. `cap`
-  rules were inert on the same methods for the same reason.
-
-  The decision is now deferred to the first `RecvMsg`, where the request is
-  available and the hook is populated exactly as the unary path does. It is
-  evaluated once per RPC, not once per message: a `rate_limit` rule consumes a
-  bucket token per evaluation, so a per-message check would charge a streaming
-  call many times over. A handler that reports success without ever receiving
-  a message now fails closed rather than reading as an allow.
-
-  Note this only affected the *policy engine*. The capability token's own
-  namespace pattern was, and is, enforced on every RPC inside each service.
+- **Capability ops match on the bare verb**, except `semantic.get` and
+  `semantic.scan`. A token minted with `--ops inspect` for the `lease` block
+  also satisfies `admin.inspect`, which is not namespace scoped. Mint
+  fully-qualified ops.
+- **`tenant_isolation` defaults to false.**
+- **The access log and traces carry no principal.**
+- `artifact` on s3 does not persist `sha256` or `size`.
+- Leases compare an application-clock expiry with the database clock, and
+  expired leases are never reclaimed from storage.
+- The gRPC reflection service is registered unconditionally and is exempt from
+  auth.
+- The HTTP/JSON gateway does not serve the graph or admin services.
+- `derived_from` is not stored on episodic events or artifacts; a request that
+  sets it is refused.
+- The check for namespaces sharing a semantic table compares connection
+  strings. It does not see another server using the same database.
 
 ## [0.1.0] - 2026-08-23
 
@@ -194,7 +255,7 @@ a policy engine, OpenTelemetry tracing and Prometheus metrics.
   and `Artifact/List` reach the policy hook with an empty namespace, so a rule
   like `deny namespace: ["secret-*"]` does not match them and they fall through
   to the default effect. Namespace-scoped deny rules are only reliable on unary
-  RPCs in this release. *(Fixed after v0.1.0 — see Unreleased.)*
+  RPCs in this release. *(Fixed in 0.2.0.)*
 - **Capability ops match on the bare verb.** A token minted with `--ops inspect`
   for the `lease` block also satisfies `admin.inspect`, which is not namespace
   scoped and exposes cross-namespace introspection. Mint tokens with
@@ -212,5 +273,6 @@ a policy engine, OpenTelemetry tracing and Prometheus metrics.
 - The gRPC reflection service is registered unconditionally and is exempt from
   auth, so an exposed sidecar reveals its schema to unauthenticated callers.
 
-[Unreleased]: https://github.com/vibed-project/mindD/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/vibed-project/mindD/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/vibed-project/mindD/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/vibed-project/mindD/releases/tag/v0.1.0

@@ -86,7 +86,7 @@ You'll see structured JSON logs on stderr reporting each listener:
 ```json
 {"msg":"listening","transport":"tcp","addr":"127.0.0.1:7777","security":"plaintext"}
 {"msg":"listening","transport":"unix","addr":"/tmp/mindd.sock"}
-{"msg":"mindd ready","version":"v0.1.0","commit":"..."}
+{"msg":"mindd ready","version":"v0.2.0","commit":"..."}
 ```
 
 ### Mint a capability token
@@ -124,7 +124,7 @@ mindctl episodic tail events --historical      # live stream; Ctrl-C to stop
 mindctl ns ls                                  # namespaces + live item counts
 ```
 
-That is the whole data-plane surface of the CLI in v0.1.0: `kv get`, `kv put`,
+That is the whole data-plane surface of the CLI in v0.2.0: `kv get`, `kv put`,
 `semantic search`, `episodic tail`, `graph neighbors` and `ns ls`. Everything
 else (artifact, lease, kv scan and delete, episodic append and range) goes
 through the SDKs, raw gRPC, or the HTTP gateway.

@@ -2,8 +2,9 @@ apiVersion: v2
 name: mindd
 description: A self-hosted, OSS, framework-agnostic memory sidecar for agentic systems.
 type: application
-version: 0.1.0
-appVersion: "0.1.0"
+version: 0.2.0
+# The published image tags carry the "v"; the chart uses this as its default tag.
+appVersion: "v0.2.0"
 home: https://github.com/vibed-project/mindD
 sources:
   - https://github.com/vibed-project/mindD

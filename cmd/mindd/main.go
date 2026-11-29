@@ -549,7 +549,42 @@ func newKVPostgresDriver(b config.BackendConfig) (*pgdrv.Driver, error) {
 	})
 }
 
+// checkSemanticTables refuses a configuration in which two semantic namespaces
+// would use one Postgres table. Each would read, overwrite and expire the
+// other's records. Backends are compared by DSN, so two spellings of one
+// database are not recognised, and nor is another server using it.
+func checkSemanticTables(cfg *config.Config) error {
+	type table struct{ dsn, name string }
+	owner := map[table]string{}
+	for _, ns := range cfg.Namespaces {
+		if ns.Block != "semantic" {
+			continue
+		}
+		b, ok := findBackend(cfg, ns.Backend)
+		if !ok || b.Driver != "postgres" {
+			continue // an unknown backend is reported when the namespace is built
+		}
+		dsn, err := resolveDSN(b)
+		if err != nil {
+			return fmt.Errorf("backend %q: %w", b.Name, err)
+		}
+		key := table{dsn: dsn, name: sempgdrv.TableName(ns.Name)}
+		if other, taken := owner[key]; taken {
+			return fmt.Errorf("semantic namespaces %q and %q would both use the postgres table %q: "+
+				"give them names that differ in more than case or '-' against '_', within the first %d characters, "+
+				"or separate databases. If both have been in use, that table holds the records of both",
+				other, ns.Name, key.name, 63-len("semantic_"))
+		}
+		owner[key] = ns.Name
+	}
+	return nil
+}
+
 func buildSemanticRegistry(ctx context.Context, cfg *config.Config) (*semantic.Registry, error) {
+	// Before any namespace is opened: opening one already alters its table.
+	if err := checkSemanticTables(cfg); err != nil {
+		return nil, err
+	}
 	reg := semantic.NewRegistry()
 	for _, ns := range cfg.Namespaces {
 		if ns.Block != "semantic" {
