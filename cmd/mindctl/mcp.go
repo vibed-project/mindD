@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -12,14 +11,10 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials"
-	"google.golang.org/grpc/credentials/insecure"
-	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/types/known/durationpb"
 
-	"github.com/vibed-project/mindD/internal/interceptor"
 	"github.com/vibed-project/mindD/internal/version"
+	"github.com/vibed-project/mindD/pkg/client"
 
 	episodicv1 "github.com/vibed-project/mindD/gen/mindd/episodic/v1"
 	graphv1 "github.com/vibed-project/mindD/gen/mindd/graph/v1"
@@ -46,19 +41,19 @@ func cmdMCP(args []string) int {
 		return 2
 	}
 
-	conn, err := mcpDial(*addr, *token, *useTLS)
+	c, err := dialServer(*addr, *token, *useTLS)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mcp: dial:", err)
 		return 1
 	}
-	defer func() { _ = conn.Close() }()
+	defer func() { _ = c.Close() }()
 
 	server := mcp.NewServer(&mcp.Implementation{
 		Name:    "mindd",
 		Title:   "mindd memory",
 		Version: version.Version,
 	}, nil)
-	registerMemoryTools(server, conn)
+	registerMemoryTools(server, c)
 
 	// Run over stdio; blocks until the host disconnects (EOF) or the process is
 	// signalled. stdout is the JSON-RPC channel, so all diagnostics go to stderr.
@@ -69,25 +64,6 @@ func cmdMCP(args []string) int {
 		return 1
 	}
 	return 0
-}
-
-func mcpDial(addr, token string, useTLS bool) (*grpc.ClientConn, error) {
-	creds := insecure.NewCredentials()
-	if useTLS {
-		creds = credentials.NewTLS(&tls.Config{MinVersion: tls.VersionTLS12})
-	}
-	inject := func(ctx context.Context) context.Context {
-		return metadata.AppendToOutgoingContext(ctx, interceptor.CapabilityHeader, "Bearer "+token)
-	}
-	return grpc.NewClient(addr,
-		grpc.WithTransportCredentials(creds),
-		grpc.WithUnaryInterceptor(func(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn, invoker grpc.UnaryInvoker, opts ...grpc.CallOption) error {
-			return invoker(inject(ctx), method, req, reply, cc, opts...)
-		}),
-		grpc.WithStreamInterceptor(func(ctx context.Context, desc *grpc.StreamDesc, cc *grpc.ClientConn, method string, streamer grpc.Streamer, opts ...grpc.CallOption) (grpc.ClientStream, error) {
-			return streamer(inject(ctx), desc, cc, method, opts...)
-		}),
-	)
 }
 
 func mcpEnvOr(key, def string) string {
@@ -128,11 +104,11 @@ func jsonResult(v any) (*mcp.CallToolResult, error) {
 // Curated tool set. Binary artifacts are intentionally omitted — blobs don't
 // fit the LLM-tool model; use the SDK/gRPC for the artifact block.
 
-func registerMemoryTools(s *mcp.Server, conn *grpc.ClientConn) {
-	kv := kvv1.NewKVClient(conn)
-	sem := semanticv1.NewSemanticClient(conn)
-	ep := episodicv1.NewEpisodicClient(conn)
-	gr := graphv1.NewGraphClient(conn)
+func registerMemoryTools(s *mcp.Server, mindd *client.Client) {
+	kv := mindd.KV()
+	sem := mindd.Semantic()
+	ep := mindd.Episodic()
+	gr := mindd.Graph()
 
 	type kvGetIn struct {
 		Namespace string `json:"namespace" jsonschema:"the kv namespace"`

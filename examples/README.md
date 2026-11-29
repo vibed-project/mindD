@@ -2,6 +2,12 @@
 
 Runnable tours of mindD.
 
+## `go/`
+
+All six building blocks through the [Go client](../website/docs/clients/go.md),
+against `make run-dev`. The command to run it is at the top of
+[`go/main.go`](go/main.go).
+
 ## `agent_tour.py`
 
 A whistle-stop tour of all six building blocks, framed as a single agent turn: a

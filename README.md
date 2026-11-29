@@ -67,7 +67,8 @@ What works:
   memory-aware write-vs-query op-latency split plus backend-latency and
   result-shape metrics — and a structured JSON access log.
 - Opt-in encryption at rest (`kv`, `episodic`) and opt-in tenant isolation.
-- Python and TypeScript SDKs with idiomatic per-block clients.
+- Python and TypeScript SDKs with idiomatic per-block clients, and a
+  [Go client](website/docs/clients/go.md) (`pkg/client`).
 - `mindctl`: token minting, a small data-plane CLI, and an MCP stdio server.
 - Multi-stage Docker image (distroless `nonroot`) + Helm chart.
 
@@ -202,6 +203,7 @@ internal/      everything else
   version/     build version info
   kv/, episodic/, semantic/, artifact/, lease/, graph/
                each block: driver interface, registry, gRPC service, drivers
+pkg/client/    public Go client
 sdk/python/    Python client (`pip install -e .[dev]`)
 sdk/typescript/ TypeScript client (`@mindd/client`)
 deploy/helm/   Helm chart for Kubernetes

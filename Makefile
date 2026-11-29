@@ -58,7 +58,7 @@ lint:
 	@which golangci-lint >/dev/null 2>&1 || { echo "golangci-lint not installed"; exit 1; }
 	golangci-lint run
 
-# Context-plane packages must not import sidecar internals (ADR-0004).
+# Context-plane and public packages must not import sidecar internals (ADR-0004).
 boundary:
 	./scripts/check-import-boundary.sh
 

@@ -11,10 +11,11 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/vibed-project/mindD/internal/auth"
+	"github.com/vibed-project/mindD/pkg/client/wire"
 )
 
 // CapabilityHeader is the gRPC metadata key carrying the bearer token.
-const CapabilityHeader = "x-mindd-capability"
+const CapabilityHeader = wire.CapabilityHeader
 
 // AuthUnary builds a unary interceptor that verifies the bearer token in the
 // capability header and attaches the parsed Capability to the request context.

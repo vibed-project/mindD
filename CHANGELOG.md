@@ -19,6 +19,9 @@ minor versions.
 - The `semantic.get` and `semantic.scan` ops, reserved for upcoming RPCs. A
   verb-only grant (`get`, `scan`) does not match them; they need the dotted
   form, `semantic.*` or `*`. Verb-only grants of existing ops are unchanged.
+- A Go client, `pkg/client`, with token sources, per-call tokens, stream and
+  artifact helpers, and retries for reads. `mindctl` uses it, so its read
+  commands and MCP tools now retry when the server is unavailable.
 
 ### Changed
 

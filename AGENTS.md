@@ -47,6 +47,8 @@ internal/
   server/      listener lifecycle, TLS/mTLS, HTTP gateway
   <block>/     per block: driver.go (interface), registry.go, service.go,
                drivers/<name>/, <block>test/conformance.go
+pkg/client/    public Go client; must not import internal/ (make boundary).
+               A new read-only RPC also goes in readMethods (retry.go)
 sdk/python/    Python client (idiomatic per-block clients)
 deploy/helm/   Helm chart
 website/        Docusaurus docs site
@@ -76,7 +78,8 @@ What CI enforces (mirror it locally before claiming done):
   deliberately dropped from `.golangci.yml` because golangci's bundled build
   drifts from the standalone tool and made CI red on version skew, not real
   issues.
-- `make boundary` — context-plane packages must not import sidecar internals
+- `make boundary` — `pkg/` and context-plane packages must not import sidecar
+  internals
 - `buf lint` **and** `buf format --diff --exit-code` for proto changes
 - `buf breaking --against '.git#ref=origin/main'` — wire changes are additive
 - `make proto proto-python proto-ts` leaves `gen/` and `sdk/` unchanged: commit
