@@ -111,7 +111,9 @@ signing key and refuses to render without one. See [Helm](./deploy/helm.md).
 | TypeScript | `@mindd/client` | [`sdk/typescript`](https://github.com/vibed-project/mindD/tree/main/sdk/typescript) |
 
 The SDKs version and release independently of the server, from their own tag
-prefixes (`python-sdk-v*`, `typescript-sdk-v*`). See
+prefixes (`python-sdk-v*`, `typescript-sdk-v*`). No SDK tag has been pushed
+yet, so neither package is on PyPI or npm; install them from `sdk/python` and
+`sdk/typescript` in a checkout. See
 [Python SDK](./clients/python.md) and
 [TypeScript SDK](./clients/typescript.md).
 

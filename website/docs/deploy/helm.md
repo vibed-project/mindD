@@ -215,7 +215,7 @@ namespaces, exporters and encryption keys. See
 
 - **Provision certificates.** Use cert-manager, external-secrets, or whatever
   you already run; the chart only references Secrets.
-- **Run Postgres, MinIO or anything else.** Bring your own backends; the chart
+- **Run Postgres, an object store or anything else.** Bring your own backends; the chart
   injects connection strings via env from your existing Secrets.
 - **Configure the gateway with TLS.** The HTTP gateway has no TLS option in
   this release. Terminate at your ingress.

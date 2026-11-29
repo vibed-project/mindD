@@ -20,17 +20,17 @@ Source lives in
 The package is ESM only and targets Node.js 20 or newer (the gRPC transport
 uses `node:http2`). It ships type declarations.
 
-```bash
-npm install @mindd/client
-```
-
-Or from the repository:
+The package is not on npm yet (no `typescript-sdk-v*` tag has been
+pushed), so build it from the repository:
 
 ```bash
 cd sdk/typescript
 npm install
 npm run build
 ```
+
+Once a `typescript-sdk-v*` tag is released it installs as
+`npm install @mindd/client`.
 
 Runtime dependencies are `@bufbuild/protobuf`, `@connectrpc/connect` and
 `@connectrpc/connect-node`. `ai` is an **optional** peer dependency, needed

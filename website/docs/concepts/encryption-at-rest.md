@@ -164,4 +164,4 @@ replacement for any of them.
   truncation, relocation) returns an error. It never silently yields partial or
   corrupted data.
 - **Backends.** Encryption sits above the driver, so it works identically on
-  memory, Postgres and Redis without any schema change.
+  the memory and Postgres drivers without any schema change.

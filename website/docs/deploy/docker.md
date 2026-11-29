@@ -78,7 +78,8 @@ docker run --rm \
   ghcr.io/vibed-project/mindd:v0.1.0
 ```
 
-`configs/compose.yaml` binds `0.0.0.0` but expects Postgres and MinIO;
+`configs/compose.yaml` binds `0.0.0.0` but expects the compose stack's Postgres
+and S3 store;
 `configs/example.yaml` runs entirely in memory but binds `127.0.0.1`. For a
 self-contained local stack, use `docker compose up` from the repo root instead,
 which wires both together. See the [Quickstart](../quickstart.md).

@@ -17,7 +17,7 @@ sidecar talks to the substrate.
 | **kv** | Tool-result caching and scratchpads — TTL'd, typed, optional heat-based cache tier | in-memory, Postgres |
 | **episodic** | Append-only event log — replayable *and* live-tailable, with roles & sessions | in-memory, Postgres |
 | **semantic** | Embed-and-search over records — bitemporal & revisable, hybrid (dense + sparse) retrieval | in-memory, pgvector |
-| **artifact** | Blob storage with metadata for generated files — streamed in and out | in-memory, local FS, S3/MinIO |
+| **artifact** | Blob storage with metadata for generated files — streamed in and out | in-memory, local FS, S3-compatible |
 | **lease** | Distributed locks with TTL for multi-agent coordination | in-memory, Postgres |
 | **graph** | Typed nodes/edges with bounded traversal — bitemporal, as-of queryable | in-memory, Postgres |
 
@@ -32,12 +32,15 @@ one observability story.
 
 ## Status
 
-**Feature-complete against the roadmap, pre-release.** All six building
-blocks are implemented — with the memory-optimisation work (bitemporal
-lifecycle, hybrid retrieval, cache-tier eviction, temporal graph, cost
-observability) landed on top — and the whole thing runs in dev and on a real
-Kubernetes cluster. It is not yet versioned or released, and the proto shape
-may still change before a tagged `v0.1.0`.
+**v0.1.0 is tagged and released.** Container images
+(`ghcr.io/vibed-project/mindd`), cross-platform binaries and `go install` all
+work; see [Install](website/docs/install.md). All six building blocks are
+implemented, with the memory-optimisation work (bitemporal lifecycle, hybrid
+retrieval, cache-tier eviction, temporal graph, cost observability) on top.
+
+mindD is pre-1.0: proto shapes under `proto/mindd/*/v1` may still change
+between minor versions. Read [Security](website/docs/security.md) before you
+deploy.
 
 New to it? The [Use cases](website/docs/guides/use-cases.md) page is the
 fastest tour of what the blocks let you build.
@@ -51,7 +54,8 @@ What works:
   `Expire`-by-filter, and optimistic-concurrency versions (`if_version`).
 - **Graph**: typed nodes/edges with bounded, structured recall
   (`Neighbors`/`Traverse`), hard-capped server-side.
-- Drivers: in-memory, Postgres / pgvector, local filesystem, S3 / MinIO.
+- Drivers: in-memory, Postgres / pgvector, local filesystem, S3-compatible
+  object storage.
 - Real embedders: fake (tests), Ollama (local dev), OpenAI (prod).
 - gRPC TCP + UDS listeners, optional TLS / mTLS, plus an HTTP/JSON
   gateway via grpc-gateway.
@@ -62,7 +66,9 @@ What works:
 - OpenTelemetry tracing (stdout / OTLP), Prometheus `/metrics` — including a
   memory-aware write-vs-query op-latency split plus backend-latency and
   result-shape metrics — and a structured JSON access log.
-- Python SDK with idiomatic per-block clients.
+- Opt-in encryption at rest (`kv`, `episodic`) and opt-in tenant isolation.
+- Python and TypeScript SDKs with idiomatic per-block clients.
+- `mindctl`: token minting, a small data-plane CLI, and an MCP stdio server.
 - Multi-stage Docker image (distroless `nonroot`) + Helm chart.
 
 What's not in yet: bidi-streaming RPCs. See the Known limitations section of
@@ -80,7 +86,7 @@ brew install grpcurl
 make proto
 make build
 
-# 3. run
+# 2. run
 ./bin/mindd --config configs/example.yaml
 ```
 
@@ -126,10 +132,14 @@ cd sdk/python && pip install -e ".[dev]"
 ## Docker
 
 ```bash
-make docker DOCKER_TAG=v0.1.0
-docker run --rm -p 7777:7777 -p 8080:8080 -p 9090:9090 \
-  -v $(pwd)/configs/example.yaml:/etc/mindd/config.yaml:ro mindd:v0.1.0
+docker pull ghcr.io/vibed-project/mindd:v0.1.0
+# or build it yourself:
+make docker DOCKER_TAG=v0.1.0      # produces mindd:v0.1.0
 ```
+
+`configs/example.yaml` binds `127.0.0.1`, which is unreachable from outside the
+container; mount a config that binds `0.0.0.0` (as `configs/compose.yaml`
+does). See [Docker](website/docs/deploy/docker.md).
 
 Multi-stage build, distroless `nonroot` runtime — no shell, no package
 manager, UID 65532.
@@ -137,10 +147,14 @@ manager, UID 65532.
 ## Kubernetes
 
 ```bash
-helm install msc deploy/helm/mindd \
-  --set image.repository=ghcr.io/your-org/mindd \
+helm install mindd deploy/helm/mindd \
+  --set config.auth.paseto.public_key_hex=<your-public-key-hex> \
   --set image.tag=v0.1.0
 ```
+
+`image.repository` defaults to `ghcr.io/vibed-project/mindd`. The chart ships
+no signing key and refuses to render without one; generate a keypair with
+`mindctl token gen-keypair`.
 
 The chart applies the restricted Pod Security Standard, mounts the YAML
 config from a `ConfigMap`, exposes gRPC + HTTP + metrics ports, and uses
@@ -174,21 +188,25 @@ Highlights:
 proto/         protobuf service definitions
 gen/           generated protobuf Go code (checked in)
 cmd/
-  mindd/  the server
-  mindctl/      admin CLI (token issue, gen-keypair)
+  mindd/       the server
+  mindctl/     CLI (token issue/gen-keypair, data-plane verbs, mcp)
 internal/      everything else
+  admin/       namespace/server introspection service
   auth/        TokenVerifier (PASETO + JWT, multi-key)
+  encryption/  envelope encryption at rest
   config/      koanf-based YAML config + validation
   interceptor/ gRPC interceptors: recovery, observability, auth, policy
   obs/         OTel + Prometheus + slog bootstrap
   policy/      rule engine (allow/deny/rate-limit/cap) + atomic.Pointer holder
   server/      lifecycle, listeners, TLS, HTTP gateway
+  version/     build version info
   kv/, episodic/, semantic/, artifact/, lease/, graph/
-                each block: driver interface, registry, gRPC service, drivers
+               each block: driver interface, registry, gRPC service, drivers
 sdk/python/    Python client (`pip install -e .[dev]`)
+sdk/typescript/ TypeScript client (`@mindd/client`)
 deploy/helm/   Helm chart for Kubernetes
 website/       Docusaurus docs site
-configs/       example YAML config
+configs/       example YAML configs (example.yaml, compose.yaml)
 Dockerfile     multi-stage build → distroless nonroot
 ```
 
@@ -204,7 +222,7 @@ make proto-python          # regenerate Python stubs (uses buf remote plugins)
 ```
 
 CI runs `go vet`, the race-enabled unit suite, the integration suite against
-real Postgres and MinIO (`-tags=integration`), `golangci-lint`, and `buf lint`
+real Postgres and an S3-compatible store (`-tags=integration`), `golangci-lint`, and `buf lint`
 / `buf format` on every push and pull request.
 
 ## Contributing
