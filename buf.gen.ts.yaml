@@ -7,7 +7,7 @@
 #   make proto-ts        # buf generate --template buf.gen.ts.yaml
 version: v2
 plugins:
-  - remote: buf.build/bufbuild/es
+  - remote: buf.build/bufbuild/es:v2.14.0
     out: sdk/typescript/src/gen
     opt:
       - target=ts

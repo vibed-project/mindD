@@ -1,8 +1,13 @@
+# Python stubs for the SDK (sdk/python).
+#
+# Plugin versions are pinned. The protobuf plugin version sets the minimum
+# protobuf runtime the stubs accept: v36.0 generates code that needs >= 7.36.0.
+# A bump must move the floor in sdk/python/pyproject.toml with it.
 version: v2
 plugins:
-  - remote: buf.build/protocolbuffers/python
+  - remote: buf.build/protocolbuffers/python:v36.0
     out: sdk/python/src
-  - remote: buf.build/grpc/python
+  - remote: buf.build/grpc/python:v1.85.4
     out: sdk/python/src
 inputs:
   - directory: proto

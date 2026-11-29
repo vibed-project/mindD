@@ -122,5 +122,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: bufbuild/buf-setup-action@v1
+        with:
+          # Keep in step with the buf version in README.md.
+          version: "1.75.0"
       - run: buf lint
       - run: buf format --diff --exit-code

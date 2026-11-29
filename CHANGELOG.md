@@ -9,8 +9,16 @@ minor versions.
 
 ## [Unreleased]
 
+### Changed
+
+- Code generator versions are pinned, so regenerating stubs without a proto
+  change produces no diff. The Go plugins no longer need to be installed.
+
 ### Fixed
 
+- `make proto-python` used the newest protobuf plugin, which raised the
+  runtime the generated stubs require above the minimum that
+  `sdk/python/pyproject.toml` declares.
 - Neither SDK shipped its license text. Both declare Apache-2.0, whose §4(a)
   requires the license to travel with each distribution and §4(d) the NOTICE;
   the built wheel, sdist and npm tarball contained neither. Both packages now

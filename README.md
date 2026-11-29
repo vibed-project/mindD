@@ -77,8 +77,13 @@ What's not in yet: bidi-streaming RPCs. See the Known limitations section of
 ## Quickstart
 
 ```bash
-# 1. build (generated code is checked in under gen/; run `make proto`,
-#    which needs buf, only after changing proto/)
+# 1. install codegen toolchain (one-time)
+# The Go code generators are pinned in buf.gen.yaml and need no install.
+go install github.com/bufbuild/buf/cmd/buf@v1.75.0
+brew install grpcurl
+
+# 2. build
+make proto
 make build
 
 # 2. run

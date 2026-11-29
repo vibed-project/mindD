@@ -60,7 +60,7 @@ make test               # go test ./...  (unit; no Docker needed)
 make test-integration   # go test -tags=integration ./...  (needs Docker)
 make lint               # golangci-lint run
 make run-dev            # run server with configs/example.yaml
-make proto              # regenerate Go stubs from proto/ (needs buf + plugins)
+make proto              # regenerate Go stubs from proto/ (needs buf; plugins are pinned in buf.gen.yaml)
 make proto-python       # regenerate Python stubs (buf remote plugins)
 ```
 
