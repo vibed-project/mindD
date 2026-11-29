@@ -20,6 +20,19 @@ func (harness) New(t *testing.T, dim int) semantic.Driver {
 	t.Helper()
 	ctx := context.Background()
 
+	d, err := pgdrv.New(ctx, pgdrv.Options{
+		DSN: startPostgres(t), Namespace: "notes", Dimensions: dim,
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = d.Close() })
+	return d
+}
+
+// startPostgres runs a pgvector container for the test and returns its DSN.
+func startPostgres(t *testing.T) string {
+	t.Helper()
+	ctx := context.Background()
+
 	container, err := tcpostgres.Run(ctx, "pgvector/pgvector:pg16",
 		tcpostgres.WithDatabase("mindd_test"),
 		tcpostgres.WithUsername("test"),
@@ -32,13 +45,7 @@ func (harness) New(t *testing.T, dim int) semantic.Driver {
 
 	dsn, err := container.ConnectionString(ctx, "sslmode=disable")
 	require.NoError(t, err)
-
-	d, err := pgdrv.New(ctx, pgdrv.Options{
-		DSN: dsn, Namespace: "notes", Dimensions: dim,
-	})
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = d.Close() })
-	return d
+	return dsn
 }
 
 func TestConformance(t *testing.T) {

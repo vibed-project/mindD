@@ -54,6 +54,14 @@ minor versions.
 
 ### Fixed
 
+- The semantic Postgres driver now creates every index for long namespace
+  names. Index names were built from the table name, which Postgres cuts at 63
+  bytes, so from 52 characters of namespace some indexes were silently
+  skipped, and from 54 all of them but the primary key, including the vector
+  and full-text indexes. Existing indexes are kept. **The first start after
+  upgrading builds the missing ones**: on a large table that delays the start
+  and blocks writes to it meanwhile. Namespaces of up to 51 characters are not
+  affected.
 - `Semantic/Expire` with no filter now matches every record on Postgres, as
   documented and as the memory driver does. It used to match **only records
   written without metadata**. A request without a filter, which used to change

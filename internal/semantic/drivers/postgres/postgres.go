@@ -973,64 +973,14 @@ func ensureSchema(ctx context.Context, pool *pgxpool.Pool, table string, dim int
 		END $$`, table)); err != nil {
 		return fmt.Errorf("upgrade primary key on %s: %w", table, err)
 	}
-	// Partial index over the non-tombstoned set to keep the default live-search
-	// pre-filter cheap (the deleted_at IS NULL predicate is immutable).
-	if _, err := pool.Exec(ctx, fmt.Sprintf(
-		`CREATE INDEX IF NOT EXISTS %s_live ON %s (valid_from, valid_to) WHERE deleted_at IS NULL`,
-		table, table,
-	)); err != nil {
-		return fmt.Errorf("create live index on %s: %w", table, err)
+	for _, ix := range tableIndexes(textSearch) {
+		if err := ensureIndex(ctx, pool, table, ix); err != nil {
+			return err
+		}
 	}
-	// Btree on created_at backs the Q2 time-range pre-filter.
-	if _, err := pool.Exec(ctx, fmt.Sprintf(
-		`CREATE INDEX IF NOT EXISTS %s_created_at ON %s (created_at)`,
-		table, table,
-	)); err != nil {
-		return fmt.Errorf("create created_at index on %s: %w", table, err)
-	}
-	// Backs reading and retiring one document's records.
-	if _, err := pool.Exec(ctx, fmt.Sprintf(
-		`CREATE INDEX IF NOT EXISTS %s_doc ON %s (tenant, doc_id, chunk_index) WHERE doc_id IS NOT NULL`,
-		table, table,
-	)); err != nil {
-		return fmt.Errorf("create doc index on %s: %w", table, err)
-	}
-	// Backs Scan's keyset paging. The primary key sorts by the database
-	// collation, so it cannot serve an ORDER BY in byte order.
-	if _, err := pool.Exec(ctx, fmt.Sprintf(
-		`CREATE INDEX IF NOT EXISTS %s_scan ON %s (tenant, id COLLATE "C")`,
-		table, table,
-	)); err != nil {
-		return fmt.Errorf("create scan index on %s: %w", table, err)
-	}
-	// Backs ListDerived's containment lookup.
-	if _, err := pool.Exec(ctx, fmt.Sprintf(
-		`CREATE INDEX IF NOT EXISTS %s_derived_from ON %s USING gin (derived_from jsonb_path_ops)`,
-		table, table,
-	)); err != nil {
-		return fmt.Errorf("create derived_from index on %s: %w", table, err)
-	}
-	// GIN over the full-text vector of content backs the Q4 sparse lane. The
-	// config is a validated identifier, safe to inline (an index expression
-	// can't be parameterized).
-	if _, err := pool.Exec(ctx, fmt.Sprintf(
-		`CREATE INDEX IF NOT EXISTS %s_content_fts ON %s USING gin (to_tsvector('%s', content))`,
-		table, table, textSearch,
-	)); err != nil {
-		return fmt.Errorf("create fts index on %s: %w", table, err)
-	}
-	// HNSW is the modern choice (pgvector >= 0.5.0). Falls back to no-op on
-	// older pgvector via IF NOT EXISTS — but the CREATE INDEX itself would
-	// fail there. Acceptable for the walking-skeleton; document the version
-	// requirement in the README when this driver ships.
-	_, err := pool.Exec(ctx, fmt.Sprintf(
-		`CREATE INDEX IF NOT EXISTS %s_vector_hnsw ON %s USING hnsw (vector vector_cosine_ops)`,
-		table, table,
-	))
-	if err != nil {
-		// Fall back to ivfflat if HNSW unavailable, but only log; index is an optimisation.
-		_ = err
-	}
+	// HNSW is the modern choice (pgvector >= 0.5.0). It fails on an older
+	// pgvector, which is tolerated: the index is an optimisation.
+	_ = ensureIndex(ctx, pool, table, vectorIndex)
 
 	// Sanity check: confirm pgvector is responsive.
 	var _v pgvector.Vector
