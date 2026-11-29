@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+// Types shared by more than one block.
+package mindd.common.v1;
+
+option go_package = "github.com/vibed-project/mindD/gen/mindd/common/v1;commonv1";
+
+// Ref names a record in some block: typically what another record was derived
+// from. The server stores and returns references. It never dereferences one,
+// does not check that the target exists, and does not cascade: deleting a
+// source leaves references to it in place.
+message Ref {
+  // "artifact", "semantic", "graph", "episodic" or "kv".
+  string block = 1;
+  string namespace = 2;
+  // Record id, node id, artifact id, event id or key.
+  string id = 3;
+  // Optional: record version, event cursor or artifact sha256.
+  string version = 4;
+  // Optional locator inside the target, e.g. "page=3", "t=12.5-41.0",
+  // "row=118".
+  string fragment = 5;
+}

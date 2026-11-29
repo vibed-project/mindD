@@ -23,9 +23,10 @@ _sym_db = _symbol_database.Default()
 
 
 from google.protobuf import timestamp_pb2 as google_dot_protobuf_dot_timestamp__pb2
+from mindd.common.v1 import common_pb2 as mindd_dot_common_dot_v1_dot_common__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x1amindd/graph/v1/graph.proto\x12\x0emindd.graph.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xda\x01\n\x04Node\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n\x06labels\x18\x02 \x03(\tR\x06labels\x12\x35\n\x05props\x18\x03 \x03(\x0b\x32\x1f.mindd.graph.v1.Node.PropsEntryR\x05props\x12\x39\n\ncreated_at\x18\x04 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tcreatedAt\x1a\x38\n\nPropsEntry\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n\x05value\x18\x02 \x01(\tR\x05value:\x02\x38\x01\"\xec\x02\n\x04\x45\x64ge\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n\x04type\x18\x02 \x01(\tR\x04type\x12\x12\n\x04\x66rom\x18\x03 \x01(\tR\x04\x66rom\x12\x0e\n\x02to\x18\x04 \x01(\tR\x02to\x12\x35\n\x05props\x18\x05 \x03(\x0b\x32\x1f.mindd.graph.v1.Edge.PropsEntryR\x05props\x12\x39\n\ncreated_at\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x39\n\nvalid_from\x18\x07 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tvalidFrom\x12\x35\n\x08valid_to\x18\x08 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\x07validTo\x1a\x38\n\nPropsEntry\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n\x05value\x18\x02 \x01(\tR\x05value:\x02\x38\x01\"^\n\x12UpsertNodesRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12*\n\x05nodes\x18\x02 \x03(\x0b\x32\x14.mindd.graph.v1.NodeR\x05nodes\"\'\n\x13UpsertNodesResponse\x12\x10\n\x03ids\x18\x01 \x03(\tR\x03ids\"^\n\x12UpsertEdgesRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12*\n\x05\x65\x64ges\x18\x02 \x03(\x0b\x32\x14.mindd.graph.v1.EdgeR\x05\x65\x64ges\"\'\n\x13UpsertEdgesResponse\x12\x10\n\x03ids\x18\x01 \x03(\tR\x03ids\">\n\x0eGetNodeRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x0e\n\x02id\x18\x02 \x01(\tR\x02id\"\x89\x02\n\x10NeighborsRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x17\n\x07node_id\x18\x02 \x01(\tR\x06nodeId\x12\x1d\n\nedge_types\x18\x03 \x03(\tR\tedgeTypes\x12\x37\n\tdirection\x18\x04 \x01(\x0e\x32\x19.mindd.graph.v1.DirectionR\tdirection\x12\x1f\n\x0bnode_labels\x18\x05 \x03(\tR\nnodeLabels\x12\x14\n\x05limit\x18\x06 \x01(\rR\x05limit\x12/\n\x05\x61s_of\x18\x07 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\x04\x61sOf\"k\n\x11NeighborsResponse\x12*\n\x05nodes\x18\x01 \x03(\x0b\x32\x14.mindd.graph.v1.NodeR\x05nodes\x12*\n\x05\x65\x64ges\x18\x02 \x03(\x0b\x32\x14.mindd.graph.v1.EdgeR\x05\x65\x64ges\"\x86\x02\n\x0fTraverseRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x19\n\x08start_id\x18\x02 \x01(\tR\x07startId\x12\x1d\n\nedge_types\x18\x03 \x03(\tR\tedgeTypes\x12\x37\n\tdirection\x18\x04 \x01(\x0e\x32\x19.mindd.graph.v1.DirectionR\tdirection\x12\x14\n\x05\x64\x65pth\x18\x05 \x01(\rR\x05\x64\x65pth\x12\x1b\n\tmax_nodes\x18\x06 \x01(\rR\x08maxNodes\x12/\n\x05\x61s_of\x18\x07 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\x04\x61sOf\"b\n\x08Subgraph\x12*\n\x05nodes\x18\x01 \x03(\x0b\x32\x14.mindd.graph.v1.NodeR\x05nodes\x12*\n\x05\x65\x64ges\x18\x02 \x03(\x0b\x32\x14.mindd.graph.v1.EdgeR\x05\x65\x64ges\"[\n\x11\x44\x65leteNodeRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x0e\n\x02id\x18\x02 \x01(\tR\x02id\x12\x18\n\x07\x63\x61scade\x18\x03 \x01(\x08R\x07\x63\x61scade\".\n\x12\x44\x65leteNodeResponse\x12\x18\n\x07\x65xisted\x18\x01 \x01(\x08R\x07\x65xisted\"A\n\x11\x44\x65leteEdgeRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x0e\n\x02id\x18\x02 \x01(\tR\x02id\".\n\x12\x44\x65leteEdgeResponse\x12\x18\n\x07\x65xisted\x18\x01 \x01(\x08R\x07\x65xisted*_\n\tDirection\x12\x19\n\x15\x44IRECTION_UNSPECIFIED\x10\x00\x12\x11\n\rDIRECTION_OUT\x10\x01\x12\x10\n\x0c\x44IRECTION_IN\x10\x02\x12\x12\n\x0e\x44IRECTION_BOTH\x10\x03\x32\xbb\x04\n\x05Graph\x12V\n\x0bUpsertNodes\x12\".mindd.graph.v1.UpsertNodesRequest\x1a#.mindd.graph.v1.UpsertNodesResponse\x12V\n\x0bUpsertEdges\x12\".mindd.graph.v1.UpsertEdgesRequest\x1a#.mindd.graph.v1.UpsertEdgesResponse\x12?\n\x07GetNode\x12\x1e.mindd.graph.v1.GetNodeRequest\x1a\x14.mindd.graph.v1.Node\x12P\n\tNeighbors\x12 .mindd.graph.v1.NeighborsRequest\x1a!.mindd.graph.v1.NeighborsResponse\x12\x45\n\x08Traverse\x12\x1f.mindd.graph.v1.TraverseRequest\x1a\x18.mindd.graph.v1.Subgraph\x12S\n\nDeleteNode\x12!.mindd.graph.v1.DeleteNodeRequest\x1a\".mindd.graph.v1.DeleteNodeResponse\x12S\n\nDeleteEdge\x12!.mindd.graph.v1.DeleteEdgeRequest\x1a\".mindd.graph.v1.DeleteEdgeResponseB;Z9github.com/vibed-project/mindD/gen/mindd/graph/v1;graphv1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x1amindd/graph/v1/graph.proto\x12\x0emindd.graph.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cmindd/common/v1/common.proto\"\x93\x02\n\x04Node\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n\x06labels\x18\x02 \x03(\tR\x06labels\x12\x35\n\x05props\x18\x03 \x03(\x0b\x32\x1f.mindd.graph.v1.Node.PropsEntryR\x05props\x12\x39\n\ncreated_at\x18\x04 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x37\n\x0c\x64\x65rived_from\x18\x0b \x03(\x0b\x32\x14.mindd.common.v1.RefR\x0b\x64\x65rivedFrom\x1a\x38\n\nPropsEntry\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n\x05value\x18\x02 \x01(\tR\x05value:\x02\x38\x01\"\xa5\x03\n\x04\x45\x64ge\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n\x04type\x18\x02 \x01(\tR\x04type\x12\x12\n\x04\x66rom\x18\x03 \x01(\tR\x04\x66rom\x12\x0e\n\x02to\x18\x04 \x01(\tR\x02to\x12\x35\n\x05props\x18\x05 \x03(\x0b\x32\x1f.mindd.graph.v1.Edge.PropsEntryR\x05props\x12\x39\n\ncreated_at\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x39\n\nvalid_from\x18\x07 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tvalidFrom\x12\x35\n\x08valid_to\x18\x08 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\x07validTo\x12\x37\n\x0c\x64\x65rived_from\x18\n \x03(\x0b\x32\x14.mindd.common.v1.RefR\x0b\x64\x65rivedFrom\x1a\x38\n\nPropsEntry\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n\x05value\x18\x02 \x01(\tR\x05value:\x02\x38\x01\"^\n\x12UpsertNodesRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12*\n\x05nodes\x18\x02 \x03(\x0b\x32\x14.mindd.graph.v1.NodeR\x05nodes\"\'\n\x13UpsertNodesResponse\x12\x10\n\x03ids\x18\x01 \x03(\tR\x03ids\"^\n\x12UpsertEdgesRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12*\n\x05\x65\x64ges\x18\x02 \x03(\x0b\x32\x14.mindd.graph.v1.EdgeR\x05\x65\x64ges\"\'\n\x13UpsertEdgesResponse\x12\x10\n\x03ids\x18\x01 \x03(\tR\x03ids\">\n\x0eGetNodeRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x0e\n\x02id\x18\x02 \x01(\tR\x02id\"\x89\x02\n\x10NeighborsRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x17\n\x07node_id\x18\x02 \x01(\tR\x06nodeId\x12\x1d\n\nedge_types\x18\x03 \x03(\tR\tedgeTypes\x12\x37\n\tdirection\x18\x04 \x01(\x0e\x32\x19.mindd.graph.v1.DirectionR\tdirection\x12\x1f\n\x0bnode_labels\x18\x05 \x03(\tR\nnodeLabels\x12\x14\n\x05limit\x18\x06 \x01(\rR\x05limit\x12/\n\x05\x61s_of\x18\x07 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\x04\x61sOf\"k\n\x11NeighborsResponse\x12*\n\x05nodes\x18\x01 \x03(\x0b\x32\x14.mindd.graph.v1.NodeR\x05nodes\x12*\n\x05\x65\x64ges\x18\x02 \x03(\x0b\x32\x14.mindd.graph.v1.EdgeR\x05\x65\x64ges\"\x86\x02\n\x0fTraverseRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x19\n\x08start_id\x18\x02 \x01(\tR\x07startId\x12\x1d\n\nedge_types\x18\x03 \x03(\tR\tedgeTypes\x12\x37\n\tdirection\x18\x04 \x01(\x0e\x32\x19.mindd.graph.v1.DirectionR\tdirection\x12\x14\n\x05\x64\x65pth\x18\x05 \x01(\rR\x05\x64\x65pth\x12\x1b\n\tmax_nodes\x18\x06 \x01(\rR\x08maxNodes\x12/\n\x05\x61s_of\x18\x07 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\x04\x61sOf\"b\n\x08Subgraph\x12*\n\x05nodes\x18\x01 \x03(\x0b\x32\x14.mindd.graph.v1.NodeR\x05nodes\x12*\n\x05\x65\x64ges\x18\x02 \x03(\x0b\x32\x14.mindd.graph.v1.EdgeR\x05\x65\x64ges\"[\n\x11\x44\x65leteNodeRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x0e\n\x02id\x18\x02 \x01(\tR\x02id\x12\x18\n\x07\x63\x61scade\x18\x03 \x01(\x08R\x07\x63\x61scade\".\n\x12\x44\x65leteNodeResponse\x12\x18\n\x07\x65xisted\x18\x01 \x01(\x08R\x07\x65xisted\"A\n\x11\x44\x65leteEdgeRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x0e\n\x02id\x18\x02 \x01(\tR\x02id\".\n\x12\x44\x65leteEdgeResponse\x12\x18\n\x07\x65xisted\x18\x01 \x01(\x08R\x07\x65xisted\"\x9a\x02\n\x12ListDerivedRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12&\n\x03ref\x18\x02 \x01(\x0b\x32\x14.mindd.common.v1.RefR\x03ref\x12\x14\n\x05limit\x18\x03 \x01(\rR\x05limit\x12\x1d\n\npage_token\x18\x04 \x01(\tR\tpageToken\x12\'\n\x0finclude_records\x18\x05 \x01(\x08R\x0eincludeRecords\x12/\n\x05\x61s_of\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\x04\x61sOf\x12/\n\x13include_invalidated\x18\x07 \x01(\x08R\x12includeInvalidated\"\xcb\x01\n\x13ListDerivedResponse\x12\x19\n\x08node_ids\x18\x01 \x03(\tR\x07nodeIds\x12\x19\n\x08\x65\x64ge_ids\x18\x02 \x03(\tR\x07\x65\x64geIds\x12*\n\x05nodes\x18\x03 \x03(\x0b\x32\x14.mindd.graph.v1.NodeR\x05nodes\x12*\n\x05\x65\x64ges\x18\x04 \x03(\x0b\x32\x14.mindd.graph.v1.EdgeR\x05\x65\x64ges\x12&\n\x0fnext_page_token\x18\x05 \x01(\tR\rnextPageToken*_\n\tDirection\x12\x19\n\x15\x44IRECTION_UNSPECIFIED\x10\x00\x12\x11\n\rDIRECTION_OUT\x10\x01\x12\x10\n\x0c\x44IRECTION_IN\x10\x02\x12\x12\n\x0e\x44IRECTION_BOTH\x10\x03\x32\x93\x05\n\x05Graph\x12V\n\x0bUpsertNodes\x12\".mindd.graph.v1.UpsertNodesRequest\x1a#.mindd.graph.v1.UpsertNodesResponse\x12V\n\x0bUpsertEdges\x12\".mindd.graph.v1.UpsertEdgesRequest\x1a#.mindd.graph.v1.UpsertEdgesResponse\x12?\n\x07GetNode\x12\x1e.mindd.graph.v1.GetNodeRequest\x1a\x14.mindd.graph.v1.Node\x12P\n\tNeighbors\x12 .mindd.graph.v1.NeighborsRequest\x1a!.mindd.graph.v1.NeighborsResponse\x12\x45\n\x08Traverse\x12\x1f.mindd.graph.v1.TraverseRequest\x1a\x18.mindd.graph.v1.Subgraph\x12V\n\x0bListDerived\x12\".mindd.graph.v1.ListDerivedRequest\x1a#.mindd.graph.v1.ListDerivedResponse\x12S\n\nDeleteNode\x12!.mindd.graph.v1.DeleteNodeRequest\x1a\".mindd.graph.v1.DeleteNodeResponse\x12S\n\nDeleteEdge\x12!.mindd.graph.v1.DeleteEdgeRequest\x1a\".mindd.graph.v1.DeleteEdgeResponseB;Z9github.com/vibed-project/mindD/gen/mindd/graph/v1;graphv1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -37,42 +38,46 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_NODE_PROPSENTRY']._serialized_options = b'8\001'
   _globals['_EDGE_PROPSENTRY']._loaded_options = None
   _globals['_EDGE_PROPSENTRY']._serialized_options = b'8\001'
-  _globals['_DIRECTION']._serialized_start=2003
-  _globals['_DIRECTION']._serialized_end=2098
-  _globals['_NODE']._serialized_start=80
-  _globals['_NODE']._serialized_end=298
-  _globals['_NODE_PROPSENTRY']._serialized_start=242
-  _globals['_NODE_PROPSENTRY']._serialized_end=298
-  _globals['_EDGE']._serialized_start=301
-  _globals['_EDGE']._serialized_end=665
-  _globals['_EDGE_PROPSENTRY']._serialized_start=242
-  _globals['_EDGE_PROPSENTRY']._serialized_end=298
-  _globals['_UPSERTNODESREQUEST']._serialized_start=667
-  _globals['_UPSERTNODESREQUEST']._serialized_end=761
-  _globals['_UPSERTNODESRESPONSE']._serialized_start=763
-  _globals['_UPSERTNODESRESPONSE']._serialized_end=802
-  _globals['_UPSERTEDGESREQUEST']._serialized_start=804
-  _globals['_UPSERTEDGESREQUEST']._serialized_end=898
-  _globals['_UPSERTEDGESRESPONSE']._serialized_start=900
-  _globals['_UPSERTEDGESRESPONSE']._serialized_end=939
-  _globals['_GETNODEREQUEST']._serialized_start=941
-  _globals['_GETNODEREQUEST']._serialized_end=1003
-  _globals['_NEIGHBORSREQUEST']._serialized_start=1006
-  _globals['_NEIGHBORSREQUEST']._serialized_end=1271
-  _globals['_NEIGHBORSRESPONSE']._serialized_start=1273
-  _globals['_NEIGHBORSRESPONSE']._serialized_end=1380
-  _globals['_TRAVERSEREQUEST']._serialized_start=1383
-  _globals['_TRAVERSEREQUEST']._serialized_end=1645
-  _globals['_SUBGRAPH']._serialized_start=1647
-  _globals['_SUBGRAPH']._serialized_end=1745
-  _globals['_DELETENODEREQUEST']._serialized_start=1747
-  _globals['_DELETENODEREQUEST']._serialized_end=1838
-  _globals['_DELETENODERESPONSE']._serialized_start=1840
-  _globals['_DELETENODERESPONSE']._serialized_end=1886
-  _globals['_DELETEEDGEREQUEST']._serialized_start=1888
-  _globals['_DELETEEDGEREQUEST']._serialized_end=1953
-  _globals['_DELETEEDGERESPONSE']._serialized_start=1955
-  _globals['_DELETEEDGERESPONSE']._serialized_end=2001
-  _globals['_GRAPH']._serialized_start=2101
-  _globals['_GRAPH']._serialized_end=2672
+  _globals['_DIRECTION']._serialized_start=2638
+  _globals['_DIRECTION']._serialized_end=2733
+  _globals['_NODE']._serialized_start=110
+  _globals['_NODE']._serialized_end=385
+  _globals['_NODE_PROPSENTRY']._serialized_start=329
+  _globals['_NODE_PROPSENTRY']._serialized_end=385
+  _globals['_EDGE']._serialized_start=388
+  _globals['_EDGE']._serialized_end=809
+  _globals['_EDGE_PROPSENTRY']._serialized_start=329
+  _globals['_EDGE_PROPSENTRY']._serialized_end=385
+  _globals['_UPSERTNODESREQUEST']._serialized_start=811
+  _globals['_UPSERTNODESREQUEST']._serialized_end=905
+  _globals['_UPSERTNODESRESPONSE']._serialized_start=907
+  _globals['_UPSERTNODESRESPONSE']._serialized_end=946
+  _globals['_UPSERTEDGESREQUEST']._serialized_start=948
+  _globals['_UPSERTEDGESREQUEST']._serialized_end=1042
+  _globals['_UPSERTEDGESRESPONSE']._serialized_start=1044
+  _globals['_UPSERTEDGESRESPONSE']._serialized_end=1083
+  _globals['_GETNODEREQUEST']._serialized_start=1085
+  _globals['_GETNODEREQUEST']._serialized_end=1147
+  _globals['_NEIGHBORSREQUEST']._serialized_start=1150
+  _globals['_NEIGHBORSREQUEST']._serialized_end=1415
+  _globals['_NEIGHBORSRESPONSE']._serialized_start=1417
+  _globals['_NEIGHBORSRESPONSE']._serialized_end=1524
+  _globals['_TRAVERSEREQUEST']._serialized_start=1527
+  _globals['_TRAVERSEREQUEST']._serialized_end=1789
+  _globals['_SUBGRAPH']._serialized_start=1791
+  _globals['_SUBGRAPH']._serialized_end=1889
+  _globals['_DELETENODEREQUEST']._serialized_start=1891
+  _globals['_DELETENODEREQUEST']._serialized_end=1982
+  _globals['_DELETENODERESPONSE']._serialized_start=1984
+  _globals['_DELETENODERESPONSE']._serialized_end=2030
+  _globals['_DELETEEDGEREQUEST']._serialized_start=2032
+  _globals['_DELETEEDGEREQUEST']._serialized_end=2097
+  _globals['_DELETEEDGERESPONSE']._serialized_start=2099
+  _globals['_DELETEEDGERESPONSE']._serialized_end=2145
+  _globals['_LISTDERIVEDREQUEST']._serialized_start=2148
+  _globals['_LISTDERIVEDREQUEST']._serialized_end=2430
+  _globals['_LISTDERIVEDRESPONSE']._serialized_start=2433
+  _globals['_LISTDERIVEDRESPONSE']._serialized_end=2636
+  _globals['_GRAPH']._serialized_start=2736
+  _globals['_GRAPH']._serialized_end=3395
 # @@protoc_insertion_point(module_scope)

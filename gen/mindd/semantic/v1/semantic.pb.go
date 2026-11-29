@@ -7,6 +7,7 @@
 package semanticv1
 
 import (
+	v1 "github.com/vibed-project/mindD/gen/mindd/common/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -21,6 +22,62 @@ const (
 	// Verify that runtime/protoimpl is sufficiently up-to-date.
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
+
+// Modality is the kind of content a record was made from.
+type Modality int32
+
+const (
+	Modality_MODALITY_UNSPECIFIED Modality = 0
+	Modality_MODALITY_TEXT        Modality = 1
+	Modality_MODALITY_IMAGE       Modality = 2
+	Modality_MODALITY_AUDIO       Modality = 3
+	Modality_MODALITY_STRUCTURED  Modality = 4
+)
+
+// Enum value maps for Modality.
+var (
+	Modality_name = map[int32]string{
+		0: "MODALITY_UNSPECIFIED",
+		1: "MODALITY_TEXT",
+		2: "MODALITY_IMAGE",
+		3: "MODALITY_AUDIO",
+		4: "MODALITY_STRUCTURED",
+	}
+	Modality_value = map[string]int32{
+		"MODALITY_UNSPECIFIED": 0,
+		"MODALITY_TEXT":        1,
+		"MODALITY_IMAGE":       2,
+		"MODALITY_AUDIO":       3,
+		"MODALITY_STRUCTURED":  4,
+	}
+)
+
+func (x Modality) Enum() *Modality {
+	p := new(Modality)
+	*p = x
+	return p
+}
+
+func (x Modality) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Modality) Descriptor() protoreflect.EnumDescriptor {
+	return file_mindd_semantic_v1_semantic_proto_enumTypes[0].Descriptor()
+}
+
+func (Modality) Type() protoreflect.EnumType {
+	return &file_mindd_semantic_v1_semantic_proto_enumTypes[0]
+}
+
+func (x Modality) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use Modality.Descriptor instead.
+func (Modality) EnumDescriptor() ([]byte, []int) {
+	return file_mindd_semantic_v1_semantic_proto_rawDescGZIP(), []int{0}
+}
 
 // SearchMode selects the retrieval lanes. Unspecified is treated as DENSE, so
 // existing callers are unaffected.
@@ -60,11 +117,11 @@ func (x SearchMode) String() string {
 }
 
 func (SearchMode) Descriptor() protoreflect.EnumDescriptor {
-	return file_mindd_semantic_v1_semantic_proto_enumTypes[0].Descriptor()
+	return file_mindd_semantic_v1_semantic_proto_enumTypes[1].Descriptor()
 }
 
 func (SearchMode) Type() protoreflect.EnumType {
-	return &file_mindd_semantic_v1_semantic_proto_enumTypes[0]
+	return &file_mindd_semantic_v1_semantic_proto_enumTypes[1]
 }
 
 func (x SearchMode) Number() protoreflect.EnumNumber {
@@ -73,7 +130,7 @@ func (x SearchMode) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SearchMode.Descriptor instead.
 func (SearchMode) EnumDescriptor() ([]byte, []int) {
-	return file_mindd_semantic_v1_semantic_proto_rawDescGZIP(), []int{0}
+	return file_mindd_semantic_v1_semantic_proto_rawDescGZIP(), []int{1}
 }
 
 // PredicateOp is the comparison in a FieldPredicate. EQ/NEQ/IN compare the
@@ -128,11 +185,11 @@ func (x PredicateOp) String() string {
 }
 
 func (PredicateOp) Descriptor() protoreflect.EnumDescriptor {
-	return file_mindd_semantic_v1_semantic_proto_enumTypes[1].Descriptor()
+	return file_mindd_semantic_v1_semantic_proto_enumTypes[2].Descriptor()
 }
 
 func (PredicateOp) Type() protoreflect.EnumType {
-	return &file_mindd_semantic_v1_semantic_proto_enumTypes[1]
+	return &file_mindd_semantic_v1_semantic_proto_enumTypes[2]
 }
 
 func (x PredicateOp) Number() protoreflect.EnumNumber {
@@ -141,7 +198,7 @@ func (x PredicateOp) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PredicateOp.Descriptor instead.
 func (PredicateOp) EnumDescriptor() ([]byte, []int) {
-	return file_mindd_semantic_v1_semantic_proto_rawDescGZIP(), []int{1}
+	return file_mindd_semantic_v1_semantic_proto_rawDescGZIP(), []int{2}
 }
 
 // ExpireAction selects what Expire does to each matched record.
@@ -184,11 +241,11 @@ func (x ExpireAction) String() string {
 }
 
 func (ExpireAction) Descriptor() protoreflect.EnumDescriptor {
-	return file_mindd_semantic_v1_semantic_proto_enumTypes[2].Descriptor()
+	return file_mindd_semantic_v1_semantic_proto_enumTypes[3].Descriptor()
 }
 
 func (ExpireAction) Type() protoreflect.EnumType {
-	return &file_mindd_semantic_v1_semantic_proto_enumTypes[2]
+	return &file_mindd_semantic_v1_semantic_proto_enumTypes[3]
 }
 
 func (x ExpireAction) Number() protoreflect.EnumNumber {
@@ -197,7 +254,7 @@ func (x ExpireAction) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ExpireAction.Descriptor instead.
 func (ExpireAction) EnumDescriptor() ([]byte, []int) {
-	return file_mindd_semantic_v1_semantic_proto_rawDescGZIP(), []int{2}
+	return file_mindd_semantic_v1_semantic_proto_rawDescGZIP(), []int{3}
 }
 
 type Record struct {
@@ -238,7 +295,24 @@ type Record struct {
 	// if_version: optimistic-concurrency precondition on Upsert (input-only).
 	// When set, the write succeeds only if the current stored version equals it
 	// (0 = "must not exist yet"); otherwise the RPC fails FailedPrecondition.
-	IfVersion     *uint64 `protobuf:"varint,13,opt,name=if_version,json=ifVersion,proto3,oneof" json:"if_version,omitempty"`
+	IfVersion *uint64 `protobuf:"varint,13,opt,name=if_version,json=ifVersion,proto3,oneof" json:"if_version,omitempty"`
+	// Tag 14 is left free for access labels.
+	// The fields below are not stored yet. A server that does not implement them
+	// rejects an Upsert that sets one with Unimplemented.
+	// derived_from: what this record was derived from. At most 16.
+	DerivedFrom []*v1.Ref `protobuf:"bytes,15,rep,name=derived_from,json=derivedFrom,proto3" json:"derived_from,omitempty"`
+	// doc_id: the document this record is a part of. Empty if it is not part of
+	// one.
+	DocId string `protobuf:"bytes,16,opt,name=doc_id,json=docId,proto3" json:"doc_id,omitempty"`
+	// chunk_index: position within the document, from 0. Meaningful only with
+	// doc_id.
+	ChunkIndex uint32 `protobuf:"varint,17,opt,name=chunk_index,json=chunkIndex,proto3" json:"chunk_index,omitempty"`
+	// uri: where the content came from.
+	Uri string `protobuf:"bytes,18,opt,name=uri,proto3" json:"uri,omitempty"`
+	// content_type: media type of the source content.
+	ContentType string `protobuf:"bytes,19,opt,name=content_type,json=contentType,proto3" json:"content_type,omitempty"`
+	// modality: unspecified means text.
+	Modality      Modality `protobuf:"varint,20,opt,name=modality,proto3,enum=mindd.semantic.v1.Modality" json:"modality,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -362,6 +436,48 @@ func (x *Record) GetIfVersion() uint64 {
 		return *x.IfVersion
 	}
 	return 0
+}
+
+func (x *Record) GetDerivedFrom() []*v1.Ref {
+	if x != nil {
+		return x.DerivedFrom
+	}
+	return nil
+}
+
+func (x *Record) GetDocId() string {
+	if x != nil {
+		return x.DocId
+	}
+	return ""
+}
+
+func (x *Record) GetChunkIndex() uint32 {
+	if x != nil {
+		return x.ChunkIndex
+	}
+	return 0
+}
+
+func (x *Record) GetUri() string {
+	if x != nil {
+		return x.Uri
+	}
+	return ""
+}
+
+func (x *Record) GetContentType() string {
+	if x != nil {
+		return x.ContentType
+	}
+	return ""
+}
+
+func (x *Record) GetModality() Modality {
+	if x != nil {
+		return x.Modality
+	}
+	return Modality_MODALITY_UNSPECIFIED
 }
 
 type UpsertRequest struct {
@@ -519,8 +635,16 @@ type SearchRequest struct {
 	// rows before fusion, then top_k are returned. 0 uses a server default.
 	// Bounded by the policy `max` cap (O4).
 	RerankCandidateK uint32 `protobuf:"varint,15,opt,name=rerank_candidate_k,json=rerankCandidateK,proto3" json:"rerank_candidate_k,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Only records of this document. A server that
+	// does not implement this yet rejects a request that sets it with
+	// Unimplemented.
+	DocId string `protobuf:"bytes,16,opt,name=doc_id,json=docId,proto3" json:"doc_id,omitempty"`
+	// Only records of one of these modalities; empty means any. A server that
+	// does not implement this yet rejects a request that sets it with
+	// Unimplemented.
+	Modalities    []Modality `protobuf:"varint,17,rep,packed,name=modalities,proto3,enum=mindd.semantic.v1.Modality" json:"modalities,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SearchRequest) Reset() {
@@ -656,6 +780,20 @@ func (x *SearchRequest) GetRerankCandidateK() uint32 {
 		return x.RerankCandidateK
 	}
 	return 0
+}
+
+func (x *SearchRequest) GetDocId() string {
+	if x != nil {
+		return x.DocId
+	}
+	return ""
+}
+
+func (x *SearchRequest) GetModalities() []Modality {
+	if x != nil {
+		return x.Modalities
+	}
+	return nil
 }
 
 // FieldPredicate filters on a single metadata key. EQ/NEQ/GT/GTE/LT/LTE take
@@ -933,7 +1071,15 @@ type ExpireRequest struct {
 	Action ExpireAction      `protobuf:"varint,3,opt,name=action,proto3,enum=mindd.semantic.v1.ExpireAction" json:"action,omitempty"`
 	// Upper bound on affected records. Required (> 0) to keep the operation
 	// localized; exceeding it simply stops — re-issue to continue.
-	MaxRows       uint32 `protobuf:"varint,4,opt,name=max_rows,json=maxRows,proto3" json:"max_rows,omitempty"`
+	MaxRows uint32 `protobuf:"varint,4,opt,name=max_rows,json=maxRows,proto3" json:"max_rows,omitempty"`
+	// Only records of this document, ANDed with filter. A server that does not
+	// implement this yet rejects a request that sets it with Unimplemented.
+	//
+	// A server that predates the field ignores it and applies the rest of the
+	// request. With an empty filter, that matches every record in the
+	// namespace. Where such a server may be reached, also restrict filter to the
+	// same document.
+	DocId         string `protobuf:"bytes,5,opt,name=doc_id,json=docId,proto3" json:"doc_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -996,6 +1142,13 @@ func (x *ExpireRequest) GetMaxRows() uint32 {
 	return 0
 }
 
+func (x *ExpireRequest) GetDocId() string {
+	if x != nil {
+		return x.DocId
+	}
+	return ""
+}
+
 type ExpireResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Number of records actually affected by the action.
@@ -1041,11 +1194,556 @@ func (x *ExpireResponse) GetAffected() uint64 {
 	return 0
 }
 
+type GetRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Namespace      string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
+	Id             string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	IncludePayload bool                   `protobuf:"varint,3,opt,name=include_payload,json=includePayload,proto3" json:"include_payload,omitempty"`
+	IncludeVector  bool                   `protobuf:"varint,4,opt,name=include_vector,json=includeVector,proto3" json:"include_vector,omitempty"`
+	// Lifecycle, as in SearchRequest.
+	AsOf               *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=as_of,json=asOf,proto3" json:"as_of,omitempty"`
+	IncludeInvalidated bool                   `protobuf:"varint,6,opt,name=include_invalidated,json=includeInvalidated,proto3" json:"include_invalidated,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *GetRequest) Reset() {
+	*x = GetRequest{}
+	mi := &file_mindd_semantic_v1_semantic_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetRequest) ProtoMessage() {}
+
+func (x *GetRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_mindd_semantic_v1_semantic_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetRequest.ProtoReflect.Descriptor instead.
+func (*GetRequest) Descriptor() ([]byte, []int) {
+	return file_mindd_semantic_v1_semantic_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *GetRequest) GetNamespace() string {
+	if x != nil {
+		return x.Namespace
+	}
+	return ""
+}
+
+func (x *GetRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *GetRequest) GetIncludePayload() bool {
+	if x != nil {
+		return x.IncludePayload
+	}
+	return false
+}
+
+func (x *GetRequest) GetIncludeVector() bool {
+	if x != nil {
+		return x.IncludeVector
+	}
+	return false
+}
+
+func (x *GetRequest) GetAsOf() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AsOf
+	}
+	return nil
+}
+
+func (x *GetRequest) GetIncludeInvalidated() bool {
+	if x != nil {
+		return x.IncludeInvalidated
+	}
+	return false
+}
+
+type GetResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Found         bool                   `protobuf:"varint,1,opt,name=found,proto3" json:"found,omitempty"`
+	Record        *Record                `protobuf:"bytes,2,opt,name=record,proto3" json:"record,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetResponse) Reset() {
+	*x = GetResponse{}
+	mi := &file_mindd_semantic_v1_semantic_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetResponse) ProtoMessage() {}
+
+func (x *GetResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_mindd_semantic_v1_semantic_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetResponse.ProtoReflect.Descriptor instead.
+func (*GetResponse) Descriptor() ([]byte, []int) {
+	return file_mindd_semantic_v1_semantic_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *GetResponse) GetFound() bool {
+	if x != nil {
+		return x.Found
+	}
+	return false
+}
+
+func (x *GetResponse) GetRecord() *Record {
+	if x != nil {
+		return x.Record
+	}
+	return nil
+}
+
+type MultiGetRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Namespace string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
+	// At most 256.
+	Ids                []string               `protobuf:"bytes,2,rep,name=ids,proto3" json:"ids,omitempty"`
+	IncludePayload     bool                   `protobuf:"varint,3,opt,name=include_payload,json=includePayload,proto3" json:"include_payload,omitempty"`
+	IncludeVector      bool                   `protobuf:"varint,4,opt,name=include_vector,json=includeVector,proto3" json:"include_vector,omitempty"`
+	AsOf               *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=as_of,json=asOf,proto3" json:"as_of,omitempty"`
+	IncludeInvalidated bool                   `protobuf:"varint,6,opt,name=include_invalidated,json=includeInvalidated,proto3" json:"include_invalidated,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *MultiGetRequest) Reset() {
+	*x = MultiGetRequest{}
+	mi := &file_mindd_semantic_v1_semantic_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MultiGetRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MultiGetRequest) ProtoMessage() {}
+
+func (x *MultiGetRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_mindd_semantic_v1_semantic_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MultiGetRequest.ProtoReflect.Descriptor instead.
+func (*MultiGetRequest) Descriptor() ([]byte, []int) {
+	return file_mindd_semantic_v1_semantic_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *MultiGetRequest) GetNamespace() string {
+	if x != nil {
+		return x.Namespace
+	}
+	return ""
+}
+
+func (x *MultiGetRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+func (x *MultiGetRequest) GetIncludePayload() bool {
+	if x != nil {
+		return x.IncludePayload
+	}
+	return false
+}
+
+func (x *MultiGetRequest) GetIncludeVector() bool {
+	if x != nil {
+		return x.IncludeVector
+	}
+	return false
+}
+
+func (x *MultiGetRequest) GetAsOf() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AsOf
+	}
+	return nil
+}
+
+func (x *MultiGetRequest) GetIncludeInvalidated() bool {
+	if x != nil {
+		return x.IncludeInvalidated
+	}
+	return false
+}
+
+type MultiGetResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Records       []*Record              `protobuf:"bytes,1,rep,name=records,proto3" json:"records,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MultiGetResponse) Reset() {
+	*x = MultiGetResponse{}
+	mi := &file_mindd_semantic_v1_semantic_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MultiGetResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MultiGetResponse) ProtoMessage() {}
+
+func (x *MultiGetResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_mindd_semantic_v1_semantic_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MultiGetResponse.ProtoReflect.Descriptor instead.
+func (*MultiGetResponse) Descriptor() ([]byte, []int) {
+	return file_mindd_semantic_v1_semantic_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *MultiGetResponse) GetRecords() []*Record {
+	if x != nil {
+		return x.Records
+	}
+	return nil
+}
+
+type ScanRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Namespace string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
+	// Resume cursor: an exclusive lower bound on id. Pass the last id received
+	// to continue; empty starts from the beginning.
+	StartAfter string `protobuf:"bytes,2,opt,name=start_after,json=startAfter,proto3" json:"start_after,omitempty"`
+	// 0 = unbounded.
+	Limit              uint32                 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	IncludePayload     bool                   `protobuf:"varint,4,opt,name=include_payload,json=includePayload,proto3" json:"include_payload,omitempty"`
+	IncludeVector      bool                   `protobuf:"varint,5,opt,name=include_vector,json=includeVector,proto3" json:"include_vector,omitempty"`
+	AsOf               *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=as_of,json=asOf,proto3" json:"as_of,omitempty"`
+	IncludeInvalidated bool                   `protobuf:"varint,7,opt,name=include_invalidated,json=includeInvalidated,proto3" json:"include_invalidated,omitempty"`
+	// Only records of this document. The order is still by id, not by
+	// chunk_index.
+	DocId         string `protobuf:"bytes,8,opt,name=doc_id,json=docId,proto3" json:"doc_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ScanRequest) Reset() {
+	*x = ScanRequest{}
+	mi := &file_mindd_semantic_v1_semantic_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScanRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScanRequest) ProtoMessage() {}
+
+func (x *ScanRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_mindd_semantic_v1_semantic_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ScanRequest.ProtoReflect.Descriptor instead.
+func (*ScanRequest) Descriptor() ([]byte, []int) {
+	return file_mindd_semantic_v1_semantic_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ScanRequest) GetNamespace() string {
+	if x != nil {
+		return x.Namespace
+	}
+	return ""
+}
+
+func (x *ScanRequest) GetStartAfter() string {
+	if x != nil {
+		return x.StartAfter
+	}
+	return ""
+}
+
+func (x *ScanRequest) GetLimit() uint32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *ScanRequest) GetIncludePayload() bool {
+	if x != nil {
+		return x.IncludePayload
+	}
+	return false
+}
+
+func (x *ScanRequest) GetIncludeVector() bool {
+	if x != nil {
+		return x.IncludeVector
+	}
+	return false
+}
+
+func (x *ScanRequest) GetAsOf() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AsOf
+	}
+	return nil
+}
+
+func (x *ScanRequest) GetIncludeInvalidated() bool {
+	if x != nil {
+		return x.IncludeInvalidated
+	}
+	return false
+}
+
+func (x *ScanRequest) GetDocId() string {
+	if x != nil {
+		return x.DocId
+	}
+	return ""
+}
+
+type ListDerivedRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Namespace string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
+	// Matched on block, namespace and id. version and fragment are ignored.
+	Ref *v1.Ref `protobuf:"bytes,2,opt,name=ref,proto3" json:"ref,omitempty"`
+	// 0 = server default. Hard-capped server-side.
+	Limit uint32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	// next_page_token of the previous response; empty for the first page.
+	PageToken string `protobuf:"bytes,4,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// Also return the records, not only their ids.
+	IncludeRecords     bool                   `protobuf:"varint,5,opt,name=include_records,json=includeRecords,proto3" json:"include_records,omitempty"`
+	IncludePayload     bool                   `protobuf:"varint,6,opt,name=include_payload,json=includePayload,proto3" json:"include_payload,omitempty"`
+	IncludeVector      bool                   `protobuf:"varint,7,opt,name=include_vector,json=includeVector,proto3" json:"include_vector,omitempty"`
+	AsOf               *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=as_of,json=asOf,proto3" json:"as_of,omitempty"`
+	IncludeInvalidated bool                   `protobuf:"varint,9,opt,name=include_invalidated,json=includeInvalidated,proto3" json:"include_invalidated,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *ListDerivedRequest) Reset() {
+	*x = ListDerivedRequest{}
+	mi := &file_mindd_semantic_v1_semantic_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDerivedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDerivedRequest) ProtoMessage() {}
+
+func (x *ListDerivedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_mindd_semantic_v1_semantic_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDerivedRequest.ProtoReflect.Descriptor instead.
+func (*ListDerivedRequest) Descriptor() ([]byte, []int) {
+	return file_mindd_semantic_v1_semantic_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ListDerivedRequest) GetNamespace() string {
+	if x != nil {
+		return x.Namespace
+	}
+	return ""
+}
+
+func (x *ListDerivedRequest) GetRef() *v1.Ref {
+	if x != nil {
+		return x.Ref
+	}
+	return nil
+}
+
+func (x *ListDerivedRequest) GetLimit() uint32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *ListDerivedRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+func (x *ListDerivedRequest) GetIncludeRecords() bool {
+	if x != nil {
+		return x.IncludeRecords
+	}
+	return false
+}
+
+func (x *ListDerivedRequest) GetIncludePayload() bool {
+	if x != nil {
+		return x.IncludePayload
+	}
+	return false
+}
+
+func (x *ListDerivedRequest) GetIncludeVector() bool {
+	if x != nil {
+		return x.IncludeVector
+	}
+	return false
+}
+
+func (x *ListDerivedRequest) GetAsOf() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AsOf
+	}
+	return nil
+}
+
+func (x *ListDerivedRequest) GetIncludeInvalidated() bool {
+	if x != nil {
+		return x.IncludeInvalidated
+	}
+	return false
+}
+
+type ListDerivedResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Ids   []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	// Set when include_records is; aligned with ids.
+	Records []*Record `protobuf:"bytes,2,rep,name=records,proto3" json:"records,omitempty"`
+	// Empty when there are no more results.
+	NextPageToken string `protobuf:"bytes,3,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListDerivedResponse) Reset() {
+	*x = ListDerivedResponse{}
+	mi := &file_mindd_semantic_v1_semantic_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDerivedResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDerivedResponse) ProtoMessage() {}
+
+func (x *ListDerivedResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_mindd_semantic_v1_semantic_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDerivedResponse.ProtoReflect.Descriptor instead.
+func (*ListDerivedResponse) Descriptor() ([]byte, []int) {
+	return file_mindd_semantic_v1_semantic_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *ListDerivedResponse) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+func (x *ListDerivedResponse) GetRecords() []*Record {
+	if x != nil {
+		return x.Records
+	}
+	return nil
+}
+
+func (x *ListDerivedResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
 var File_mindd_semantic_v1_semantic_proto protoreflect.FileDescriptor
 
 const file_mindd_semantic_v1_semantic_proto_rawDesc = "" +
 	"\n" +
-	" mindd/semantic/v1/semantic.proto\x12\x11mindd.semantic.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd3\x04\n" +
+	" mindd/semantic/v1/semantic.proto\x12\x11mindd.semantic.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cmindd/common/v1/common.proto\"\xb2\x06\n" +
 	"\x06Record\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\acontent\x18\x02 \x01(\tR\acontent\x12\x18\n" +
@@ -1066,7 +1764,14 @@ const file_mindd_semantic_v1_semantic_proto_rawDesc = "" +
 	"\x06source\x18\v \x01(\tR\x06source\x12\x18\n" +
 	"\aversion\x18\f \x01(\x04R\aversion\x12\"\n" +
 	"\n" +
-	"if_version\x18\r \x01(\x04H\x00R\tifVersion\x88\x01\x01\x1a;\n" +
+	"if_version\x18\r \x01(\x04H\x00R\tifVersion\x88\x01\x01\x127\n" +
+	"\fderived_from\x18\x0f \x03(\v2\x14.mindd.common.v1.RefR\vderivedFrom\x12\x15\n" +
+	"\x06doc_id\x18\x10 \x01(\tR\x05docId\x12\x1f\n" +
+	"\vchunk_index\x18\x11 \x01(\rR\n" +
+	"chunkIndex\x12\x10\n" +
+	"\x03uri\x18\x12 \x01(\tR\x03uri\x12!\n" +
+	"\fcontent_type\x18\x13 \x01(\tR\vcontentType\x127\n" +
+	"\bmodality\x18\x14 \x01(\x0e2\x1b.mindd.semantic.v1.ModalityR\bmodality\x1a;\n" +
 	"\rMetadataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\r\n" +
@@ -1076,7 +1781,7 @@ const file_mindd_semantic_v1_semantic_proto_rawDesc = "" +
 	"\arecords\x18\x02 \x03(\v2\x19.mindd.semantic.v1.RecordR\arecords\">\n" +
 	"\x0eUpsertResponse\x12\x10\n" +
 	"\x03ids\x18\x01 \x03(\tR\x03ids\x12\x1a\n" +
-	"\bversions\x18\x02 \x03(\x04R\bversions\"\xfa\x05\n" +
+	"\bversions\x18\x02 \x03(\x04R\bversions\"\xce\x06\n" +
 	"\rSearchRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x1d\n" +
 	"\n" +
@@ -1096,7 +1801,11 @@ const file_mindd_semantic_v1_semantic_proto_rawDesc = "" +
 	"\rcreated_after\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\fcreatedAfter\x12A\n" +
 	"\x0ecreated_before\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\rcreatedBefore\x121\n" +
 	"\x04mode\x18\x0e \x01(\x0e2\x1d.mindd.semantic.v1.SearchModeR\x04mode\x12,\n" +
-	"\x12rerank_candidate_k\x18\x0f \x01(\rR\x10rerankCandidateK\x1a9\n" +
+	"\x12rerank_candidate_k\x18\x0f \x01(\rR\x10rerankCandidateK\x12\x15\n" +
+	"\x06doc_id\x18\x10 \x01(\tR\x05docId\x12;\n" +
+	"\n" +
+	"modalities\x18\x11 \x03(\x0e2\x1b.mindd.semantic.v1.ModalityR\n" +
+	"modalities\x1a9\n" +
 	"\vFilterEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"j\n" +
@@ -1114,17 +1823,69 @@ const file_mindd_semantic_v1_semantic_proto_rawDesc = "" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x12\n" +
 	"\x04hard\x18\x03 \x01(\bR\x04hard\"*\n" +
 	"\x0eDeleteResponse\x12\x18\n" +
-	"\aexisted\x18\x01 \x01(\bR\aexisted\"\x82\x02\n" +
+	"\aexisted\x18\x01 \x01(\bR\aexisted\"\x99\x02\n" +
 	"\rExpireRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12D\n" +
 	"\x06filter\x18\x02 \x03(\v2,.mindd.semantic.v1.ExpireRequest.FilterEntryR\x06filter\x127\n" +
 	"\x06action\x18\x03 \x01(\x0e2\x1f.mindd.semantic.v1.ExpireActionR\x06action\x12\x19\n" +
-	"\bmax_rows\x18\x04 \x01(\rR\amaxRows\x1a9\n" +
+	"\bmax_rows\x18\x04 \x01(\rR\amaxRows\x12\x15\n" +
+	"\x06doc_id\x18\x05 \x01(\tR\x05docId\x1a9\n" +
 	"\vFilterEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\",\n" +
 	"\x0eExpireResponse\x12\x1a\n" +
-	"\baffected\x18\x01 \x01(\x04R\baffected*p\n" +
+	"\baffected\x18\x01 \x01(\x04R\baffected\"\xec\x01\n" +
+	"\n" +
+	"GetRequest\x12\x1c\n" +
+	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12'\n" +
+	"\x0finclude_payload\x18\x03 \x01(\bR\x0eincludePayload\x12%\n" +
+	"\x0einclude_vector\x18\x04 \x01(\bR\rincludeVector\x12/\n" +
+	"\x05as_of\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x04asOf\x12/\n" +
+	"\x13include_invalidated\x18\x06 \x01(\bR\x12includeInvalidated\"V\n" +
+	"\vGetResponse\x12\x14\n" +
+	"\x05found\x18\x01 \x01(\bR\x05found\x121\n" +
+	"\x06record\x18\x02 \x01(\v2\x19.mindd.semantic.v1.RecordR\x06record\"\xf3\x01\n" +
+	"\x0fMultiGetRequest\x12\x1c\n" +
+	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x10\n" +
+	"\x03ids\x18\x02 \x03(\tR\x03ids\x12'\n" +
+	"\x0finclude_payload\x18\x03 \x01(\bR\x0eincludePayload\x12%\n" +
+	"\x0einclude_vector\x18\x04 \x01(\bR\rincludeVector\x12/\n" +
+	"\x05as_of\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x04asOf\x12/\n" +
+	"\x13include_invalidated\x18\x06 \x01(\bR\x12includeInvalidated\"G\n" +
+	"\x10MultiGetResponse\x123\n" +
+	"\arecords\x18\x01 \x03(\v2\x19.mindd.semantic.v1.RecordR\arecords\"\xab\x02\n" +
+	"\vScanRequest\x12\x1c\n" +
+	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x1f\n" +
+	"\vstart_after\x18\x02 \x01(\tR\n" +
+	"startAfter\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\rR\x05limit\x12'\n" +
+	"\x0finclude_payload\x18\x04 \x01(\bR\x0eincludePayload\x12%\n" +
+	"\x0einclude_vector\x18\x05 \x01(\bR\rincludeVector\x12/\n" +
+	"\x05as_of\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x04asOf\x12/\n" +
+	"\x13include_invalidated\x18\a \x01(\bR\x12includeInvalidated\x12\x15\n" +
+	"\x06doc_id\x18\b \x01(\tR\x05docId\"\xea\x02\n" +
+	"\x12ListDerivedRequest\x12\x1c\n" +
+	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12&\n" +
+	"\x03ref\x18\x02 \x01(\v2\x14.mindd.common.v1.RefR\x03ref\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\rR\x05limit\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x04 \x01(\tR\tpageToken\x12'\n" +
+	"\x0finclude_records\x18\x05 \x01(\bR\x0eincludeRecords\x12'\n" +
+	"\x0finclude_payload\x18\x06 \x01(\bR\x0eincludePayload\x12%\n" +
+	"\x0einclude_vector\x18\a \x01(\bR\rincludeVector\x12/\n" +
+	"\x05as_of\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x04asOf\x12/\n" +
+	"\x13include_invalidated\x18\t \x01(\bR\x12includeInvalidated\"\x84\x01\n" +
+	"\x13ListDerivedResponse\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\x123\n" +
+	"\arecords\x18\x02 \x03(\v2\x19.mindd.semantic.v1.RecordR\arecords\x12&\n" +
+	"\x0fnext_page_token\x18\x03 \x01(\tR\rnextPageToken*x\n" +
+	"\bModality\x12\x18\n" +
+	"\x14MODALITY_UNSPECIFIED\x10\x00\x12\x11\n" +
+	"\rMODALITY_TEXT\x10\x01\x12\x12\n" +
+	"\x0eMODALITY_IMAGE\x10\x02\x12\x12\n" +
+	"\x0eMODALITY_AUDIO\x10\x03\x12\x17\n" +
+	"\x13MODALITY_STRUCTURED\x10\x04*p\n" +
 	"\n" +
 	"SearchMode\x12\x1b\n" +
 	"\x17SEARCH_MODE_UNSPECIFIED\x10\x00\x12\x15\n" +
@@ -1144,12 +1905,16 @@ const file_mindd_semantic_v1_semantic_proto_rawDesc = "" +
 	"\x19EXPIRE_ACTION_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18EXPIRE_ACTION_INVALIDATE\x10\x01\x12\x1d\n" +
 	"\x19EXPIRE_ACTION_SOFT_DELETE\x10\x02\x12\x1d\n" +
-	"\x19EXPIRE_ACTION_HARD_DELETE\x10\x032\xc6\x02\n" +
+	"\x19EXPIRE_ACTION_HARD_DELETE\x10\x032\x84\x05\n" +
 	"\bSemantic\x12M\n" +
 	"\x06Upsert\x12 .mindd.semantic.v1.UpsertRequest\x1a!.mindd.semantic.v1.UpsertResponse\x12M\n" +
 	"\x06Search\x12 .mindd.semantic.v1.SearchRequest\x1a!.mindd.semantic.v1.SearchResponse\x12M\n" +
 	"\x06Delete\x12 .mindd.semantic.v1.DeleteRequest\x1a!.mindd.semantic.v1.DeleteResponse\x12M\n" +
-	"\x06Expire\x12 .mindd.semantic.v1.ExpireRequest\x1a!.mindd.semantic.v1.ExpireResponseB\xcd\x01\n" +
+	"\x06Expire\x12 .mindd.semantic.v1.ExpireRequest\x1a!.mindd.semantic.v1.ExpireResponse\x12D\n" +
+	"\x03Get\x12\x1d.mindd.semantic.v1.GetRequest\x1a\x1e.mindd.semantic.v1.GetResponse\x12S\n" +
+	"\bMultiGet\x12\".mindd.semantic.v1.MultiGetRequest\x1a#.mindd.semantic.v1.MultiGetResponse\x12C\n" +
+	"\x04Scan\x12\x1e.mindd.semantic.v1.ScanRequest\x1a\x19.mindd.semantic.v1.Record0\x01\x12\\\n" +
+	"\vListDerived\x12%.mindd.semantic.v1.ListDerivedRequest\x1a&.mindd.semantic.v1.ListDerivedResponseB\xcd\x01\n" +
 	"\x15com.mindd.semantic.v1B\rSemanticProtoP\x01Z?github.com/vibed-project/mindD/gen/mindd/semantic/v1;semanticv1\xa2\x02\x03MSX\xaa\x02\x11Mindd.Semantic.V1\xca\x02\x11Mindd\\Semantic\\V1\xe2\x02\x1dMindd\\Semantic\\V1\\GPBMetadata\xea\x02\x13Mindd::Semantic::V1b\x06proto3"
 
 var (
@@ -1164,59 +1929,87 @@ func file_mindd_semantic_v1_semantic_proto_rawDescGZIP() []byte {
 	return file_mindd_semantic_v1_semantic_proto_rawDescData
 }
 
-var file_mindd_semantic_v1_semantic_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_mindd_semantic_v1_semantic_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_mindd_semantic_v1_semantic_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_mindd_semantic_v1_semantic_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_mindd_semantic_v1_semantic_proto_goTypes = []any{
-	(SearchMode)(0),               // 0: mindd.semantic.v1.SearchMode
-	(PredicateOp)(0),              // 1: mindd.semantic.v1.PredicateOp
-	(ExpireAction)(0),             // 2: mindd.semantic.v1.ExpireAction
-	(*Record)(nil),                // 3: mindd.semantic.v1.Record
-	(*UpsertRequest)(nil),         // 4: mindd.semantic.v1.UpsertRequest
-	(*UpsertResponse)(nil),        // 5: mindd.semantic.v1.UpsertResponse
-	(*SearchRequest)(nil),         // 6: mindd.semantic.v1.SearchRequest
-	(*FieldPredicate)(nil),        // 7: mindd.semantic.v1.FieldPredicate
-	(*SearchResponse)(nil),        // 8: mindd.semantic.v1.SearchResponse
-	(*Hit)(nil),                   // 9: mindd.semantic.v1.Hit
-	(*DeleteRequest)(nil),         // 10: mindd.semantic.v1.DeleteRequest
-	(*DeleteResponse)(nil),        // 11: mindd.semantic.v1.DeleteResponse
-	(*ExpireRequest)(nil),         // 12: mindd.semantic.v1.ExpireRequest
-	(*ExpireResponse)(nil),        // 13: mindd.semantic.v1.ExpireResponse
-	nil,                           // 14: mindd.semantic.v1.Record.MetadataEntry
-	nil,                           // 15: mindd.semantic.v1.SearchRequest.FilterEntry
-	nil,                           // 16: mindd.semantic.v1.ExpireRequest.FilterEntry
-	(*timestamppb.Timestamp)(nil), // 17: google.protobuf.Timestamp
+	(Modality)(0),                 // 0: mindd.semantic.v1.Modality
+	(SearchMode)(0),               // 1: mindd.semantic.v1.SearchMode
+	(PredicateOp)(0),              // 2: mindd.semantic.v1.PredicateOp
+	(ExpireAction)(0),             // 3: mindd.semantic.v1.ExpireAction
+	(*Record)(nil),                // 4: mindd.semantic.v1.Record
+	(*UpsertRequest)(nil),         // 5: mindd.semantic.v1.UpsertRequest
+	(*UpsertResponse)(nil),        // 6: mindd.semantic.v1.UpsertResponse
+	(*SearchRequest)(nil),         // 7: mindd.semantic.v1.SearchRequest
+	(*FieldPredicate)(nil),        // 8: mindd.semantic.v1.FieldPredicate
+	(*SearchResponse)(nil),        // 9: mindd.semantic.v1.SearchResponse
+	(*Hit)(nil),                   // 10: mindd.semantic.v1.Hit
+	(*DeleteRequest)(nil),         // 11: mindd.semantic.v1.DeleteRequest
+	(*DeleteResponse)(nil),        // 12: mindd.semantic.v1.DeleteResponse
+	(*ExpireRequest)(nil),         // 13: mindd.semantic.v1.ExpireRequest
+	(*ExpireResponse)(nil),        // 14: mindd.semantic.v1.ExpireResponse
+	(*GetRequest)(nil),            // 15: mindd.semantic.v1.GetRequest
+	(*GetResponse)(nil),           // 16: mindd.semantic.v1.GetResponse
+	(*MultiGetRequest)(nil),       // 17: mindd.semantic.v1.MultiGetRequest
+	(*MultiGetResponse)(nil),      // 18: mindd.semantic.v1.MultiGetResponse
+	(*ScanRequest)(nil),           // 19: mindd.semantic.v1.ScanRequest
+	(*ListDerivedRequest)(nil),    // 20: mindd.semantic.v1.ListDerivedRequest
+	(*ListDerivedResponse)(nil),   // 21: mindd.semantic.v1.ListDerivedResponse
+	nil,                           // 22: mindd.semantic.v1.Record.MetadataEntry
+	nil,                           // 23: mindd.semantic.v1.SearchRequest.FilterEntry
+	nil,                           // 24: mindd.semantic.v1.ExpireRequest.FilterEntry
+	(*timestamppb.Timestamp)(nil), // 25: google.protobuf.Timestamp
+	(*v1.Ref)(nil),                // 26: mindd.common.v1.Ref
 }
 var file_mindd_semantic_v1_semantic_proto_depIdxs = []int32{
-	14, // 0: mindd.semantic.v1.Record.metadata:type_name -> mindd.semantic.v1.Record.MetadataEntry
-	17, // 1: mindd.semantic.v1.Record.created_at:type_name -> google.protobuf.Timestamp
-	17, // 2: mindd.semantic.v1.Record.valid_from:type_name -> google.protobuf.Timestamp
-	17, // 3: mindd.semantic.v1.Record.valid_to:type_name -> google.protobuf.Timestamp
-	17, // 4: mindd.semantic.v1.Record.deleted_at:type_name -> google.protobuf.Timestamp
-	3,  // 5: mindd.semantic.v1.UpsertRequest.records:type_name -> mindd.semantic.v1.Record
-	15, // 6: mindd.semantic.v1.SearchRequest.filter:type_name -> mindd.semantic.v1.SearchRequest.FilterEntry
-	17, // 7: mindd.semantic.v1.SearchRequest.as_of:type_name -> google.protobuf.Timestamp
-	7,  // 8: mindd.semantic.v1.SearchRequest.predicates:type_name -> mindd.semantic.v1.FieldPredicate
-	17, // 9: mindd.semantic.v1.SearchRequest.created_after:type_name -> google.protobuf.Timestamp
-	17, // 10: mindd.semantic.v1.SearchRequest.created_before:type_name -> google.protobuf.Timestamp
-	0,  // 11: mindd.semantic.v1.SearchRequest.mode:type_name -> mindd.semantic.v1.SearchMode
-	1,  // 12: mindd.semantic.v1.FieldPredicate.op:type_name -> mindd.semantic.v1.PredicateOp
-	9,  // 13: mindd.semantic.v1.SearchResponse.hits:type_name -> mindd.semantic.v1.Hit
-	3,  // 14: mindd.semantic.v1.Hit.record:type_name -> mindd.semantic.v1.Record
-	16, // 15: mindd.semantic.v1.ExpireRequest.filter:type_name -> mindd.semantic.v1.ExpireRequest.FilterEntry
-	2,  // 16: mindd.semantic.v1.ExpireRequest.action:type_name -> mindd.semantic.v1.ExpireAction
-	4,  // 17: mindd.semantic.v1.Semantic.Upsert:input_type -> mindd.semantic.v1.UpsertRequest
-	6,  // 18: mindd.semantic.v1.Semantic.Search:input_type -> mindd.semantic.v1.SearchRequest
-	10, // 19: mindd.semantic.v1.Semantic.Delete:input_type -> mindd.semantic.v1.DeleteRequest
-	12, // 20: mindd.semantic.v1.Semantic.Expire:input_type -> mindd.semantic.v1.ExpireRequest
-	5,  // 21: mindd.semantic.v1.Semantic.Upsert:output_type -> mindd.semantic.v1.UpsertResponse
-	8,  // 22: mindd.semantic.v1.Semantic.Search:output_type -> mindd.semantic.v1.SearchResponse
-	11, // 23: mindd.semantic.v1.Semantic.Delete:output_type -> mindd.semantic.v1.DeleteResponse
-	13, // 24: mindd.semantic.v1.Semantic.Expire:output_type -> mindd.semantic.v1.ExpireResponse
-	21, // [21:25] is the sub-list for method output_type
-	17, // [17:21] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	22, // 0: mindd.semantic.v1.Record.metadata:type_name -> mindd.semantic.v1.Record.MetadataEntry
+	25, // 1: mindd.semantic.v1.Record.created_at:type_name -> google.protobuf.Timestamp
+	25, // 2: mindd.semantic.v1.Record.valid_from:type_name -> google.protobuf.Timestamp
+	25, // 3: mindd.semantic.v1.Record.valid_to:type_name -> google.protobuf.Timestamp
+	25, // 4: mindd.semantic.v1.Record.deleted_at:type_name -> google.protobuf.Timestamp
+	26, // 5: mindd.semantic.v1.Record.derived_from:type_name -> mindd.common.v1.Ref
+	0,  // 6: mindd.semantic.v1.Record.modality:type_name -> mindd.semantic.v1.Modality
+	4,  // 7: mindd.semantic.v1.UpsertRequest.records:type_name -> mindd.semantic.v1.Record
+	23, // 8: mindd.semantic.v1.SearchRequest.filter:type_name -> mindd.semantic.v1.SearchRequest.FilterEntry
+	25, // 9: mindd.semantic.v1.SearchRequest.as_of:type_name -> google.protobuf.Timestamp
+	8,  // 10: mindd.semantic.v1.SearchRequest.predicates:type_name -> mindd.semantic.v1.FieldPredicate
+	25, // 11: mindd.semantic.v1.SearchRequest.created_after:type_name -> google.protobuf.Timestamp
+	25, // 12: mindd.semantic.v1.SearchRequest.created_before:type_name -> google.protobuf.Timestamp
+	1,  // 13: mindd.semantic.v1.SearchRequest.mode:type_name -> mindd.semantic.v1.SearchMode
+	0,  // 14: mindd.semantic.v1.SearchRequest.modalities:type_name -> mindd.semantic.v1.Modality
+	2,  // 15: mindd.semantic.v1.FieldPredicate.op:type_name -> mindd.semantic.v1.PredicateOp
+	10, // 16: mindd.semantic.v1.SearchResponse.hits:type_name -> mindd.semantic.v1.Hit
+	4,  // 17: mindd.semantic.v1.Hit.record:type_name -> mindd.semantic.v1.Record
+	24, // 18: mindd.semantic.v1.ExpireRequest.filter:type_name -> mindd.semantic.v1.ExpireRequest.FilterEntry
+	3,  // 19: mindd.semantic.v1.ExpireRequest.action:type_name -> mindd.semantic.v1.ExpireAction
+	25, // 20: mindd.semantic.v1.GetRequest.as_of:type_name -> google.protobuf.Timestamp
+	4,  // 21: mindd.semantic.v1.GetResponse.record:type_name -> mindd.semantic.v1.Record
+	25, // 22: mindd.semantic.v1.MultiGetRequest.as_of:type_name -> google.protobuf.Timestamp
+	4,  // 23: mindd.semantic.v1.MultiGetResponse.records:type_name -> mindd.semantic.v1.Record
+	25, // 24: mindd.semantic.v1.ScanRequest.as_of:type_name -> google.protobuf.Timestamp
+	26, // 25: mindd.semantic.v1.ListDerivedRequest.ref:type_name -> mindd.common.v1.Ref
+	25, // 26: mindd.semantic.v1.ListDerivedRequest.as_of:type_name -> google.protobuf.Timestamp
+	4,  // 27: mindd.semantic.v1.ListDerivedResponse.records:type_name -> mindd.semantic.v1.Record
+	5,  // 28: mindd.semantic.v1.Semantic.Upsert:input_type -> mindd.semantic.v1.UpsertRequest
+	7,  // 29: mindd.semantic.v1.Semantic.Search:input_type -> mindd.semantic.v1.SearchRequest
+	11, // 30: mindd.semantic.v1.Semantic.Delete:input_type -> mindd.semantic.v1.DeleteRequest
+	13, // 31: mindd.semantic.v1.Semantic.Expire:input_type -> mindd.semantic.v1.ExpireRequest
+	15, // 32: mindd.semantic.v1.Semantic.Get:input_type -> mindd.semantic.v1.GetRequest
+	17, // 33: mindd.semantic.v1.Semantic.MultiGet:input_type -> mindd.semantic.v1.MultiGetRequest
+	19, // 34: mindd.semantic.v1.Semantic.Scan:input_type -> mindd.semantic.v1.ScanRequest
+	20, // 35: mindd.semantic.v1.Semantic.ListDerived:input_type -> mindd.semantic.v1.ListDerivedRequest
+	6,  // 36: mindd.semantic.v1.Semantic.Upsert:output_type -> mindd.semantic.v1.UpsertResponse
+	9,  // 37: mindd.semantic.v1.Semantic.Search:output_type -> mindd.semantic.v1.SearchResponse
+	12, // 38: mindd.semantic.v1.Semantic.Delete:output_type -> mindd.semantic.v1.DeleteResponse
+	14, // 39: mindd.semantic.v1.Semantic.Expire:output_type -> mindd.semantic.v1.ExpireResponse
+	16, // 40: mindd.semantic.v1.Semantic.Get:output_type -> mindd.semantic.v1.GetResponse
+	18, // 41: mindd.semantic.v1.Semantic.MultiGet:output_type -> mindd.semantic.v1.MultiGetResponse
+	4,  // 42: mindd.semantic.v1.Semantic.Scan:output_type -> mindd.semantic.v1.Record
+	21, // 43: mindd.semantic.v1.Semantic.ListDerived:output_type -> mindd.semantic.v1.ListDerivedResponse
+	36, // [36:44] is the sub-list for method output_type
+	28, // [28:36] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_mindd_semantic_v1_semantic_proto_init() }
@@ -1230,8 +2023,8 @@ func file_mindd_semantic_v1_semantic_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_mindd_semantic_v1_semantic_proto_rawDesc), len(file_mindd_semantic_v1_semantic_proto_rawDesc)),
-			NumEnums:      3,
-			NumMessages:   14,
+			NumEnums:      4,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

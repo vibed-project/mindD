@@ -8,10 +8,10 @@ var readMethods = map[string][]string{
 	"mindd.admin.v1.Admin":       {"ListNamespaces"},
 	"mindd.artifact.v1.Artifact": {"Get", "Stat", "List"},
 	"mindd.episodic.v1.Episodic": {"Range", "Tail"},
-	"mindd.graph.v1.Graph":       {"GetNode", "Neighbors", "Traverse"},
+	"mindd.graph.v1.Graph":       {"GetNode", "Neighbors", "Traverse", "ListDerived"},
 	"mindd.kv.v1.KV":             {"Get", "MultiGet", "Scan"},
 	"mindd.lease.v1.Lease":       {"Inspect", "List"},
-	"mindd.semantic.v1.Semantic": {"Search"},
+	"mindd.semantic.v1.Semantic": {"Search", "Get", "MultiGet", "Scan", "ListDerived"},
 }
 
 // retryServiceConfig builds the gRPC service config that retries readMethods on

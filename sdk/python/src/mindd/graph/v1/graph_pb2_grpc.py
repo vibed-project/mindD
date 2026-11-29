@@ -45,6 +45,11 @@ class GraphStub:
                 request_serializer=mindd_dot_graph_dot_v1_dot_graph__pb2.TraverseRequest.SerializeToString,
                 response_deserializer=mindd_dot_graph_dot_v1_dot_graph__pb2.Subgraph.FromString,
                 _registered_method=True)
+        self.ListDerived = channel.unary_unary(
+                '/mindd.graph.v1.Graph/ListDerived',
+                request_serializer=mindd_dot_graph_dot_v1_dot_graph__pb2.ListDerivedRequest.SerializeToString,
+                response_deserializer=mindd_dot_graph_dot_v1_dot_graph__pb2.ListDerivedResponse.FromString,
+                _registered_method=True)
         self.DeleteNode = channel.unary_unary(
                 '/mindd.graph.v1.Graph/DeleteNode',
                 request_serializer=mindd_dot_graph_dot_v1_dot_graph__pb2.DeleteNodeRequest.SerializeToString,
@@ -100,6 +105,14 @@ class GraphServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def ListDerived(self, request, context):
+        """ListDerived returns the nodes and edges whose derived_from names a
+        reference. It needs the graph.query op.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
     def DeleteNode(self, request, context):
         """Deletes.
         """
@@ -140,6 +153,11 @@ def add_GraphServicer_to_server(servicer, server):
                     servicer.Traverse,
                     request_deserializer=mindd_dot_graph_dot_v1_dot_graph__pb2.TraverseRequest.FromString,
                     response_serializer=mindd_dot_graph_dot_v1_dot_graph__pb2.Subgraph.SerializeToString,
+            ),
+            'ListDerived': grpc.unary_unary_rpc_method_handler(
+                    servicer.ListDerived,
+                    request_deserializer=mindd_dot_graph_dot_v1_dot_graph__pb2.ListDerivedRequest.FromString,
+                    response_serializer=mindd_dot_graph_dot_v1_dot_graph__pb2.ListDerivedResponse.SerializeToString,
             ),
             'DeleteNode': grpc.unary_unary_rpc_method_handler(
                     servicer.DeleteNode,
@@ -293,6 +311,33 @@ class Graph:
             '/mindd.graph.v1.Graph/Traverse',
             mindd_dot_graph_dot_v1_dot_graph__pb2.TraverseRequest.SerializeToString,
             mindd_dot_graph_dot_v1_dot_graph__pb2.Subgraph.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ListDerived(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/mindd.graph.v1.Graph/ListDerived',
+            mindd_dot_graph_dot_v1_dot_graph__pb2.ListDerivedRequest.SerializeToString,
+            mindd_dot_graph_dot_v1_dot_graph__pb2.ListDerivedResponse.FromString,
             options,
             channel_credentials,
             insecure,

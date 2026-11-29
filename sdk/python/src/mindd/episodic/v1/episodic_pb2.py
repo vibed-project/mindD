@@ -23,9 +23,10 @@ _sym_db = _symbol_database.Default()
 
 
 from google.protobuf import timestamp_pb2 as google_dot_protobuf_dot_timestamp__pb2
+from mindd.common.v1 import common_pb2 as mindd_dot_common_dot_v1_dot_common__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n mindd/episodic/v1/episodic.proto\x12\x11mindd.episodic.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbe\x03\n\x05\x45vent\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n\x06\x63ursor\x18\x02 \x01(\x04R\x06\x63ursor\x12\x38\n\ttimestamp\x18\x03 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\ttimestamp\x12\x12\n\x04type\x18\x04 \x01(\tR\x04type\x12\x18\n\x07payload\x18\x05 \x01(\x0cR\x07payload\x12\x42\n\x08metadata\x18\x06 \x03(\x0b\x32&.mindd.episodic.v1.Event.MetadataEntryR\x08metadata\x12\x12\n\x04role\x18\x07 \x01(\tR\x04role\x12\x1d\n\nsession_id\x18\x08 \x01(\tR\tsessionId\x12\x1e\n\nsupersedes\x18\t \x03(\tR\nsupersedes\x12\x16\n\x06source\x18\n \x01(\tR\x06source\x12\x39\n\ndeleted_at\x18\x0b \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tdeletedAt\x1a;\n\rMetadataEntry\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n\x05value\x18\x02 \x01(\tR\x05value:\x02\x38\x01\"\xec\x02\n\rAppendRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x12\n\x04type\x18\x02 \x01(\tR\x04type\x12\x18\n\x07payload\x18\x03 \x01(\x0cR\x07payload\x12J\n\x08metadata\x18\x04 \x03(\x0b\x32..mindd.episodic.v1.AppendRequest.MetadataEntryR\x08metadata\x12\x12\n\x04role\x18\x05 \x01(\tR\x04role\x12\x1d\n\nsession_id\x18\x06 \x01(\tR\tsessionId\x12\x1b\n\tdedup_key\x18\x07 \x01(\tR\x08\x64\x65\x64upKey\x12\x1e\n\nsupersedes\x18\x08 \x03(\tR\nsupersedes\x12\x16\n\x06source\x18\t \x01(\tR\x06source\x1a;\n\rMetadataEntry\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n\x05value\x18\x02 \x01(\tR\x05value:\x02\x38\x01\"@\n\x0e\x41ppendResponse\x12.\n\x05\x65vent\x18\x01 \x01(\x0b\x32\x18.mindd.episodic.v1.EventR\x05\x65vent\"\x8c\x03\n\x0cRangeRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12!\n\x0c\x61\x66ter_cursor\x18\x02 \x01(\x04R\x0b\x61\x66terCursor\x12#\n\rbefore_cursor\x18\x03 \x01(\x04R\x0c\x62\x65\x66oreCursor\x12\x14\n\x05limit\x18\x04 \x01(\rR\x05limit\x12\x18\n\x07reverse\x18\x05 \x01(\x08R\x07reverse\x12\x39\n\nafter_time\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tafterTime\x12;\n\x0b\x62\x65\x66ore_time\x18\x07 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\nbeforeTime\x12\'\n\x0finclude_deleted\x18\x08 \x01(\x08R\x0eincludeDeleted\x12\x1d\n\nsession_id\x18\t \x01(\tR\tsessionId\x12\x12\n\x04role\x18\n \x01(\tR\x04role\x12\x12\n\x04type\x18\x0b \x01(\tR\x04type\"}\n\x0bTailRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12!\n\x0c\x61\x66ter_cursor\x18\x02 \x01(\x04R\x0b\x61\x66terCursor\x12-\n\x12include_historical\x18\x03 \x01(\x08R\x11includeHistorical\"\xe3\x01\n\rExpireRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12#\n\rbefore_cursor\x18\x02 \x01(\x04R\x0c\x62\x65\x66oreCursor\x12;\n\x0b\x62\x65\x66ore_time\x18\x03 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\nbeforeTime\x12\x37\n\x06\x61\x63tion\x18\x04 \x01(\x0e\x32\x1f.mindd.episodic.v1.ExpireActionR\x06\x61\x63tion\x12\x19\n\x08max_rows\x18\x05 \x01(\rR\x07maxRows\",\n\x0e\x45xpireResponse\x12\x1a\n\x08\x61\x66\x66\x65\x63ted\x18\x01 \x01(\x04R\x08\x61\x66\x66\x65\x63ted*k\n\x0c\x45xpireAction\x12\x1d\n\x19\x45XPIRE_ACTION_UNSPECIFIED\x10\x00\x12\x1d\n\x19\x45XPIRE_ACTION_SOFT_DELETE\x10\x01\x12\x1d\n\x19\x45XPIRE_ACTION_HARD_DELETE\x10\x02\x32\xb2\x02\n\x08\x45pisodic\x12M\n\x06\x41ppend\x12 .mindd.episodic.v1.AppendRequest\x1a!.mindd.episodic.v1.AppendResponse\x12\x44\n\x05Range\x12\x1f.mindd.episodic.v1.RangeRequest\x1a\x18.mindd.episodic.v1.Event0\x01\x12\x42\n\x04Tail\x12\x1e.mindd.episodic.v1.TailRequest\x1a\x18.mindd.episodic.v1.Event0\x01\x12M\n\x06\x45xpire\x12 .mindd.episodic.v1.ExpireRequest\x1a!.mindd.episodic.v1.ExpireResponseBAZ?github.com/vibed-project/mindD/gen/mindd/episodic/v1;episodicv1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n mindd/episodic/v1/episodic.proto\x12\x11mindd.episodic.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cmindd/common/v1/common.proto\"\xf7\x03\n\x05\x45vent\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n\x06\x63ursor\x18\x02 \x01(\x04R\x06\x63ursor\x12\x38\n\ttimestamp\x18\x03 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\ttimestamp\x12\x12\n\x04type\x18\x04 \x01(\tR\x04type\x12\x18\n\x07payload\x18\x05 \x01(\x0cR\x07payload\x12\x42\n\x08metadata\x18\x06 \x03(\x0b\x32&.mindd.episodic.v1.Event.MetadataEntryR\x08metadata\x12\x12\n\x04role\x18\x07 \x01(\tR\x04role\x12\x1d\n\nsession_id\x18\x08 \x01(\tR\tsessionId\x12\x1e\n\nsupersedes\x18\t \x03(\tR\nsupersedes\x12\x16\n\x06source\x18\n \x01(\tR\x06source\x12\x39\n\ndeleted_at\x18\x0b \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tdeletedAt\x12\x37\n\x0c\x64\x65rived_from\x18\r \x03(\x0b\x32\x14.mindd.common.v1.RefR\x0b\x64\x65rivedFrom\x1a;\n\rMetadataEntry\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n\x05value\x18\x02 \x01(\tR\x05value:\x02\x38\x01\"\xa5\x03\n\rAppendRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x12\n\x04type\x18\x02 \x01(\tR\x04type\x12\x18\n\x07payload\x18\x03 \x01(\x0cR\x07payload\x12J\n\x08metadata\x18\x04 \x03(\x0b\x32..mindd.episodic.v1.AppendRequest.MetadataEntryR\x08metadata\x12\x12\n\x04role\x18\x05 \x01(\tR\x04role\x12\x1d\n\nsession_id\x18\x06 \x01(\tR\tsessionId\x12\x1b\n\tdedup_key\x18\x07 \x01(\tR\x08\x64\x65\x64upKey\x12\x1e\n\nsupersedes\x18\x08 \x03(\tR\nsupersedes\x12\x16\n\x06source\x18\t \x01(\tR\x06source\x12\x37\n\x0c\x64\x65rived_from\x18\x0b \x03(\x0b\x32\x14.mindd.common.v1.RefR\x0b\x64\x65rivedFrom\x1a;\n\rMetadataEntry\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n\x05value\x18\x02 \x01(\tR\x05value:\x02\x38\x01\"@\n\x0e\x41ppendResponse\x12.\n\x05\x65vent\x18\x01 \x01(\x0b\x32\x18.mindd.episodic.v1.EventR\x05\x65vent\"\x8c\x03\n\x0cRangeRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12!\n\x0c\x61\x66ter_cursor\x18\x02 \x01(\x04R\x0b\x61\x66terCursor\x12#\n\rbefore_cursor\x18\x03 \x01(\x04R\x0c\x62\x65\x66oreCursor\x12\x14\n\x05limit\x18\x04 \x01(\rR\x05limit\x12\x18\n\x07reverse\x18\x05 \x01(\x08R\x07reverse\x12\x39\n\nafter_time\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tafterTime\x12;\n\x0b\x62\x65\x66ore_time\x18\x07 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\nbeforeTime\x12\'\n\x0finclude_deleted\x18\x08 \x01(\x08R\x0eincludeDeleted\x12\x1d\n\nsession_id\x18\t \x01(\tR\tsessionId\x12\x12\n\x04role\x18\n \x01(\tR\x04role\x12\x12\n\x04type\x18\x0b \x01(\tR\x04type\"}\n\x0bTailRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12!\n\x0c\x61\x66ter_cursor\x18\x02 \x01(\x04R\x0b\x61\x66terCursor\x12-\n\x12include_historical\x18\x03 \x01(\x08R\x11includeHistorical\"\xe3\x01\n\rExpireRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12#\n\rbefore_cursor\x18\x02 \x01(\x04R\x0c\x62\x65\x66oreCursor\x12;\n\x0b\x62\x65\x66ore_time\x18\x03 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\nbeforeTime\x12\x37\n\x06\x61\x63tion\x18\x04 \x01(\x0e\x32\x1f.mindd.episodic.v1.ExpireActionR\x06\x61\x63tion\x12\x19\n\x08max_rows\x18\x05 \x01(\rR\x07maxRows\",\n\x0e\x45xpireResponse\x12\x1a\n\x08\x61\x66\x66\x65\x63ted\x18\x01 \x01(\x04R\x08\x61\x66\x66\x65\x63ted*k\n\x0c\x45xpireAction\x12\x1d\n\x19\x45XPIRE_ACTION_UNSPECIFIED\x10\x00\x12\x1d\n\x19\x45XPIRE_ACTION_SOFT_DELETE\x10\x01\x12\x1d\n\x19\x45XPIRE_ACTION_HARD_DELETE\x10\x02\x32\xb2\x02\n\x08\x45pisodic\x12M\n\x06\x41ppend\x12 .mindd.episodic.v1.AppendRequest\x1a!.mindd.episodic.v1.AppendResponse\x12\x44\n\x05Range\x12\x1f.mindd.episodic.v1.RangeRequest\x1a\x18.mindd.episodic.v1.Event0\x01\x12\x42\n\x04Tail\x12\x1e.mindd.episodic.v1.TailRequest\x1a\x18.mindd.episodic.v1.Event0\x01\x12M\n\x06\x45xpire\x12 .mindd.episodic.v1.ExpireRequest\x1a!.mindd.episodic.v1.ExpireResponseBAZ?github.com/vibed-project/mindD/gen/mindd/episodic/v1;episodicv1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -37,26 +38,26 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_EVENT_METADATAENTRY']._serialized_options = b'8\001'
   _globals['_APPENDREQUEST_METADATAENTRY']._loaded_options = None
   _globals['_APPENDREQUEST_METADATAENTRY']._serialized_options = b'8\001'
-  _globals['_EXPIREACTION']._serialized_start=1772
-  _globals['_EXPIREACTION']._serialized_end=1879
-  _globals['_EVENT']._serialized_start=89
-  _globals['_EVENT']._serialized_end=535
-  _globals['_EVENT_METADATAENTRY']._serialized_start=476
-  _globals['_EVENT_METADATAENTRY']._serialized_end=535
-  _globals['_APPENDREQUEST']._serialized_start=538
-  _globals['_APPENDREQUEST']._serialized_end=902
-  _globals['_APPENDREQUEST_METADATAENTRY']._serialized_start=476
-  _globals['_APPENDREQUEST_METADATAENTRY']._serialized_end=535
-  _globals['_APPENDRESPONSE']._serialized_start=904
-  _globals['_APPENDRESPONSE']._serialized_end=968
-  _globals['_RANGEREQUEST']._serialized_start=971
-  _globals['_RANGEREQUEST']._serialized_end=1367
-  _globals['_TAILREQUEST']._serialized_start=1369
-  _globals['_TAILREQUEST']._serialized_end=1494
-  _globals['_EXPIREREQUEST']._serialized_start=1497
-  _globals['_EXPIREREQUEST']._serialized_end=1724
-  _globals['_EXPIRERESPONSE']._serialized_start=1726
-  _globals['_EXPIRERESPONSE']._serialized_end=1770
-  _globals['_EPISODIC']._serialized_start=1882
-  _globals['_EPISODIC']._serialized_end=2188
+  _globals['_EXPIREACTION']._serialized_start=1916
+  _globals['_EXPIREACTION']._serialized_end=2023
+  _globals['_EVENT']._serialized_start=119
+  _globals['_EVENT']._serialized_end=622
+  _globals['_EVENT_METADATAENTRY']._serialized_start=563
+  _globals['_EVENT_METADATAENTRY']._serialized_end=622
+  _globals['_APPENDREQUEST']._serialized_start=625
+  _globals['_APPENDREQUEST']._serialized_end=1046
+  _globals['_APPENDREQUEST_METADATAENTRY']._serialized_start=563
+  _globals['_APPENDREQUEST_METADATAENTRY']._serialized_end=622
+  _globals['_APPENDRESPONSE']._serialized_start=1048
+  _globals['_APPENDRESPONSE']._serialized_end=1112
+  _globals['_RANGEREQUEST']._serialized_start=1115
+  _globals['_RANGEREQUEST']._serialized_end=1511
+  _globals['_TAILREQUEST']._serialized_start=1513
+  _globals['_TAILREQUEST']._serialized_end=1638
+  _globals['_EXPIREREQUEST']._serialized_start=1641
+  _globals['_EXPIREREQUEST']._serialized_end=1868
+  _globals['_EXPIRERESPONSE']._serialized_start=1870
+  _globals['_EXPIRERESPONSE']._serialized_end=1914
+  _globals['_EPISODIC']._serialized_start=2026
+  _globals['_EPISODIC']._serialized_end=2332
 # @@protoc_insertion_point(module_scope)

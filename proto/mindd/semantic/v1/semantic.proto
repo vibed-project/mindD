@@ -3,6 +3,7 @@ syntax = "proto3";
 package mindd.semantic.v1;
 
 import "google/protobuf/timestamp.proto";
+import "mindd/common/v1/common.proto";
 
 option go_package = "github.com/vibed-project/mindD/gen/mindd/semantic/v1;semanticv1";
 
@@ -18,6 +19,20 @@ service Semantic {
   // filter, in one bounded server-side operation (ADR-0003, U3). max_rows caps
   // the affected set so maintenance stays localized.
   rpc Expire(ExpireRequest) returns (ExpireResponse);
+
+  // Reads by id and by enumeration. Like Search, they return only records that
+  // are live and valid now, unless as_of or include_invalidated says
+  // otherwise. Get and MultiGet need the semantic.get op and Scan needs
+  // semantic.scan; a verb-only grant gives neither.
+  rpc Get(GetRequest) returns (GetResponse);
+  // Records that are missing, or not visible, are omitted from the response.
+  rpc MultiGet(MultiGetRequest) returns (MultiGetResponse);
+  // Scan streams records in ascending id order, for export and reconciliation.
+  rpc Scan(ScanRequest) returns (stream Record);
+
+  // ListDerived answers "what came from this?": the records whose derived_from
+  // names a reference. It needs the semantic.search op.
+  rpc ListDerived(ListDerivedRequest) returns (ListDerivedResponse);
 }
 
 message Record {
@@ -58,6 +73,32 @@ message Record {
   // When set, the write succeeds only if the current stored version equals it
   // (0 = "must not exist yet"); otherwise the RPC fails FailedPrecondition.
   optional uint64 if_version = 13;
+  // Tag 14 is left free for access labels.
+  // The fields below are not stored yet. A server that does not implement them
+  // rejects an Upsert that sets one with Unimplemented.
+  // derived_from: what this record was derived from. At most 16.
+  repeated mindd.common.v1.Ref derived_from = 15;
+  // doc_id: the document this record is a part of. Empty if it is not part of
+  // one.
+  string doc_id = 16;
+  // chunk_index: position within the document, from 0. Meaningful only with
+  // doc_id.
+  uint32 chunk_index = 17;
+  // uri: where the content came from.
+  string uri = 18;
+  // content_type: media type of the source content.
+  string content_type = 19;
+  // modality: unspecified means text.
+  Modality modality = 20;
+}
+
+// Modality is the kind of content a record was made from.
+enum Modality {
+  MODALITY_UNSPECIFIED = 0;
+  MODALITY_TEXT = 1;
+  MODALITY_IMAGE = 2;
+  MODALITY_AUDIO = 3;
+  MODALITY_STRUCTURED = 4;
 }
 
 message UpsertRequest {
@@ -120,6 +161,14 @@ message SearchRequest {
   // rows before fusion, then top_k are returned. 0 uses a server default.
   // Bounded by the policy `max` cap (O4).
   uint32 rerank_candidate_k = 15;
+  // Only records of this document. A server that
+  // does not implement this yet rejects a request that sets it with
+  // Unimplemented.
+  string doc_id = 16;
+  // Only records of one of these modalities; empty means any. A server that
+  // does not implement this yet rejects a request that sets it with
+  // Unimplemented.
+  repeated Modality modalities = 17;
 }
 
 // SearchMode selects the retrieval lanes. Unspecified is treated as DENSE, so
@@ -197,9 +246,86 @@ message ExpireRequest {
   // Upper bound on affected records. Required (> 0) to keep the operation
   // localized; exceeding it simply stops — re-issue to continue.
   uint32 max_rows = 4;
+  // Only records of this document, ANDed with filter. A server that does not
+  // implement this yet rejects a request that sets it with Unimplemented.
+  //
+  // A server that predates the field ignores it and applies the rest of the
+  // request. With an empty filter, that matches every record in the
+  // namespace. Where such a server may be reached, also restrict filter to the
+  // same document.
+  string doc_id = 5;
 }
 
 message ExpireResponse {
   // Number of records actually affected by the action.
   uint64 affected = 1;
+}
+
+message GetRequest {
+  string namespace = 1;
+  string id = 2;
+  bool include_payload = 3;
+  bool include_vector = 4;
+  // Lifecycle, as in SearchRequest.
+  google.protobuf.Timestamp as_of = 5;
+  bool include_invalidated = 6;
+}
+
+message GetResponse {
+  bool found = 1;
+  Record record = 2;
+}
+
+message MultiGetRequest {
+  string namespace = 1;
+  // At most 256.
+  repeated string ids = 2;
+  bool include_payload = 3;
+  bool include_vector = 4;
+  google.protobuf.Timestamp as_of = 5;
+  bool include_invalidated = 6;
+}
+
+message MultiGetResponse {
+  repeated Record records = 1;
+}
+
+message ScanRequest {
+  string namespace = 1;
+  // Resume cursor: an exclusive lower bound on id. Pass the last id received
+  // to continue; empty starts from the beginning.
+  string start_after = 2;
+  // 0 = unbounded.
+  uint32 limit = 3;
+  bool include_payload = 4;
+  bool include_vector = 5;
+  google.protobuf.Timestamp as_of = 6;
+  bool include_invalidated = 7;
+  // Only records of this document. The order is still by id, not by
+  // chunk_index.
+  string doc_id = 8;
+}
+
+message ListDerivedRequest {
+  string namespace = 1;
+  // Matched on block, namespace and id. version and fragment are ignored.
+  mindd.common.v1.Ref ref = 2;
+  // 0 = server default. Hard-capped server-side.
+  uint32 limit = 3;
+  // next_page_token of the previous response; empty for the first page.
+  string page_token = 4;
+  // Also return the records, not only their ids.
+  bool include_records = 5;
+  bool include_payload = 6;
+  bool include_vector = 7;
+  google.protobuf.Timestamp as_of = 8;
+  bool include_invalidated = 9;
+}
+
+message ListDerivedResponse {
+  repeated string ids = 1;
+  // Set when include_records is; aligned with ids.
+  repeated Record records = 2;
+  // Empty when there are no more results.
+  string next_page_token = 3;
 }

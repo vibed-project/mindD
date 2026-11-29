@@ -57,6 +57,11 @@ func (s *Service) Upsert(ctx context.Context, req *semanticv1.UpsertRequest) (*s
 		return nil, err
 	}
 	pbRecs := req.GetRecords()
+	for _, r := range pbRecs {
+		if err := checkRecordFields(r); err != nil {
+			return nil, err
+		}
+	}
 	if len(pbRecs) == 0 {
 		return &semanticv1.UpsertResponse{}, nil
 	}
@@ -145,6 +150,10 @@ func (s *Service) Upsert(ctx context.Context, req *semanticv1.UpsertRequest) (*s
 func (s *Service) Search(ctx context.Context, req *semanticv1.SearchRequest) (*semanticv1.SearchResponse, error) {
 	b, tenant, err := s.resolve(ctx, req.GetNamespace(), auth.OpSemanticSearch)
 	if err != nil {
+		return nil, err
+	}
+
+	if err := checkSearchFields(req); err != nil {
 		return nil, err
 	}
 
@@ -267,6 +276,9 @@ func (s *Service) Expire(ctx context.Context, req *semanticv1.ExpireRequest) (*s
 	}
 	b, tenant, err := s.resolve(ctx, req.GetNamespace(), auth.OpSemanticExpire)
 	if err != nil {
+		return nil, err
+	}
+	if err := checkExpireFields(req); err != nil {
 		return nil, err
 	}
 	expStart := time.Now()

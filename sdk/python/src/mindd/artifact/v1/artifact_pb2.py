@@ -23,9 +23,10 @@ _sym_db = _symbol_database.Default()
 
 
 from google.protobuf import timestamp_pb2 as google_dot_protobuf_dot_timestamp__pb2
+from mindd.common.v1 import common_pb2 as mindd_dot_common_dot_v1_dot_common__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n mindd/artifact/v1/artifact.proto\x12\x11mindd.artifact.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"{\n\nPutRequest\x12\x30\n\x04init\x18\x01 \x01(\x0b\x32\x1a.mindd.artifact.v1.PutInitH\x00R\x04init\x12\x33\n\x05\x63hunk\x18\x02 \x01(\x0b\x32\x1b.mindd.artifact.v1.PutChunkH\x00R\x05\x63hunkB\x06\n\x04\x62ody\"\xdd\x01\n\x07PutInit\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x0e\n\x02id\x18\x02 \x01(\tR\x02id\x12!\n\x0c\x63ontent_type\x18\x03 \x01(\tR\x0b\x63ontentType\x12\x44\n\x08metadata\x18\x04 \x03(\x0b\x32(.mindd.artifact.v1.PutInit.MetadataEntryR\x08metadata\x1a;\n\rMetadataEntry\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n\x05value\x18\x02 \x01(\tR\x05value:\x02\x38\x01\"\x1e\n\x08PutChunk\x12\x12\n\x04\x64\x61ta\x18\x01 \x01(\x0cR\x04\x64\x61ta\"?\n\x0bPutResponse\x12\x30\n\x03ref\x18\x01 \x01(\x0b\x32\x1e.mindd.artifact.v1.ArtifactRefR\x03ref\"j\n\nGetRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x0e\n\x02id\x18\x02 \x01(\tR\x02id\x12\x16\n\x06offset\x18\x03 \x01(\x04R\x06offset\x12\x16\n\x06length\x18\x04 \x01(\x04R\x06length\"\x82\x01\n\x0bGetResponse\x12\x36\n\x06header\x18\x01 \x01(\x0b\x32\x1c.mindd.artifact.v1.GetHeaderH\x00R\x06header\x12\x33\n\x05\x63hunk\x18\x02 \x01(\x0b\x32\x1b.mindd.artifact.v1.GetChunkH\x00R\x05\x63hunkB\x06\n\x04\x62ody\"@\n\tGetHeader\x12\x33\n\x04meta\x18\x01 \x01(\x0b\x32\x1f.mindd.artifact.v1.ArtifactMetaR\x04meta\"\x1e\n\x08GetChunk\x12\x12\n\x04\x64\x61ta\x18\x01 \x01(\x0cR\x04\x64\x61ta\";\n\x0bStatRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x0e\n\x02id\x18\x02 \x01(\tR\x02id\"Y\n\x0cStatResponse\x12\x14\n\x05\x66ound\x18\x01 \x01(\x08R\x05\x66ound\x12\x33\n\x04meta\x18\x02 \x01(\x0b\x32\x1f.mindd.artifact.v1.ArtifactMetaR\x04meta\"=\n\rDeleteRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x0e\n\x02id\x18\x02 \x01(\tR\x02id\"*\n\x0e\x44\x65leteResponse\x12\x18\n\x07\x65xisted\x18\x01 \x01(\x08R\x07\x65xisted\"\xe1\x01\n\x0bListRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x42\n\x06\x66ilter\x18\x02 \x03(\x0b\x32*.mindd.artifact.v1.ListRequest.FilterEntryR\x06\x66ilter\x12\x1f\n\x0bstart_after\x18\x03 \x01(\tR\nstartAfter\x12\x14\n\x05limit\x18\x04 \x01(\rR\x05limit\x1a\x39\n\x0b\x46ilterEntry\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n\x05value\x18\x02 \x01(\tR\x05value:\x02\x38\x01\"\xa7\x01\n\x0b\x41rtifactRef\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n\x04size\x18\x02 \x01(\x04R\x04size\x12!\n\x0c\x63ontent_type\x18\x03 \x01(\tR\x0b\x63ontentType\x12\x16\n\x06sha256\x18\x04 \x01(\tR\x06sha256\x12\x39\n\ncreated_at\x18\x05 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tcreatedAt\"\xb0\x02\n\x0c\x41rtifactMeta\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n\x04size\x18\x02 \x01(\x04R\x04size\x12!\n\x0c\x63ontent_type\x18\x03 \x01(\tR\x0b\x63ontentType\x12\x16\n\x06sha256\x18\x04 \x01(\tR\x06sha256\x12I\n\x08metadata\x18\x05 \x03(\x0b\x32-.mindd.artifact.v1.ArtifactMeta.MetadataEntryR\x08metadata\x12\x39\n\ncreated_at\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tcreatedAt\x1a;\n\rMetadataEntry\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n\x05value\x18\x02 \x01(\tR\x05value:\x02\x38\x01\x32\xfd\x02\n\x08\x41rtifact\x12\x46\n\x03Put\x12\x1d.mindd.artifact.v1.PutRequest\x1a\x1e.mindd.artifact.v1.PutResponse(\x01\x12\x46\n\x03Get\x12\x1d.mindd.artifact.v1.GetRequest\x1a\x1e.mindd.artifact.v1.GetResponse0\x01\x12G\n\x04Stat\x12\x1e.mindd.artifact.v1.StatRequest\x1a\x1f.mindd.artifact.v1.StatResponse\x12M\n\x06\x44\x65lete\x12 .mindd.artifact.v1.DeleteRequest\x1a!.mindd.artifact.v1.DeleteResponse\x12I\n\x04List\x12\x1e.mindd.artifact.v1.ListRequest\x1a\x1f.mindd.artifact.v1.ArtifactMeta0\x01\x42\x41Z?github.com/vibed-project/mindD/gen/mindd/artifact/v1;artifactv1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n mindd/artifact/v1/artifact.proto\x12\x11mindd.artifact.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cmindd/common/v1/common.proto\"{\n\nPutRequest\x12\x30\n\x04init\x18\x01 \x01(\x0b\x32\x1a.mindd.artifact.v1.PutInitH\x00R\x04init\x12\x33\n\x05\x63hunk\x18\x02 \x01(\x0b\x32\x1b.mindd.artifact.v1.PutChunkH\x00R\x05\x63hunkB\x06\n\x04\x62ody\"\x96\x02\n\x07PutInit\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x0e\n\x02id\x18\x02 \x01(\tR\x02id\x12!\n\x0c\x63ontent_type\x18\x03 \x01(\tR\x0b\x63ontentType\x12\x44\n\x08metadata\x18\x04 \x03(\x0b\x32(.mindd.artifact.v1.PutInit.MetadataEntryR\x08metadata\x12\x37\n\x0c\x64\x65rived_from\x18\x06 \x03(\x0b\x32\x14.mindd.common.v1.RefR\x0b\x64\x65rivedFrom\x1a;\n\rMetadataEntry\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n\x05value\x18\x02 \x01(\tR\x05value:\x02\x38\x01\"\x1e\n\x08PutChunk\x12\x12\n\x04\x64\x61ta\x18\x01 \x01(\x0cR\x04\x64\x61ta\"?\n\x0bPutResponse\x12\x30\n\x03ref\x18\x01 \x01(\x0b\x32\x1e.mindd.artifact.v1.ArtifactRefR\x03ref\"j\n\nGetRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x0e\n\x02id\x18\x02 \x01(\tR\x02id\x12\x16\n\x06offset\x18\x03 \x01(\x04R\x06offset\x12\x16\n\x06length\x18\x04 \x01(\x04R\x06length\"\x82\x01\n\x0bGetResponse\x12\x36\n\x06header\x18\x01 \x01(\x0b\x32\x1c.mindd.artifact.v1.GetHeaderH\x00R\x06header\x12\x33\n\x05\x63hunk\x18\x02 \x01(\x0b\x32\x1b.mindd.artifact.v1.GetChunkH\x00R\x05\x63hunkB\x06\n\x04\x62ody\"@\n\tGetHeader\x12\x33\n\x04meta\x18\x01 \x01(\x0b\x32\x1f.mindd.artifact.v1.ArtifactMetaR\x04meta\"\x1e\n\x08GetChunk\x12\x12\n\x04\x64\x61ta\x18\x01 \x01(\x0cR\x04\x64\x61ta\";\n\x0bStatRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x0e\n\x02id\x18\x02 \x01(\tR\x02id\"Y\n\x0cStatResponse\x12\x14\n\x05\x66ound\x18\x01 \x01(\x08R\x05\x66ound\x12\x33\n\x04meta\x18\x02 \x01(\x0b\x32\x1f.mindd.artifact.v1.ArtifactMetaR\x04meta\"=\n\rDeleteRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x0e\n\x02id\x18\x02 \x01(\tR\x02id\"*\n\x0e\x44\x65leteResponse\x12\x18\n\x07\x65xisted\x18\x01 \x01(\x08R\x07\x65xisted\"\xe1\x01\n\x0bListRequest\x12\x1c\n\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x42\n\x06\x66ilter\x18\x02 \x03(\x0b\x32*.mindd.artifact.v1.ListRequest.FilterEntryR\x06\x66ilter\x12\x1f\n\x0bstart_after\x18\x03 \x01(\tR\nstartAfter\x12\x14\n\x05limit\x18\x04 \x01(\rR\x05limit\x1a\x39\n\x0b\x46ilterEntry\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n\x05value\x18\x02 \x01(\tR\x05value:\x02\x38\x01\"\xa7\x01\n\x0b\x41rtifactRef\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n\x04size\x18\x02 \x01(\x04R\x04size\x12!\n\x0c\x63ontent_type\x18\x03 \x01(\tR\x0b\x63ontentType\x12\x16\n\x06sha256\x18\x04 \x01(\tR\x06sha256\x12\x39\n\ncreated_at\x18\x05 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tcreatedAt\"\xe9\x02\n\x0c\x41rtifactMeta\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n\x04size\x18\x02 \x01(\x04R\x04size\x12!\n\x0c\x63ontent_type\x18\x03 \x01(\tR\x0b\x63ontentType\x12\x16\n\x06sha256\x18\x04 \x01(\tR\x06sha256\x12I\n\x08metadata\x18\x05 \x03(\x0b\x32-.mindd.artifact.v1.ArtifactMeta.MetadataEntryR\x08metadata\x12\x39\n\ncreated_at\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x37\n\x0c\x64\x65rived_from\x18\x08 \x03(\x0b\x32\x14.mindd.common.v1.RefR\x0b\x64\x65rivedFrom\x1a;\n\rMetadataEntry\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n\x05value\x18\x02 \x01(\tR\x05value:\x02\x38\x01\x32\xfd\x02\n\x08\x41rtifact\x12\x46\n\x03Put\x12\x1d.mindd.artifact.v1.PutRequest\x1a\x1e.mindd.artifact.v1.PutResponse(\x01\x12\x46\n\x03Get\x12\x1d.mindd.artifact.v1.GetRequest\x1a\x1e.mindd.artifact.v1.GetResponse0\x01\x12G\n\x04Stat\x12\x1e.mindd.artifact.v1.StatRequest\x1a\x1f.mindd.artifact.v1.StatResponse\x12M\n\x06\x44\x65lete\x12 .mindd.artifact.v1.DeleteRequest\x1a!.mindd.artifact.v1.DeleteResponse\x12I\n\x04List\x12\x1e.mindd.artifact.v1.ListRequest\x1a\x1f.mindd.artifact.v1.ArtifactMeta0\x01\x42\x41Z?github.com/vibed-project/mindD/gen/mindd/artifact/v1;artifactv1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -39,42 +40,42 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_LISTREQUEST_FILTERENTRY']._serialized_options = b'8\001'
   _globals['_ARTIFACTMETA_METADATAENTRY']._loaded_options = None
   _globals['_ARTIFACTMETA_METADATAENTRY']._serialized_options = b'8\001'
-  _globals['_PUTREQUEST']._serialized_start=88
-  _globals['_PUTREQUEST']._serialized_end=211
-  _globals['_PUTINIT']._serialized_start=214
-  _globals['_PUTINIT']._serialized_end=435
-  _globals['_PUTINIT_METADATAENTRY']._serialized_start=376
-  _globals['_PUTINIT_METADATAENTRY']._serialized_end=435
-  _globals['_PUTCHUNK']._serialized_start=437
-  _globals['_PUTCHUNK']._serialized_end=467
-  _globals['_PUTRESPONSE']._serialized_start=469
-  _globals['_PUTRESPONSE']._serialized_end=532
-  _globals['_GETREQUEST']._serialized_start=534
-  _globals['_GETREQUEST']._serialized_end=640
-  _globals['_GETRESPONSE']._serialized_start=643
-  _globals['_GETRESPONSE']._serialized_end=773
-  _globals['_GETHEADER']._serialized_start=775
-  _globals['_GETHEADER']._serialized_end=839
-  _globals['_GETCHUNK']._serialized_start=841
-  _globals['_GETCHUNK']._serialized_end=871
-  _globals['_STATREQUEST']._serialized_start=873
-  _globals['_STATREQUEST']._serialized_end=932
-  _globals['_STATRESPONSE']._serialized_start=934
-  _globals['_STATRESPONSE']._serialized_end=1023
-  _globals['_DELETEREQUEST']._serialized_start=1025
-  _globals['_DELETEREQUEST']._serialized_end=1086
-  _globals['_DELETERESPONSE']._serialized_start=1088
-  _globals['_DELETERESPONSE']._serialized_end=1130
-  _globals['_LISTREQUEST']._serialized_start=1133
-  _globals['_LISTREQUEST']._serialized_end=1358
-  _globals['_LISTREQUEST_FILTERENTRY']._serialized_start=1301
-  _globals['_LISTREQUEST_FILTERENTRY']._serialized_end=1358
-  _globals['_ARTIFACTREF']._serialized_start=1361
-  _globals['_ARTIFACTREF']._serialized_end=1528
-  _globals['_ARTIFACTMETA']._serialized_start=1531
-  _globals['_ARTIFACTMETA']._serialized_end=1835
-  _globals['_ARTIFACTMETA_METADATAENTRY']._serialized_start=376
-  _globals['_ARTIFACTMETA_METADATAENTRY']._serialized_end=435
-  _globals['_ARTIFACT']._serialized_start=1838
-  _globals['_ARTIFACT']._serialized_end=2219
+  _globals['_PUTREQUEST']._serialized_start=118
+  _globals['_PUTREQUEST']._serialized_end=241
+  _globals['_PUTINIT']._serialized_start=244
+  _globals['_PUTINIT']._serialized_end=522
+  _globals['_PUTINIT_METADATAENTRY']._serialized_start=463
+  _globals['_PUTINIT_METADATAENTRY']._serialized_end=522
+  _globals['_PUTCHUNK']._serialized_start=524
+  _globals['_PUTCHUNK']._serialized_end=554
+  _globals['_PUTRESPONSE']._serialized_start=556
+  _globals['_PUTRESPONSE']._serialized_end=619
+  _globals['_GETREQUEST']._serialized_start=621
+  _globals['_GETREQUEST']._serialized_end=727
+  _globals['_GETRESPONSE']._serialized_start=730
+  _globals['_GETRESPONSE']._serialized_end=860
+  _globals['_GETHEADER']._serialized_start=862
+  _globals['_GETHEADER']._serialized_end=926
+  _globals['_GETCHUNK']._serialized_start=928
+  _globals['_GETCHUNK']._serialized_end=958
+  _globals['_STATREQUEST']._serialized_start=960
+  _globals['_STATREQUEST']._serialized_end=1019
+  _globals['_STATRESPONSE']._serialized_start=1021
+  _globals['_STATRESPONSE']._serialized_end=1110
+  _globals['_DELETEREQUEST']._serialized_start=1112
+  _globals['_DELETEREQUEST']._serialized_end=1173
+  _globals['_DELETERESPONSE']._serialized_start=1175
+  _globals['_DELETERESPONSE']._serialized_end=1217
+  _globals['_LISTREQUEST']._serialized_start=1220
+  _globals['_LISTREQUEST']._serialized_end=1445
+  _globals['_LISTREQUEST_FILTERENTRY']._serialized_start=1388
+  _globals['_LISTREQUEST_FILTERENTRY']._serialized_end=1445
+  _globals['_ARTIFACTREF']._serialized_start=1448
+  _globals['_ARTIFACTREF']._serialized_end=1615
+  _globals['_ARTIFACTMETA']._serialized_start=1618
+  _globals['_ARTIFACTMETA']._serialized_end=1979
+  _globals['_ARTIFACTMETA_METADATAENTRY']._serialized_start=463
+  _globals['_ARTIFACTMETA_METADATAENTRY']._serialized_end=522
+  _globals['_ARTIFACT']._serialized_start=1982
+  _globals['_ARTIFACT']._serialized_end=2363
 # @@protoc_insertion_point(module_scope)

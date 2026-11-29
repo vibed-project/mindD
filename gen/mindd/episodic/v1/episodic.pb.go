@@ -7,6 +7,7 @@
 package episodicv1
 
 import (
+	v1 "github.com/vibed-project/mindD/gen/mindd/common/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -104,7 +105,10 @@ type Event struct {
 	// deleted_at: soft-delete tombstone. Unset = live. The log stays append-only
 	// and immutable; a tombstoned event is retained and only returned when a
 	// Range sets include_deleted. Set by a superseding Append or by Expire.
-	DeletedAt     *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=deleted_at,json=deletedAt,proto3" json:"deleted_at,omitempty"`
+	DeletedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=deleted_at,json=deletedAt,proto3" json:"deleted_at,omitempty"`
+	// Tag 12 is left free for access labels.
+	// derived_from: what this event was derived from. At most 16.
+	DerivedFrom   []*v1.Ref `protobuf:"bytes,13,rep,name=derived_from,json=derivedFrom,proto3" json:"derived_from,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -216,6 +220,13 @@ func (x *Event) GetDeletedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Event) GetDerivedFrom() []*v1.Ref {
+	if x != nil {
+		return x.DerivedFrom
+	}
+	return nil
+}
+
 type AppendRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	Namespace string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
@@ -235,7 +246,12 @@ type AppendRequest struct {
 	// each named live event in the same transaction (see Event.supersedes).
 	Supersedes []string `protobuf:"bytes,8,rep,name=supersedes,proto3" json:"supersedes,omitempty"`
 	// source: opaque provenance handle stored on the event (see Event.source).
-	Source        string `protobuf:"bytes,9,opt,name=source,proto3" json:"source,omitempty"`
+	Source string `protobuf:"bytes,9,opt,name=source,proto3" json:"source,omitempty"`
+	// Tag 10 is left free for access labels.
+	// derived_from: stored on the event (see Event.derived_from). Not stored yet:
+	// a server that does not implement it rejects an Append that sets it with
+	// Unimplemented.
+	DerivedFrom   []*v1.Ref `protobuf:"bytes,11,rep,name=derived_from,json=derivedFrom,proto3" json:"derived_from,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -331,6 +347,13 @@ func (x *AppendRequest) GetSource() string {
 		return x.Source
 	}
 	return ""
+}
+
+func (x *AppendRequest) GetDerivedFrom() []*v1.Ref {
+	if x != nil {
+		return x.DerivedFrom
+	}
+	return nil
 }
 
 type AppendResponse struct {
@@ -715,7 +738,7 @@ var File_mindd_episodic_v1_episodic_proto protoreflect.FileDescriptor
 
 const file_mindd_episodic_v1_episodic_proto_rawDesc = "" +
 	"\n" +
-	" mindd/episodic/v1/episodic.proto\x12\x11mindd.episodic.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbe\x03\n" +
+	" mindd/episodic/v1/episodic.proto\x12\x11mindd.episodic.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cmindd/common/v1/common.proto\"\xf7\x03\n" +
 	"\x05Event\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06cursor\x18\x02 \x01(\x04R\x06cursor\x128\n" +
@@ -732,10 +755,11 @@ const file_mindd_episodic_v1_episodic_proto_rawDesc = "" +
 	"\x06source\x18\n" +
 	" \x01(\tR\x06source\x129\n" +
 	"\n" +
-	"deleted_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tdeletedAt\x1a;\n" +
+	"deleted_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tdeletedAt\x127\n" +
+	"\fderived_from\x18\r \x03(\v2\x14.mindd.common.v1.RefR\vderivedFrom\x1a;\n" +
 	"\rMetadataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xec\x02\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa5\x03\n" +
 	"\rAppendRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x18\n" +
@@ -748,7 +772,8 @@ const file_mindd_episodic_v1_episodic_proto_rawDesc = "" +
 	"\n" +
 	"supersedes\x18\b \x03(\tR\n" +
 	"supersedes\x12\x16\n" +
-	"\x06source\x18\t \x01(\tR\x06source\x1a;\n" +
+	"\x06source\x18\t \x01(\tR\x06source\x127\n" +
+	"\fderived_from\x18\v \x03(\v2\x14.mindd.common.v1.RefR\vderivedFrom\x1a;\n" +
 	"\rMetadataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"@\n" +
@@ -820,30 +845,33 @@ var file_mindd_episodic_v1_episodic_proto_goTypes = []any{
 	nil,                           // 8: mindd.episodic.v1.Event.MetadataEntry
 	nil,                           // 9: mindd.episodic.v1.AppendRequest.MetadataEntry
 	(*timestamppb.Timestamp)(nil), // 10: google.protobuf.Timestamp
+	(*v1.Ref)(nil),                // 11: mindd.common.v1.Ref
 }
 var file_mindd_episodic_v1_episodic_proto_depIdxs = []int32{
 	10, // 0: mindd.episodic.v1.Event.timestamp:type_name -> google.protobuf.Timestamp
 	8,  // 1: mindd.episodic.v1.Event.metadata:type_name -> mindd.episodic.v1.Event.MetadataEntry
 	10, // 2: mindd.episodic.v1.Event.deleted_at:type_name -> google.protobuf.Timestamp
-	9,  // 3: mindd.episodic.v1.AppendRequest.metadata:type_name -> mindd.episodic.v1.AppendRequest.MetadataEntry
-	1,  // 4: mindd.episodic.v1.AppendResponse.event:type_name -> mindd.episodic.v1.Event
-	10, // 5: mindd.episodic.v1.RangeRequest.after_time:type_name -> google.protobuf.Timestamp
-	10, // 6: mindd.episodic.v1.RangeRequest.before_time:type_name -> google.protobuf.Timestamp
-	10, // 7: mindd.episodic.v1.ExpireRequest.before_time:type_name -> google.protobuf.Timestamp
-	0,  // 8: mindd.episodic.v1.ExpireRequest.action:type_name -> mindd.episodic.v1.ExpireAction
-	2,  // 9: mindd.episodic.v1.Episodic.Append:input_type -> mindd.episodic.v1.AppendRequest
-	4,  // 10: mindd.episodic.v1.Episodic.Range:input_type -> mindd.episodic.v1.RangeRequest
-	5,  // 11: mindd.episodic.v1.Episodic.Tail:input_type -> mindd.episodic.v1.TailRequest
-	6,  // 12: mindd.episodic.v1.Episodic.Expire:input_type -> mindd.episodic.v1.ExpireRequest
-	3,  // 13: mindd.episodic.v1.Episodic.Append:output_type -> mindd.episodic.v1.AppendResponse
-	1,  // 14: mindd.episodic.v1.Episodic.Range:output_type -> mindd.episodic.v1.Event
-	1,  // 15: mindd.episodic.v1.Episodic.Tail:output_type -> mindd.episodic.v1.Event
-	7,  // 16: mindd.episodic.v1.Episodic.Expire:output_type -> mindd.episodic.v1.ExpireResponse
-	13, // [13:17] is the sub-list for method output_type
-	9,  // [9:13] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	11, // 3: mindd.episodic.v1.Event.derived_from:type_name -> mindd.common.v1.Ref
+	9,  // 4: mindd.episodic.v1.AppendRequest.metadata:type_name -> mindd.episodic.v1.AppendRequest.MetadataEntry
+	11, // 5: mindd.episodic.v1.AppendRequest.derived_from:type_name -> mindd.common.v1.Ref
+	1,  // 6: mindd.episodic.v1.AppendResponse.event:type_name -> mindd.episodic.v1.Event
+	10, // 7: mindd.episodic.v1.RangeRequest.after_time:type_name -> google.protobuf.Timestamp
+	10, // 8: mindd.episodic.v1.RangeRequest.before_time:type_name -> google.protobuf.Timestamp
+	10, // 9: mindd.episodic.v1.ExpireRequest.before_time:type_name -> google.protobuf.Timestamp
+	0,  // 10: mindd.episodic.v1.ExpireRequest.action:type_name -> mindd.episodic.v1.ExpireAction
+	2,  // 11: mindd.episodic.v1.Episodic.Append:input_type -> mindd.episodic.v1.AppendRequest
+	4,  // 12: mindd.episodic.v1.Episodic.Range:input_type -> mindd.episodic.v1.RangeRequest
+	5,  // 13: mindd.episodic.v1.Episodic.Tail:input_type -> mindd.episodic.v1.TailRequest
+	6,  // 14: mindd.episodic.v1.Episodic.Expire:input_type -> mindd.episodic.v1.ExpireRequest
+	3,  // 15: mindd.episodic.v1.Episodic.Append:output_type -> mindd.episodic.v1.AppendResponse
+	1,  // 16: mindd.episodic.v1.Episodic.Range:output_type -> mindd.episodic.v1.Event
+	1,  // 17: mindd.episodic.v1.Episodic.Tail:output_type -> mindd.episodic.v1.Event
+	7,  // 18: mindd.episodic.v1.Episodic.Expire:output_type -> mindd.episodic.v1.ExpireResponse
+	15, // [15:19] is the sub-list for method output_type
+	11, // [11:15] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_mindd_episodic_v1_episodic_proto_init() }

@@ -6,13 +6,15 @@ import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobu
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { Ref } from "../../common/v1/common_pb.js";
+import { file_mindd_common_v1_common } from "../../common/v1/common_pb.js";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file mindd/graph/v1/graph.proto.
  */
 export const file_mindd_graph_v1_graph: GenFile = /*@__PURE__*/
-  fileDesc("ChptaW5kZC9ncmFwaC92MS9ncmFwaC5wcm90bxIObWluZGQuZ3JhcGgudjEisAEKBE5vZGUSCgoCaWQYASABKAkSDgoGbGFiZWxzGAIgAygJEi4KBXByb3BzGAMgAygLMh8ubWluZGQuZ3JhcGgudjEuTm9kZS5Qcm9wc0VudHJ5Ei4KCmNyZWF0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wGiwKClByb3BzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASKmAgoERWRnZRIKCgJpZBgBIAEoCRIMCgR0eXBlGAIgASgJEgwKBGZyb20YAyABKAkSCgoCdG8YBCABKAkSLgoFcHJvcHMYBSADKAsyHy5taW5kZC5ncmFwaC52MS5FZGdlLlByb3BzRW50cnkSLgoKY3JlYXRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdmFsaWRfZnJvbRgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIdmFsaWRfdG8YCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wGiwKClByb3BzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJMChJVcHNlcnROb2Rlc1JlcXVlc3QSEQoJbmFtZXNwYWNlGAEgASgJEiMKBW5vZGVzGAIgAygLMhQubWluZGQuZ3JhcGgudjEuTm9kZSIiChNVcHNlcnROb2Rlc1Jlc3BvbnNlEgsKA2lkcxgBIAMoCSJMChJVcHNlcnRFZGdlc1JlcXVlc3QSEQoJbmFtZXNwYWNlGAEgASgJEiMKBWVkZ2VzGAIgAygLMhQubWluZGQuZ3JhcGgudjEuRWRnZSIiChNVcHNlcnRFZGdlc1Jlc3BvbnNlEgsKA2lkcxgBIAMoCSIvCg5HZXROb2RlUmVxdWVzdBIRCgluYW1lc3BhY2UYASABKAkSCgoCaWQYAiABKAkixwEKEE5laWdoYm9yc1JlcXVlc3QSEQoJbmFtZXNwYWNlGAEgASgJEg8KB25vZGVfaWQYAiABKAkSEgoKZWRnZV90eXBlcxgDIAMoCRIsCglkaXJlY3Rpb24YBCABKA4yGS5taW5kZC5ncmFwaC52MS5EaXJlY3Rpb24SEwoLbm9kZV9sYWJlbHMYBSADKAkSDQoFbGltaXQYBiABKA0SKQoFYXNfb2YYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIl0KEU5laWdoYm9yc1Jlc3BvbnNlEiMKBW5vZGVzGAEgAygLMhQubWluZGQuZ3JhcGgudjEuTm9kZRIjCgVlZGdlcxgCIAMoCzIULm1pbmRkLmdyYXBoLnYxLkVkZ2UixQEKD1RyYXZlcnNlUmVxdWVzdBIRCgluYW1lc3BhY2UYASABKAkSEAoIc3RhcnRfaWQYAiABKAkSEgoKZWRnZV90eXBlcxgDIAMoCRIsCglkaXJlY3Rpb24YBCABKA4yGS5taW5kZC5ncmFwaC52MS5EaXJlY3Rpb24SDQoFZGVwdGgYBSABKA0SEQoJbWF4X25vZGVzGAYgASgNEikKBWFzX29mGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJUCghTdWJncmFwaBIjCgVub2RlcxgBIAMoCzIULm1pbmRkLmdyYXBoLnYxLk5vZGUSIwoFZWRnZXMYAiADKAsyFC5taW5kZC5ncmFwaC52MS5FZGdlIkMKEURlbGV0ZU5vZGVSZXF1ZXN0EhEKCW5hbWVzcGFjZRgBIAEoCRIKCgJpZBgCIAEoCRIPCgdjYXNjYWRlGAMgASgIIiUKEkRlbGV0ZU5vZGVSZXNwb25zZRIPCgdleGlzdGVkGAEgASgIIjIKEURlbGV0ZUVkZ2VSZXF1ZXN0EhEKCW5hbWVzcGFjZRgBIAEoCRIKCgJpZBgCIAEoCSIlChJEZWxldGVFZGdlUmVzcG9uc2USDwoHZXhpc3RlZBgBIAEoCCpfCglEaXJlY3Rpb24SGQoVRElSRUNUSU9OX1VOU1BFQ0lGSUVEEAASEQoNRElSRUNUSU9OX09VVBABEhAKDERJUkVDVElPTl9JThACEhIKDkRJUkVDVElPTl9CT1RIEAMyuwQKBUdyYXBoElYKC1Vwc2VydE5vZGVzEiIubWluZGQuZ3JhcGgudjEuVXBzZXJ0Tm9kZXNSZXF1ZXN0GiMubWluZGQuZ3JhcGgudjEuVXBzZXJ0Tm9kZXNSZXNwb25zZRJWCgtVcHNlcnRFZGdlcxIiLm1pbmRkLmdyYXBoLnYxLlVwc2VydEVkZ2VzUmVxdWVzdBojLm1pbmRkLmdyYXBoLnYxLlVwc2VydEVkZ2VzUmVzcG9uc2USPwoHR2V0Tm9kZRIeLm1pbmRkLmdyYXBoLnYxLkdldE5vZGVSZXF1ZXN0GhQubWluZGQuZ3JhcGgudjEuTm9kZRJQCglOZWlnaGJvcnMSIC5taW5kZC5ncmFwaC52MS5OZWlnaGJvcnNSZXF1ZXN0GiEubWluZGQuZ3JhcGgudjEuTmVpZ2hib3JzUmVzcG9uc2USRQoIVHJhdmVyc2USHy5taW5kZC5ncmFwaC52MS5UcmF2ZXJzZVJlcXVlc3QaGC5taW5kZC5ncmFwaC52MS5TdWJncmFwaBJTCgpEZWxldGVOb2RlEiEubWluZGQuZ3JhcGgudjEuRGVsZXRlTm9kZVJlcXVlc3QaIi5taW5kZC5ncmFwaC52MS5EZWxldGVOb2RlUmVzcG9uc2USUwoKRGVsZXRlRWRnZRIhLm1pbmRkLmdyYXBoLnYxLkRlbGV0ZUVkZ2VSZXF1ZXN0GiIubWluZGQuZ3JhcGgudjEuRGVsZXRlRWRnZVJlc3BvbnNlQjtaOWdpdGh1Yi5jb20vdmliZWQtcHJvamVjdC9taW5kRC9nZW4vbWluZGQvZ3JhcGgvdjE7Z3JhcGh2MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("ChptaW5kZC9ncmFwaC92MS9ncmFwaC5wcm90bxIObWluZGQuZ3JhcGgudjEi3AEKBE5vZGUSCgoCaWQYASABKAkSDgoGbGFiZWxzGAIgAygJEi4KBXByb3BzGAMgAygLMh8ubWluZGQuZ3JhcGgudjEuTm9kZS5Qcm9wc0VudHJ5Ei4KCmNyZWF0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEioKDGRlcml2ZWRfZnJvbRgLIAMoCzIULm1pbmRkLmNvbW1vbi52MS5SZWYaLAoKUHJvcHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBItICCgRFZGdlEgoKAmlkGAEgASgJEgwKBHR5cGUYAiABKAkSDAoEZnJvbRgDIAEoCRIKCgJ0bxgEIAEoCRIuCgVwcm9wcxgFIAMoCzIfLm1pbmRkLmdyYXBoLnYxLkVkZ2UuUHJvcHNFbnRyeRIuCgpjcmVhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp2YWxpZF9mcm9tGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCgh2YWxpZF90bxgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKgoMZGVyaXZlZF9mcm9tGAogAygLMhQubWluZGQuY29tbW9uLnYxLlJlZhosCgpQcm9wc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiTAoSVXBzZXJ0Tm9kZXNSZXF1ZXN0EhEKCW5hbWVzcGFjZRgBIAEoCRIjCgVub2RlcxgCIAMoCzIULm1pbmRkLmdyYXBoLnYxLk5vZGUiIgoTVXBzZXJ0Tm9kZXNSZXNwb25zZRILCgNpZHMYASADKAkiTAoSVXBzZXJ0RWRnZXNSZXF1ZXN0EhEKCW5hbWVzcGFjZRgBIAEoCRIjCgVlZGdlcxgCIAMoCzIULm1pbmRkLmdyYXBoLnYxLkVkZ2UiIgoTVXBzZXJ0RWRnZXNSZXNwb25zZRILCgNpZHMYASADKAkiLwoOR2V0Tm9kZVJlcXVlc3QSEQoJbmFtZXNwYWNlGAEgASgJEgoKAmlkGAIgASgJIscBChBOZWlnaGJvcnNSZXF1ZXN0EhEKCW5hbWVzcGFjZRgBIAEoCRIPCgdub2RlX2lkGAIgASgJEhIKCmVkZ2VfdHlwZXMYAyADKAkSLAoJZGlyZWN0aW9uGAQgASgOMhkubWluZGQuZ3JhcGgudjEuRGlyZWN0aW9uEhMKC25vZGVfbGFiZWxzGAUgAygJEg0KBWxpbWl0GAYgASgNEikKBWFzX29mGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJdChFOZWlnaGJvcnNSZXNwb25zZRIjCgVub2RlcxgBIAMoCzIULm1pbmRkLmdyYXBoLnYxLk5vZGUSIwoFZWRnZXMYAiADKAsyFC5taW5kZC5ncmFwaC52MS5FZGdlIsUBCg9UcmF2ZXJzZVJlcXVlc3QSEQoJbmFtZXNwYWNlGAEgASgJEhAKCHN0YXJ0X2lkGAIgASgJEhIKCmVkZ2VfdHlwZXMYAyADKAkSLAoJZGlyZWN0aW9uGAQgASgOMhkubWluZGQuZ3JhcGgudjEuRGlyZWN0aW9uEg0KBWRlcHRoGAUgASgNEhEKCW1heF9ub2RlcxgGIAEoDRIpCgVhc19vZhgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiVAoIU3ViZ3JhcGgSIwoFbm9kZXMYASADKAsyFC5taW5kZC5ncmFwaC52MS5Ob2RlEiMKBWVkZ2VzGAIgAygLMhQubWluZGQuZ3JhcGgudjEuRWRnZSJDChFEZWxldGVOb2RlUmVxdWVzdBIRCgluYW1lc3BhY2UYASABKAkSCgoCaWQYAiABKAkSDwoHY2FzY2FkZRgDIAEoCCIlChJEZWxldGVOb2RlUmVzcG9uc2USDwoHZXhpc3RlZBgBIAEoCCIyChFEZWxldGVFZGdlUmVxdWVzdBIRCgluYW1lc3BhY2UYASABKAkSCgoCaWQYAiABKAkiJQoSRGVsZXRlRWRnZVJlc3BvbnNlEg8KB2V4aXN0ZWQYASABKAgizgEKEkxpc3REZXJpdmVkUmVxdWVzdBIRCgluYW1lc3BhY2UYASABKAkSIQoDcmVmGAIgASgLMhQubWluZGQuY29tbW9uLnYxLlJlZhINCgVsaW1pdBgDIAEoDRISCgpwYWdlX3Rva2VuGAQgASgJEhcKD2luY2x1ZGVfcmVjb3JkcxgFIAEoCBIpCgVhc19vZhgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGwoTaW5jbHVkZV9pbnZhbGlkYXRlZBgHIAEoCCKcAQoTTGlzdERlcml2ZWRSZXNwb25zZRIQCghub2RlX2lkcxgBIAMoCRIQCghlZGdlX2lkcxgCIAMoCRIjCgVub2RlcxgDIAMoCzIULm1pbmRkLmdyYXBoLnYxLk5vZGUSIwoFZWRnZXMYBCADKAsyFC5taW5kZC5ncmFwaC52MS5FZGdlEhcKD25leHRfcGFnZV90b2tlbhgFIAEoCSpfCglEaXJlY3Rpb24SGQoVRElSRUNUSU9OX1VOU1BFQ0lGSUVEEAASEQoNRElSRUNUSU9OX09VVBABEhAKDERJUkVDVElPTl9JThACEhIKDkRJUkVDVElPTl9CT1RIEAMykwUKBUdyYXBoElYKC1Vwc2VydE5vZGVzEiIubWluZGQuZ3JhcGgudjEuVXBzZXJ0Tm9kZXNSZXF1ZXN0GiMubWluZGQuZ3JhcGgudjEuVXBzZXJ0Tm9kZXNSZXNwb25zZRJWCgtVcHNlcnRFZGdlcxIiLm1pbmRkLmdyYXBoLnYxLlVwc2VydEVkZ2VzUmVxdWVzdBojLm1pbmRkLmdyYXBoLnYxLlVwc2VydEVkZ2VzUmVzcG9uc2USPwoHR2V0Tm9kZRIeLm1pbmRkLmdyYXBoLnYxLkdldE5vZGVSZXF1ZXN0GhQubWluZGQuZ3JhcGgudjEuTm9kZRJQCglOZWlnaGJvcnMSIC5taW5kZC5ncmFwaC52MS5OZWlnaGJvcnNSZXF1ZXN0GiEubWluZGQuZ3JhcGgudjEuTmVpZ2hib3JzUmVzcG9uc2USRQoIVHJhdmVyc2USHy5taW5kZC5ncmFwaC52MS5UcmF2ZXJzZVJlcXVlc3QaGC5taW5kZC5ncmFwaC52MS5TdWJncmFwaBJWCgtMaXN0RGVyaXZlZBIiLm1pbmRkLmdyYXBoLnYxLkxpc3REZXJpdmVkUmVxdWVzdBojLm1pbmRkLmdyYXBoLnYxLkxpc3REZXJpdmVkUmVzcG9uc2USUwoKRGVsZXRlTm9kZRIhLm1pbmRkLmdyYXBoLnYxLkRlbGV0ZU5vZGVSZXF1ZXN0GiIubWluZGQuZ3JhcGgudjEuRGVsZXRlTm9kZVJlc3BvbnNlElMKCkRlbGV0ZUVkZ2USIS5taW5kZC5ncmFwaC52MS5EZWxldGVFZGdlUmVxdWVzdBoiLm1pbmRkLmdyYXBoLnYxLkRlbGV0ZUVkZ2VSZXNwb25zZUI7WjlnaXRodWIuY29tL3ZpYmVkLXByb2plY3QvbWluZEQvZ2VuL21pbmRkL2dyYXBoL3YxO2dyYXBodjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_mindd_common_v1_common]);
 
 /**
  * @generated from message mindd.graph.v1.Node
@@ -43,6 +45,17 @@ export type Node = Message<"mindd.graph.v1.Node"> & {
    * @generated from field: google.protobuf.Timestamp created_at = 4;
    */
   createdAt?: Timestamp | undefined;
+
+  /**
+   * Tags 5 to 10 are left free for payload, validity, versioning and access
+   * labels.
+   * derived_from: what this node was derived from. At most 16. Not stored yet:
+   * a server that does not implement it rejects an upsert that sets it with
+   * Unimplemented.
+   *
+   * @generated from field: repeated mindd.common.v1.Ref derived_from = 11;
+   */
+  derivedFrom: Ref[];
 };
 
 /**
@@ -108,6 +121,14 @@ export type Edge = Message<"mindd.graph.v1.Edge"> & {
    * @generated from field: google.protobuf.Timestamp valid_to = 8;
    */
   validTo?: Timestamp | undefined;
+
+  /**
+   * Tag 9 is left free for access labels.
+   * derived_from: as on Node.
+   *
+   * @generated from field: repeated mindd.common.v1.Ref derived_from = 10;
+   */
+  derivedFrom: Ref[];
 };
 
 /**
@@ -456,6 +477,107 @@ export const DeleteEdgeResponseSchema: GenMessage<DeleteEdgeResponse> = /*@__PUR
   messageDesc(file_mindd_graph_v1_graph, 14);
 
 /**
+ * @generated from message mindd.graph.v1.ListDerivedRequest
+ */
+export type ListDerivedRequest = Message<"mindd.graph.v1.ListDerivedRequest"> & {
+  /**
+   * @generated from field: string namespace = 1;
+   */
+  namespace: string;
+
+  /**
+   * Matched on block, namespace and id. version and fragment are ignored.
+   *
+   * @generated from field: mindd.common.v1.Ref ref = 2;
+   */
+  ref?: Ref | undefined;
+
+  /**
+   * Bounds nodes and edges together. 0 = server default. Hard-capped
+   * server-side.
+   *
+   * @generated from field: uint32 limit = 3;
+   */
+  limit: number;
+
+  /**
+   * next_page_token of the previous response; empty for the first page.
+   *
+   * @generated from field: string page_token = 4;
+   */
+  pageToken: string;
+
+  /**
+   * Also return the nodes and edges, not only their ids.
+   *
+   * @generated from field: bool include_records = 5;
+   */
+  includeRecords: boolean;
+
+  /**
+   * Evaluate edge validity at this instant instead of now.
+   *
+   * @generated from field: google.protobuf.Timestamp as_of = 6;
+   */
+  asOf?: Timestamp | undefined;
+
+  /**
+   * Also return edges that are not valid at that instant.
+   *
+   * @generated from field: bool include_invalidated = 7;
+   */
+  includeInvalidated: boolean;
+};
+
+/**
+ * Describes the message mindd.graph.v1.ListDerivedRequest.
+ * Use `create(ListDerivedRequestSchema)` to create a new message.
+ */
+export const ListDerivedRequestSchema: GenMessage<ListDerivedRequest> = /*@__PURE__*/
+  messageDesc(file_mindd_graph_v1_graph, 15);
+
+/**
+ * @generated from message mindd.graph.v1.ListDerivedResponse
+ */
+export type ListDerivedResponse = Message<"mindd.graph.v1.ListDerivedResponse"> & {
+  /**
+   * @generated from field: repeated string node_ids = 1;
+   */
+  nodeIds: string[];
+
+  /**
+   * @generated from field: repeated string edge_ids = 2;
+   */
+  edgeIds: string[];
+
+  /**
+   * Set when include_records is; aligned with the ids.
+   *
+   * @generated from field: repeated mindd.graph.v1.Node nodes = 3;
+   */
+  nodes: Node[];
+
+  /**
+   * @generated from field: repeated mindd.graph.v1.Edge edges = 4;
+   */
+  edges: Edge[];
+
+  /**
+   * Empty when there are no more results.
+   *
+   * @generated from field: string next_page_token = 5;
+   */
+  nextPageToken: string;
+};
+
+/**
+ * Describes the message mindd.graph.v1.ListDerivedResponse.
+ * Use `create(ListDerivedResponseSchema)` to create a new message.
+ */
+export const ListDerivedResponseSchema: GenMessage<ListDerivedResponse> = /*@__PURE__*/
+  messageDesc(file_mindd_graph_v1_graph, 16);
+
+/**
  * Direction of edges to follow in a read. Unspecified is treated as BOTH.
  *
  * @generated from enum mindd.graph.v1.Direction
@@ -546,6 +668,17 @@ export const Graph: GenService<{
     methodKind: "unary";
     input: typeof TraverseRequestSchema;
     output: typeof SubgraphSchema;
+  },
+  /**
+   * ListDerived returns the nodes and edges whose derived_from names a
+   * reference. It needs the graph.query op.
+   *
+   * @generated from rpc mindd.graph.v1.Graph.ListDerived
+   */
+  listDerived: {
+    methodKind: "unary";
+    input: typeof ListDerivedRequestSchema;
+    output: typeof ListDerivedResponseSchema;
   },
   /**
    * Deletes.

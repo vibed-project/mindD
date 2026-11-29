@@ -13,6 +13,7 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
 
+	commonv1 "github.com/vibed-project/mindD/gen/mindd/common/v1"
 	graphv1 "github.com/vibed-project/mindD/gen/mindd/graph/v1"
 	"github.com/vibed-project/mindD/internal/auth"
 	"github.com/vibed-project/mindD/internal/graph"
@@ -142,3 +143,28 @@ func TestGraph_AuthDenied(t *testing.T) {
 }
 
 func id(i int) string { return "n" + string(rune('0'+i)) }
+
+// derived_from is declared on the wire but not stored yet, so an upsert that
+// sets it is refused as a whole rather than losing the lineage.
+func TestGraph_UnstoredLineageIsRefused(t *testing.T) {
+	c := newTestServer(t, fullScope())
+	ctx := context.Background()
+	ref := []*commonv1.Ref{{Block: "artifact", Namespace: "blobs", Id: "a"}}
+
+	_, err := c.UpsertNodes(ctx, &graphv1.UpsertNodesRequest{Namespace: "knowledge", Nodes: []*graphv1.Node{
+		{Id: "plain"}, {Id: "derived", DerivedFrom: ref},
+	}})
+	assert.Equal(t, codes.Unimplemented, status.Code(err), "%v", err)
+	_, err = c.GetNode(ctx, &graphv1.GetNodeRequest{Namespace: "knowledge", Id: "plain"})
+	assert.Equal(t, codes.NotFound, status.Code(err), "the valid node must not be written either")
+
+	_, err = c.UpsertNodes(ctx, &graphv1.UpsertNodesRequest{Namespace: "knowledge", Nodes: []*graphv1.Node{{Id: "a"}, {Id: "b"}}})
+	require.NoError(t, err)
+	_, err = c.UpsertEdges(ctx, &graphv1.UpsertEdgesRequest{Namespace: "knowledge", Edges: []*graphv1.Edge{
+		{Id: "e", Type: "T", From: "a", To: "b", DerivedFrom: ref},
+	}})
+	assert.Equal(t, codes.Unimplemented, status.Code(err), "%v", err)
+	got, err := c.Neighbors(ctx, &graphv1.NeighborsRequest{Namespace: "knowledge", NodeId: "a"})
+	require.NoError(t, err)
+	assert.Empty(t, got.GetEdges())
+}
