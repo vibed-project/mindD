@@ -24,7 +24,7 @@ jobs:
         run: go test -race -count=1 ./...
 
   integration:
-    name: integration (postgres, minio)
+    name: integration (postgres, s3)
     runs-on: ubuntu-latest
     # Every production driver -- postgres for kv/episodic/semantic/graph/lease
     # and s3 for artifact -- lives behind the `integration` build tag, so the

@@ -136,7 +136,7 @@ backends:
   # - name: blob-s3
   #   driver: s3
   #   options:
-  #     endpoint: localhost:9000           # MinIO; "s3.amazonaws.com" for AWS
+  #     endpoint: localhost:8333           # SeaweedFS (compose); "s3.amazonaws.com" for AWS
   #     bucket: mindd
   #     use_ssl: false
   #     access_key_env: MINDD_S3_ACCESS_KEY
