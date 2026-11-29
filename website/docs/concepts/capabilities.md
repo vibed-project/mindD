@@ -47,8 +47,10 @@ mindctl token issue \
 - `--ns` accepts comma-separated **glob** patterns. A trailing `*` matches any
   suffix: `kv/tool-*` covers `kv/tool-cache`, `kv/tool-results`, and so on.
   `*` alone matches every namespace.
-- `--ops` accepts either the dotted form (`kv.put`) or a verb-only form
-  (`put`). `*` allows all ops.
+- `--ops` accepts the dotted form (`kv.put`), a block wildcard (`kv.*`, every
+  op in that block) or a verb-only form (`put`). `*` allows all ops. Quote
+  wildcards so the shell does not expand them. These forms apply to tokens;
+  [policy rules](./policy.md) do not accept block wildcards.
 
 Note that the default `--ops get,put,delete,scan` is verb-only, and that
 `mindctl` itself has no `kv delete` or `kv scan` command. The default exists for
@@ -64,6 +66,19 @@ Mint fully-qualified ops (`lease.inspect`, not `inspect`) until this is
 tightened. Tracked as a known limitation for v0.1.0; see
 [Security](../security.md).
 :::
+
+## Ops that need a qualified grant
+
+A verb-only grant never matches the ops below, so a token minted with
+`get,scan` before they existed does not gain them. Grant the dotted form, the
+block wildcard or `*`.
+
+| Op | Guards |
+|---|---|
+| `semantic.get` | reading semantic records by id. Reserved: no RPC uses it yet |
+| `semantic.scan` | enumerating a semantic namespace. Reserved: no RPC uses it yet |
+
+Ops added in later releases follow the same rule.
 
 ## Op names
 
