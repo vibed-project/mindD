@@ -30,7 +30,7 @@ that known keypair. Keep the private half outside the cluster.
 # values.example.yaml
 image:
   repository: ghcr.io/your-org/mindd
-  tag: v0.1.0
+  tag: v0.2.0
 
 # Postgres-backed kv namespace via injected DSN.
 env:
