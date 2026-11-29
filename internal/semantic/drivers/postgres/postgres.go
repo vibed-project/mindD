@@ -58,6 +58,21 @@ var safeNamespace = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,63}$`)
 // without any injection surface.
 var safeTextSearch = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
 
+// TableName returns the table, as Postgres knows it, that holds a namespace's
+// records. Different namespace names can give the same table: hyphens become
+// underscores, Postgres ignores case in an unquoted name and cuts it at 63
+// bytes. Whoever configures several namespaces on one database must check that
+// their tables differ.
+func TableName(namespace string) string {
+	return catalogName(tableIdentifier(namespace))
+}
+
+// tableIdentifier is the table name as the driver writes it in SQL.
+func tableIdentifier(namespace string) string {
+	// Underscores rather than hyphens, for SQL safety.
+	return "semantic_" + strings.ReplaceAll(namespace, "-", "_")
+}
+
 // New opens a connection pool, ensures the pgvector extension is loaded and
 // the namespace's table exists, and returns a Driver. Caller must Close().
 func New(ctx context.Context, opts Options) (*Driver, error) {
@@ -94,8 +109,7 @@ func New(ctx context.Context, opts Options) (*Driver, error) {
 		return nil, fmt.Errorf("semantic/postgres: ping: %w", err)
 	}
 
-	// Use underscores rather than hyphens in identifiers for SQL safety.
-	tableName := "semantic_" + strings.ReplaceAll(opts.Namespace, "-", "_")
+	tableName := tableIdentifier(opts.Namespace)
 
 	if !opts.SkipMigrations {
 		if err := ensureSchema(ctx, pool, tableName, opts.Dimensions, textSearch); err != nil {

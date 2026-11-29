@@ -54,6 +54,13 @@ minor versions.
 
 ### Fixed
 
+- `mindd` refuses to start when two semantic namespaces on one Postgres
+  database would use the same table. The table name is `semantic_<namespace>`
+  with `-` turned into `_`, matched without regard to case and cut at 63 bytes,
+  so for example `team-a` and `team_a` shared one table, and each namespace
+  could read and change the other's records. **If startup now fails for this,
+  that table holds the records of both.** Renaming a namespace does not
+  separate them.
 - The semantic Postgres driver now creates every index for long namespace
   names. Index names were built from the table name, which Postgres cuts at 63
   bytes, so from 52 characters of namespace some indexes were silently
