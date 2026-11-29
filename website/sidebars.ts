@@ -58,6 +58,7 @@ const sidebars: SidebarsConfig = {
       items: [
         'clients/python',
         'clients/typescript',
+        'clients/go',
         'clients/http-gateway',
         'clients/grpc',
         'clients/mcp',

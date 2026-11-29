@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/tls"
 	"flag"
 	"fmt"
 	"os"
@@ -11,13 +10,9 @@ import (
 	"syscall"
 	"time"
 
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials"
-	"google.golang.org/grpc/credentials/insecure"
-	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/types/known/durationpb"
 
-	"github.com/vibed-project/mindD/internal/interceptor"
+	"github.com/vibed-project/mindD/pkg/client"
 
 	adminv1 "github.com/vibed-project/mindD/gen/mindd/admin/v1"
 	episodicv1 "github.com/vibed-project/mindD/gen/mindd/episodic/v1"
@@ -29,40 +24,25 @@ import (
 // connFlags adds the connection flags every data-plane verb shares and returns
 // accessors evaluated after fs.Parse. Defaults come from the environment so the
 // common case (`mindctl kv get ns key`) needs no flags.
-func connFlags(fs *flag.FlagSet) func() (*grpc.ClientConn, error) {
+func connFlags(fs *flag.FlagSet) func() (*client.Client, error) {
 	addr := fs.String("addr", envOr("MINDD_ADDR", "127.0.0.1:7777"), "server address host:port")
 	token := fs.String("token", os.Getenv("MINDD_TOKEN"), "capability token (defaults to $MINDD_TOKEN)")
 	useTLS := fs.Bool("tls", false, "dial over TLS")
-	return func() (*grpc.ClientConn, error) {
+	return func() (*client.Client, error) {
 		if *token == "" {
 			return nil, fmt.Errorf("no token: pass --token or set $MINDD_TOKEN")
 		}
-		creds := insecure.NewCredentials()
-		if *useTLS {
-			creds = credentials.NewTLS(&tls.Config{MinVersion: tls.VersionTLS12})
-		}
-		return grpc.NewClient(*addr,
-			grpc.WithTransportCredentials(creds),
-			grpc.WithUnaryInterceptor(capUnary(*token)),
-			grpc.WithStreamInterceptor(capStream(*token)),
-		)
+		return dialServer(*addr, *token, *useTLS)
 	}
 }
 
-func capUnary(token string) grpc.UnaryClientInterceptor {
-	return func(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn, invoker grpc.UnaryInvoker, opts ...grpc.CallOption) error {
-		return invoker(withCap(ctx, token), method, req, reply, cc, opts...)
+// dialServer is the one way mindctl dials, for its verbs and the MCP server.
+func dialServer(addr, token string, useTLS bool) (*client.Client, error) {
+	transport := client.WithInsecure()
+	if useTLS {
+		transport = client.WithTLS(nil)
 	}
-}
-
-func capStream(token string) grpc.StreamClientInterceptor {
-	return func(ctx context.Context, desc *grpc.StreamDesc, cc *grpc.ClientConn, method string, streamer grpc.Streamer, opts ...grpc.CallOption) (grpc.ClientStream, error) {
-		return streamer(withCap(ctx, token), desc, cc, method, opts...)
-	}
-}
-
-func withCap(ctx context.Context, token string) context.Context {
-	return metadata.AppendToOutgoingContext(ctx, interceptor.CapabilityHeader, "Bearer "+token)
+	return client.Dial(context.Background(), addr, transport, client.WithToken(token))
 }
 
 func envOr(key, def string) string {
@@ -106,14 +86,14 @@ func cmdKV(args []string) int {
 			fmt.Fprintln(os.Stderr, "usage: mindctl kv get <namespace> <key>")
 			return 2
 		}
-		conn, err := dial()
+		c, err := dial()
 		if err != nil {
 			return fail(err)
 		}
-		defer func() { _ = conn.Close() }()
+		defer func() { _ = c.Close() }()
 		ctx, cancel := ctxWithTimeout()
 		defer cancel()
-		resp, err := kvv1.NewKVClient(conn).Get(ctx, &kvv1.GetRequest{Namespace: fs.Arg(0), Key: fs.Arg(1)})
+		resp, err := c.KV().Get(ctx, &kvv1.GetRequest{Namespace: fs.Arg(0), Key: fs.Arg(1)})
 		if err != nil {
 			return fail(err)
 		}
@@ -135,18 +115,18 @@ func cmdKV(args []string) int {
 			fmt.Fprintln(os.Stderr, "usage: mindctl kv put <namespace> <key> <value> [--ttl 5m]")
 			return 2
 		}
-		conn, err := dial()
+		c, err := dial()
 		if err != nil {
 			return fail(err)
 		}
-		defer func() { _ = conn.Close() }()
+		defer func() { _ = c.Close() }()
 		ctx, cancel := ctxWithTimeout()
 		defer cancel()
 		req := &kvv1.PutRequest{Namespace: fs.Arg(0), Key: fs.Arg(1), Value: []byte(fs.Arg(2))}
 		if *ttl > 0 {
 			req.Ttl = durationpb.New(*ttl)
 		}
-		resp, err := kvv1.NewKVClient(conn).Put(ctx, req)
+		resp, err := c.KV().Put(ctx, req)
 		if err != nil {
 			return fail(err)
 		}
@@ -174,14 +154,14 @@ func cmdSemantic(args []string) int {
 		fmt.Fprintln(os.Stderr, "usage: mindctl semantic search <namespace> <query> [--top-k 10] [--filter k=v,...]")
 		return 2
 	}
-	conn, err := dial()
+	c, err := dial()
 	if err != nil {
 		return fail(err)
 	}
-	defer func() { _ = conn.Close() }()
+	defer func() { _ = c.Close() }()
 	ctx, cancel := ctxWithTimeout()
 	defer cancel()
-	resp, err := semanticv1.NewSemanticClient(conn).Search(ctx, &semanticv1.SearchRequest{
+	resp, err := c.Semantic().Search(ctx, &semanticv1.SearchRequest{
 		Namespace: fs.Arg(0), QueryText: fs.Arg(1), TopK: uint32(*topK), Filter: parseKV(*filter),
 	})
 	if err != nil {
@@ -209,15 +189,15 @@ func cmdEpisodic(args []string) int {
 		fmt.Fprintln(os.Stderr, "usage: mindctl episodic tail <namespace> [--historical] [--after-cursor N]")
 		return 2
 	}
-	conn, err := dial()
+	c, err := dial()
 	if err != nil {
 		return fail(err)
 	}
-	defer func() { _ = conn.Close() }()
+	defer func() { _ = c.Close() }()
 	// Tail is a live stream; run until interrupted.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	stream, err := episodicv1.NewEpisodicClient(conn).Tail(ctx, &episodicv1.TailRequest{
+	stream, err := c.Episodic().Tail(ctx, &episodicv1.TailRequest{
 		Namespace: fs.Arg(0), IncludeHistorical: *historical, AfterCursor: *after,
 	})
 	if err != nil {
@@ -253,14 +233,14 @@ func cmdGraph(args []string) int {
 		fmt.Fprintln(os.Stderr, "usage: mindctl graph neighbors <namespace> <node-id> [--limit N] [--edge-types a,b]")
 		return 2
 	}
-	conn, err := dial()
+	c, err := dial()
 	if err != nil {
 		return fail(err)
 	}
-	defer func() { _ = conn.Close() }()
+	defer func() { _ = c.Close() }()
 	ctx, cancel := ctxWithTimeout()
 	defer cancel()
-	resp, err := graphv1.NewGraphClient(conn).Neighbors(ctx, &graphv1.NeighborsRequest{
+	resp, err := c.Graph().Neighbors(ctx, &graphv1.NeighborsRequest{
 		Namespace: fs.Arg(0), NodeId: fs.Arg(1), Limit: uint32(*limit), EdgeTypes: splitCSV(*edgeTypes),
 	})
 	if err != nil {
@@ -285,14 +265,14 @@ func cmdNS(args []string) int {
 	if err := parseArgs(fs, args[1:]); err != nil {
 		return 2
 	}
-	conn, err := dial()
+	c, err := dial()
 	if err != nil {
 		return fail(err)
 	}
-	defer func() { _ = conn.Close() }()
+	defer func() { _ = c.Close() }()
 	ctx, cancel := ctxWithTimeout()
 	defer cancel()
-	resp, err := adminv1.NewAdminClient(conn).ListNamespaces(ctx, &adminv1.ListNamespacesRequest{})
+	resp, err := c.Admin().ListNamespaces(ctx, &adminv1.ListNamespacesRequest{})
 	if err != nil {
 		return fail(err)
 	}

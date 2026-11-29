@@ -58,6 +58,13 @@ func HasPolicyMapping(fullMethod string) bool {
 	return ok
 }
 
+// MethodWrites reports whether policy treats the method as a write. mapped is
+// false for a method without a policy mapping.
+func MethodWrites(fullMethod string) (write, mapped bool) {
+	m, ok := methodToOp[fullMethod]
+	return m.write, ok
+}
+
 // MappedMethods returns the fully-qualified gRPC methods that the policy
 // interceptors evaluate, in no particular order.
 func MappedMethods() []string {
