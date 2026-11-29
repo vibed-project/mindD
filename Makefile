@@ -1,7 +1,7 @@
 SHELL := /usr/bin/env bash
 
-# Put $(go env GOPATH)/bin on PATH so buf can find protoc-gen-go and
-# protoc-gen-go-grpc without a `go install` PATH dance.
+# Put $(go env GOPATH)/bin on PATH so a buf installed with `go install` is
+# found. The code generators themselves are pinned in the buf.gen*.yaml files.
 GOBIN          := $(shell go env GOPATH)/bin
 export PATH    := $(GOBIN):$(PATH)
 

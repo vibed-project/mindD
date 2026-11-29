@@ -72,9 +72,9 @@ What's not in yet: bidi-streaming RPCs. See the Known limitations section of
 
 ```bash
 # 1. install codegen toolchain (one-time)
-brew install bufbuild/buf/buf grpcurl
-go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
-go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest
+# The Go code generators are pinned in buf.gen.yaml and need no install.
+go install github.com/bufbuild/buf/cmd/buf@v1.75.0
+brew install grpcurl
 
 # 2. build
 make proto
