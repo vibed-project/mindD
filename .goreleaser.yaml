@@ -69,6 +69,16 @@ archives:
 checksum:
   name_template: checksums.txt
 
+# Keyless Sigstore signature over checksums.txt, which covers every archive.
+# The bundle holds the signature, the Fulcio certificate (naming the release
+# workflow at this tag) and the Rekor transparency-log entry.
+signs:
+  - cmd: cosign
+    artifacts: checksum
+    signature: "${artifact}.sigstore.json"
+    args: ["sign-blob", "--yes", "--bundle=${signature}", "${artifact}"]
+    output: true
+
 snapshot:
   version_template: "{{ incpatch .Version }}-snapshot"
 
@@ -121,8 +131,21 @@ release:
   footer: |
     ---
 
-    Verify a download against `checksums.txt`:
+    Verify that `checksums.txt` was signed by this repository's release
+    workflow, then check your download against it:
 
     ```
+    cosign verify-blob checksums.txt \
+      --bundle checksums.txt.sigstore.json \
+      --certificate-identity "https://github.com/vibed-project/mindD/.github/workflows/release.yml@refs/tags/{{ .Tag }}" \
+      --certificate-oidc-issuer https://token.actions.githubusercontent.com
     sha256sum -c checksums.txt --ignore-missing
+    ```
+
+    Verify the container image:
+
+    ```
+    cosign verify ghcr.io/vibed-project/mindd:{{ .Tag }} \
+      --certificate-identity "https://github.com/vibed-project/mindD/.github/workflows/release.yml@refs/tags/{{ .Tag }}" \
+      --certificate-oidc-issuer https://token.actions.githubusercontent.com
     ```
