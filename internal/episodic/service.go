@@ -10,6 +10,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/vibed-project/mindD/internal/auth"
+	"github.com/vibed-project/mindD/internal/lineage"
 
 	episodicv1 "github.com/vibed-project/mindD/gen/mindd/episodic/v1"
 )
@@ -59,19 +60,20 @@ func (s *Service) Append(ctx context.Context, req *episodicv1.AppendRequest) (*e
 	if err != nil {
 		return nil, err
 	}
-	// Refused rather than dropped, until the field is stored.
-	if len(req.GetDerivedFrom()) > 0 {
-		return nil, status.Error(codes.Unimplemented, "AppendRequest.derived_from is not implemented by this server")
+	derivedFrom, err := lineage.ListFromProto(req.GetDerivedFrom())
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "derived_from: %v", err)
 	}
 	ev, err := d.Append(ctx, ns, AppendOptions{
-		Type:       req.GetType(),
-		Payload:    req.GetPayload(),
-		Metadata:   req.GetMetadata(),
-		Role:       req.GetRole(),
-		SessionID:  req.GetSessionId(),
-		DedupKey:   req.GetDedupKey(),
-		Supersedes: req.GetSupersedes(),
-		Source:     req.GetSource(),
+		Type:        req.GetType(),
+		Payload:     req.GetPayload(),
+		Metadata:    req.GetMetadata(),
+		Role:        req.GetRole(),
+		SessionID:   req.GetSessionId(),
+		DedupKey:    req.GetDedupKey(),
+		Supersedes:  req.GetSupersedes(),
+		Source:      req.GetSource(),
+		DerivedFrom: derivedFrom,
 	})
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "append: %v", err)
@@ -163,16 +165,17 @@ func expireActionFromProto(a episodicv1.ExpireAction) (ExpireAction, bool) {
 
 func eventToProto(e Event) *episodicv1.Event {
 	out := &episodicv1.Event{
-		Id:         e.ID,
-		Cursor:     e.Cursor,
-		Timestamp:  timestamppb.New(e.Timestamp),
-		Type:       e.Type,
-		Payload:    e.Payload,
-		Metadata:   e.Metadata,
-		Role:       e.Role,
-		SessionId:  e.SessionID,
-		Supersedes: e.Supersedes,
-		Source:     e.Source,
+		Id:          e.ID,
+		Cursor:      e.Cursor,
+		Timestamp:   timestamppb.New(e.Timestamp),
+		Type:        e.Type,
+		Payload:     e.Payload,
+		Metadata:    e.Metadata,
+		Role:        e.Role,
+		SessionId:   e.SessionID,
+		Supersedes:  e.Supersedes,
+		Source:      e.Source,
+		DerivedFrom: lineage.ListToProto(e.DerivedFrom),
 	}
 	if !e.DeletedAt.IsZero() {
 		out.DeletedAt = timestamppb.New(e.DeletedAt)

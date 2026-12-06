@@ -9,6 +9,27 @@ minor versions.
 
 ## [Unreleased]
 
+### Added
+
+- Episodic events and artifacts store `derived_from`: every driver (memory,
+  Postgres, fs, S3) saves it on `Append` / `Put` and returns it on every read.
+  Up to 16 references, validated like the other blocks; a malformed one is
+  `InvalidArgument`. See [Lineage](website/docs/concepts/lineage.md).
+  Reverse lookup for these two blocks is not available yet.
+- The Postgres episodic driver adds a `derived_from jsonb NOT NULL DEFAULT '[]'`
+  column (migration 6). Existing events read as having no references, and a
+  server on 0.2.0 ignores the column if you roll back.
+
+### Changed
+
+- A request that sets `derived_from` on an episodic `Append` or an artifact
+  `Put` is stored, not refused with `Unimplemented`. A server on 0.2.0 or
+  earlier still refuses it, so clients that need the field should check the
+  server version.
+- The S3 artifact driver keeps `derived_from` in the object's user metadata and
+  refuses (`InvalidArgument`) a list whose encoding exceeds 1280 bytes, since S3
+  allows 2 KiB of user metadata per object in total.
+
 ## [0.2.0] - 2026-11-29
 
 Semantic documents and lineage, a Go client, and security fixes. **Everyone on

@@ -19,9 +19,18 @@ message Ref {
 }
 ```
 
-Semantic records and graph nodes and edges carry `repeated Ref derived_from`.
-The wire format also has the field on episodic events and artifacts, where it
-is not stored yet: a request that sets it is refused with `Unimplemented`.
+Semantic records, graph nodes and edges, episodic events and artifacts all
+carry `repeated Ref derived_from`. Reverse lookup (`ListDerived`) exists for
+semantic records and the graph; episodic events and artifacts store and return
+their references, but you cannot yet ask which of them came from a source.
+
+An event's references are fixed when it is appended; replaying an `Append` with
+the same `dedup_key` returns the stored event with its original list. An
+artifact's references are replaced when you `Put` the id again, so send them
+again if they still hold. On the `s3` driver they live in the object's user
+metadata, which S3 caps at 2 KiB for everything together; a list that would
+not fit (about eleven references with UUID-sized ids) is refused with
+`InvalidArgument` and nothing is stored. The other drivers have no such limit.
 
 ## What the sidecar does with a reference
 

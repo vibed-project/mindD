@@ -73,9 +73,11 @@ export type PutInit = Message<"mindd.artifact.v1.PutInit"> & {
 
   /**
    * Tag 5 is left free for access labels.
-   * derived_from: what this artifact was derived from. At most 16. Not stored
-   * yet: a server that does not implement it rejects a Put that sets it with
-   * Unimplemented.
+   * derived_from: what this artifact was derived from. At most 16; a malformed
+   * reference is InvalidArgument. Putting an id again replaces the references
+   * with the new ones. The S3 driver holds them in the object's user metadata,
+   * so it refuses (InvalidArgument) references whose encoding exceeds 1280
+   * bytes: roughly eleven references whose ids are UUID-sized.
    *
    * @generated from field: repeated mindd.common.v1.Ref derived_from = 6;
    */

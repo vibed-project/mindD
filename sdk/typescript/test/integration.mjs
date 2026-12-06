@@ -102,6 +102,13 @@ test("lineage: derivedFrom and listDerived in semantic and graph", async () => {
   const graph = await m.graph.listDerived("knowledge", source);
   assert.deepEqual(graph.nodeIds, [`${run}-n`]);
   assert.deepEqual(graph.edgeIds, []);
+  // Episodic events and artifacts store the references and return them.
+  const ev = await m.episodic.append("events", "summary", { derivedFrom: [part] });
+  assert.equal(ev.derivedFrom[0].fragment, "page=1");
+  await m.artifact.put("blobs", enc.encode("x"), { id: `derived-${run}`, derivedFrom: [part] });
+  const stat = await m.artifact.stat("blobs", `derived-${run}`);
+  assert.equal(stat.meta.derivedFrom[0].id, run);
+  await m.artifact.delete("blobs", `derived-${run}`);
 });
 
 test("artifact: put / get / stat (client-stream + server-stream)", async () => {
