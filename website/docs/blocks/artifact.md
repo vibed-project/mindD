@@ -58,10 +58,13 @@ resume cursor (the last id from the previous page), and a `limit`.
 | `fs` | Local filesystem with `<base>/<ns>/<2-char-shard>/<id>` layout and atomic temp-file-then-rename writes. Metadata in a sibling `.json`. |
 | `s3` | Uses the minio-go client library. Works against any S3-compatible store (for example AWS S3, Cloudflare R2, SeaweedFS or Garage). Per-object metadata in `x-amz-meta-*` headers. |
 
-The service supports an optional `metaPatcher` interface so the FS and
-memory drivers persist the post-stream SHA-256 + size into their metadata
-record. S3 doesn't implement it today; a future slice can do a
-`CopyObject` self-copy with updated user-metadata to close that gap.
+The service computes the SHA-256 while the bytes stream through, so a driver
+learns it only after the upload. Every driver implements the optional
+`metaPatcher` hook that records it. On `s3` that is a `CopyObject` of the object
+onto itself with the metadata replaced, conditional on the object being the one
+just written. One copy handles objects up to 5 GiB; a larger object keeps an
+empty digest in `Stat` and `List`, though the `Put` response still carries it.
+Objects written by 0.2.0 or earlier also have no stored digest.
 
 ## Configuration
 

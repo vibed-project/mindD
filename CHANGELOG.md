@@ -48,6 +48,14 @@ upgrade.**
   column (migration 6). Existing events read as having no references, and a
   server on 0.2.0 ignores the column if you roll back.
 
+### Fixed
+
+- The S3 artifact driver now stores the SHA-256: `Stat` and `List` report the
+  digest, where they returned an empty one before. The service records it with
+  a conditional self-copy of the object once the upload finishes. Objects
+  larger than 5 GiB (the limit of one copy) and objects written by 0.2.0 or
+  earlier still report none; the `Put` response always carried it.
+
 ### Changed
 
 - A request that sets `derived_from` on an episodic `Append` or an artifact
