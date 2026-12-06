@@ -179,9 +179,9 @@ export type AppendRequest = Message<"mindd.episodic.v1.AppendRequest"> & {
 
   /**
    * Tag 10 is left free for access labels.
-   * derived_from: stored on the event (see Event.derived_from). Not stored yet:
-   * a server that does not implement it rejects an Append that sets it with
-   * Unimplemented.
+   * derived_from: stored on the event (see Event.derived_from), at most 16.
+   * A malformed reference is InvalidArgument. An Append replayed by dedup_key
+   * returns the stored event with its original references.
    *
    * @generated from field: repeated mindd.common.v1.Ref derived_from = 11;
    */

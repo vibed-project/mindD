@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"github.com/vibed-project/mindD/internal/lineage"
 )
 
 // Event is the canonical in-memory representation of an episodic record.
@@ -24,6 +26,9 @@ type Event struct {
 	// provenance handle stored and returned verbatim (U2).
 	Supersedes []string
 	Source     string
+	// DerivedFrom names what this event was derived from. Stored and returned
+	// as given; never followed. Immutable once appended.
+	DerivedFrom []lineage.Ref
 	// DeletedAt is the soft-delete tombstone; a zero value means the event is
 	// live. A tombstoned event is retained (the log stays append-only) and only
 	// returned by Range when IncludeDeleted is set. Set by a superseding Append
@@ -48,6 +53,9 @@ type AppendOptions struct {
 	// and already-tombstoned ids are ignored. Source is stored on the event.
 	Supersedes []string
 	Source     string
+	// DerivedFrom is validated by the service (at most lineage.MaxRefs).
+	// A deduplicated Append keeps the stored event's references.
+	DerivedFrom []lineage.Ref
 }
 
 // RangeOptions narrows a Range scan.

@@ -16,6 +16,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -23,7 +24,6 @@ import (
 
 	"github.com/vibed-project/mindD/internal/artifact"
 )
-
 
 // Options configures a Driver.
 type Options struct {
@@ -97,6 +97,7 @@ func (d *Driver) Put(_ context.Context, namespace string, header artifact.PutHea
 		SHA256:      header.SHA256,
 		Metadata:    cloneMeta(header.Metadata),
 		CreatedAt:   d.now().UTC(),
+		DerivedFrom: slices.Clone(header.DerivedFrom),
 	}
 	if err := writeMeta(metaPath, meta); err != nil {
 		_ = os.Remove(dataPath)

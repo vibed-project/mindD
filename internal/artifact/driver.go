@@ -5,10 +5,17 @@ import (
 	"errors"
 	"io"
 	"time"
+
+	"github.com/vibed-project/mindD/internal/lineage"
 )
 
 // ErrNotFound is returned when an artifact id is absent from a namespace.
 var ErrNotFound = errors.New("artifact: not found")
+
+// ErrDerivedFromTooLarge is returned by a driver that cannot hold the given
+// derived_from references, which the S3 driver cannot when they exceed what an
+// object's user metadata allows. Nothing is stored.
+var ErrDerivedFromTooLarge = errors.New("artifact: derived_from is too large for this driver")
 
 // Meta captures everything we know about a stored artifact except its bytes.
 type Meta struct {
@@ -18,6 +25,9 @@ type Meta struct {
 	SHA256      string
 	Metadata    map[string]string
 	CreatedAt   time.Time
+	// DerivedFrom names what the artifact was derived from. Stored and
+	// returned as given; never followed.
+	DerivedFrom []lineage.Ref
 }
 
 // PutHeader is the per-call metadata passed to Driver.Put.
@@ -30,6 +40,8 @@ type PutHeader struct {
 	// MUST trust these values rather than recompute.
 	SHA256 string
 	Size   uint64
+	// DerivedFrom is validated by the service (at most lineage.MaxRefs).
+	DerivedFrom []lineage.Ref
 }
 
 // GetOptions carries optional read parameters.

@@ -180,6 +180,8 @@ export interface EpisodicAppendOptions {
   supersedes?: string[];
   /** Opaque provenance handle stored on the event. */
   source?: string;
+  /** What the event was derived from (at most 16); fixed once appended. */
+  derivedFrom?: RefInput[];
 }
 
 export interface EpisodicRangeOptions {
@@ -231,6 +233,7 @@ class EpisodicClient {
       dedupKey: opts.dedupKey ?? "",
       supersedes: opts.supersedes ?? [],
       source: opts.source ?? "",
+      derivedFrom: opts.derivedFrom ?? [],
     });
     return resp.event!;
   }
@@ -483,6 +486,8 @@ export interface ArtifactPutOptions {
   id?: string;
   contentType?: string;
   metadata?: Record<string, string>;
+  /** What the artifact was made from (at most 16); a later put of the id replaces it. */
+  derivedFrom?: RefInput[];
 }
 
 export interface ArtifactGetOptions {
@@ -516,6 +521,7 @@ class ArtifactClient {
             id: opts.id ?? "",
             contentType: opts.contentType ?? "",
             metadata: opts.metadata,
+            derivedFrom: opts.derivedFrom ?? [],
           },
         },
       });

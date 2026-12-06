@@ -97,6 +97,12 @@ def test_lineage(client):
     assert chunks.records[0].derived_from[0].fragment == "page=1"
     nodes = client.graph.list_derived("knowledge", source)
     assert list(nodes.node_ids) == [f"{run}-n"] and not nodes.edge_ids
+    # Episodic events and artifacts store the references and return them.
+    ev = client.episodic.append("events", "summary", b"x", derived_from=[part])
+    assert ev.derived_from[0].fragment == "page=1"
+    client.artifact.put("blobs", b"x", id=f"derived-{run}", derived_from=[part])
+    assert client.artifact.stat("blobs", f"derived-{run}").meta.derived_from[0].id == f"src-{run}"
+    assert client.artifact.delete("blobs", f"derived-{run}")
 
 
 def test_artifact_roundtrip(client):

@@ -34,6 +34,12 @@ message carries `PutChunk` bytes. The service streams those bytes through
 a `TeeReader → sha256` so the response carries the **server-computed
 SHA-256** and **byte count** of the upload.
 
+`PutInit` may also carry `derived_from`, up to 16 [lineage](../concepts/lineage.md)
+references naming what the artifact was made from. They come back in `ArtifactMeta`
+on `Stat`, `Get` and `List`, and a later `Put` of the same id replaces them. The
+`s3` driver holds them in object metadata and refuses a list too large for it;
+see [Lineage](../concepts/lineage.md).
+
 `Get` is **server-streaming**: the first message carries `GetHeader`
 (metadata); every subsequent message carries `GetChunk` data. Range reads
 via `offset` / `length` work on every driver.

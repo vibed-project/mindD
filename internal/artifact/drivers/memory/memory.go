@@ -9,6 +9,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"io"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -66,6 +67,7 @@ func (d *Driver) Put(_ context.Context, namespace string, header artifact.PutHea
 		SHA256:      header.SHA256,
 		Metadata:    cloneMeta(header.Metadata),
 		CreatedAt:   d.now().UTC(),
+		DerivedFrom: slices.Clone(header.DerivedFrom),
 	}
 
 	d.mu.Lock()

@@ -113,9 +113,11 @@ type PutInit struct {
 	ContentType string            `protobuf:"bytes,3,opt,name=content_type,json=contentType,proto3" json:"content_type,omitempty"`
 	Metadata    map[string]string `protobuf:"bytes,4,rep,name=metadata,proto3" json:"metadata,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// Tag 5 is left free for access labels.
-	// derived_from: what this artifact was derived from. At most 16. Not stored
-	// yet: a server that does not implement it rejects a Put that sets it with
-	// Unimplemented.
+	// derived_from: what this artifact was derived from. At most 16; a malformed
+	// reference is InvalidArgument. Putting an id again replaces the references
+	// with the new ones. The S3 driver holds them in the object's user metadata,
+	// so it refuses (InvalidArgument) references whose encoding exceeds 1280
+	// bytes: roughly eleven references whose ids are UUID-sized.
 	DerivedFrom   []*v1.Ref `protobuf:"bytes,6,rep,name=derived_from,json=derivedFrom,proto3" json:"derived_from,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

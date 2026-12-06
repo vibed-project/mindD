@@ -10,6 +10,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -148,16 +149,17 @@ func (d *Driver) Append(_ context.Context, namespace string, opts episodic.Appen
 	now := d.now().UTC()
 	s.lastCursor++
 	ev := episodic.Event{
-		ID:         d.newID(),
-		Cursor:     s.lastCursor,
-		Timestamp:  now,
-		Type:       opts.Type,
-		Payload:    cloneBytes(opts.Payload),
-		Metadata:   cloneMeta(opts.Metadata),
-		Role:       opts.Role,
-		SessionID:  opts.SessionID,
-		Supersedes: cloneStrings(opts.Supersedes),
-		Source:     opts.Source,
+		ID:          d.newID(),
+		Cursor:      s.lastCursor,
+		Timestamp:   now,
+		Type:        opts.Type,
+		Payload:     cloneBytes(opts.Payload),
+		Metadata:    cloneMeta(opts.Metadata),
+		Role:        opts.Role,
+		SessionID:   opts.SessionID,
+		Supersedes:  cloneStrings(opts.Supersedes),
+		Source:      opts.Source,
+		DerivedFrom: slices.Clone(opts.DerivedFrom),
 	}
 	s.events = append(s.events, ev)
 	idx := len(s.events) - 1
