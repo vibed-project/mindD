@@ -133,6 +133,8 @@ type Recorder interface {
 	Item(source string, outcome Outcome)
 	Bytes(source string, n int64)
 	Step(source, step string, d time.Duration)
+	// Synced says a sync of the source finished without error.
+	Synced(source string)
 }
 
 type nopRecorder struct{}
@@ -140,6 +142,7 @@ type nopRecorder struct{}
 func (nopRecorder) Item(string, Outcome)               {}
 func (nopRecorder) Bytes(string, int64)                {}
 func (nopRecorder) Step(string, string, time.Duration) {}
+func (nopRecorder) Synced(string)                      {}
 
 // permanentError marks a failure that retrying cannot fix.
 type permanentError struct{ err error }
