@@ -65,7 +65,7 @@ The archives also carry `LICENSE`, `NOTICE`, `README.md`, `CHANGELOG.md` and
 
 ## `go install`
 
-Needs Go 1.26 or newer. This builds from source at the tag, so there is no
+Needs Go 1.26 or newer for v0.3.0 (Go 1.27 for later releases). This builds from source at the tag, so there is no
 checksum step and no container runtime involved:
 
 ```bash

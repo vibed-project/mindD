@@ -3,7 +3,7 @@
 > A self-hosted, OSS, framework-agnostic **memory sidecar for agentic systems**.
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)](go.mod)
+[![Go](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white)](go.mod)
 [![Release](https://img.shields.io/badge/release-v0.3.0-blue)](https://github.com/vibed-project/mindD/releases/tag/v0.3.0)
 [![Docs](https://img.shields.io/badge/docs-vibed--project.github.io%2FmindD-blue)](https://vibed-project.github.io/mindD/)
 

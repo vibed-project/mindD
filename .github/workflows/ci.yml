@@ -24,7 +24,7 @@ jobs:
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.26"
+          go-version: "1.27"
           check-latest: true
 
       - name: go vet
@@ -48,7 +48,7 @@ jobs:
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.26"
+          go-version: "1.27"
           check-latest: true
 
       - name: integration tests
@@ -61,19 +61,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      # No released golangci-lint is built with go 1.26 yet, and a linter built
-      # with an older Go refuses to type-check a go 1.26 module. Build it from
-      # source with the toolchain set up below (GOTOOLCHAIN=local stops go from
-      # auto-downgrading to golangci-lint's required 1.25 toolchain).
+      # A golangci-lint built with an older Go refuses to type-check a newer
+      # module (and v2.12 and older cannot read Go 1.27 export data). Build it
+      # from source with the toolchain set up below (GOTOOLCHAIN=local stops go
+      # from switching to the toolchain golangci-lint's go.mod asks for).
       GOTOOLCHAIN: local
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.26"
+          go-version: "1.27"
           check-latest: true
-      - name: install golangci-lint (built with go 1.26)
-        run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2
+      - name: install golangci-lint (built with the CI Go)
+        run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
       - name: golangci-lint
         run: golangci-lint run --timeout=5m
       - name: context-plane import boundary
@@ -144,7 +144,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.26"
+          go-version: "1.27"
           check-latest: true
       - uses: bufbuild/buf-setup-action@a47c93e0b1648d5651a065437926377d060baa99 # v1.50.0
         with:
@@ -189,7 +189,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.26"
+          go-version: "1.27"
           check-latest: true
       - name: go.mod is tidy
         run: go mod tidy -diff

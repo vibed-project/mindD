@@ -194,7 +194,7 @@ func testTailLiveOnly(t *testing.T, h Harness) {
 	assert.Equal(t, uint64(3), receive(t, got, h))
 
 	cancel()
-	<-done
+	assert.ErrorIs(t, <-done, context.Canceled)
 }
 
 func testTailWithHistorical(t *testing.T, h Harness) {
@@ -224,7 +224,7 @@ func testTailWithHistorical(t *testing.T, h Harness) {
 	assert.Equal(t, uint64(4), receive(t, got, h))
 
 	cancel()
-	<-done
+	assert.ErrorIs(t, <-done, context.Canceled)
 }
 
 func testTailContextCancel(t *testing.T, h Harness) {
