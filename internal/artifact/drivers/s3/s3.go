@@ -195,6 +195,52 @@ func (d *Driver) Put(ctx context.Context, namespace string, header artifact.PutH
 	}, nil
 }
 
+// PatchMeta records the digest the service computed once the upload finished.
+// The service streams the bytes, so the digest is unknown when Put writes the
+// object; S3 cannot change metadata in place, so this copies the object onto
+// itself with the metadata replaced. The size needs no patch: Stat reads it
+// from the object.
+//
+// The copy is conditional on the object being the one Put just wrote, so a
+// concurrent Put of the same id is never overwritten with an older digest; in
+// that case this returns nil and the newer upload patches itself. A single S3
+// copy handles objects up to 5 GiB, so a larger one keeps an empty digest and
+// PatchMeta returns the store's error.
+func (d *Driver) PatchMeta(ctx context.Context, namespace, id, sha256Hex string, _ uint64) error {
+	objKey, err := d.keyFor(namespace, id)
+	if err != nil {
+		return err
+	}
+	info, err := d.c.StatObject(ctx, d.bucket, objKey, miniogo.StatObjectOptions{})
+	if err != nil {
+		if isNotFoundErr(err) {
+			return nil
+		}
+		return fmt.Errorf("artifact/s3: patch stat: %w", err)
+	}
+	user := make(map[string]string, len(info.UserMetadata)+1)
+	for k, v := range info.UserMetadata {
+		user[strings.ToLower(k)] = v
+	}
+	user["mindd-sha256"] = sha256Hex
+	_, err = d.c.CopyObject(ctx,
+		miniogo.CopyDestOptions{
+			Bucket:          d.bucket,
+			Object:          objKey,
+			ReplaceMetadata: true,
+			UserMetadata:    user,
+			ContentType:     info.ContentType,
+		},
+		miniogo.CopySrcOptions{Bucket: d.bucket, Object: objKey, MatchETag: info.ETag})
+	if err != nil {
+		if miniogo.ToErrorResponse(err).Code == "PreconditionFailed" {
+			return nil
+		}
+		return fmt.Errorf("artifact/s3: patch metadata: %w", err)
+	}
+	return nil
+}
+
 func (d *Driver) Open(ctx context.Context, namespace, id string, opts artifact.GetOptions) (artifact.Meta, io.ReadCloser, error) {
 	meta, err := d.Stat(ctx, namespace, id)
 	if err != nil {
