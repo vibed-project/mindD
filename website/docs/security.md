@@ -8,7 +8,7 @@ sidebar_position: 4
 mindD stores an agent's memory: cached tool results, conversation history,
 embeddings, blobs and locks. A compromised sidecar therefore exposes everything
 the agents around it have read or written. This page is the deployment
-checklist, the list of weaknesses we already know about in v0.2.0, and how to
+checklist, the list of weaknesses we already know about in v0.3.0, and how to
 report one we do not.
 
 ## Generate your own signing keypair
@@ -113,6 +113,15 @@ wait out the longest live token TTL, then drop the old key. On a suspected
 compromise, skip the overlap and remove the old key in one `SIGHUP`. See
 [Key rotation](./ops/key-rotation.md).
 
+## Fixed since v0.2.0
+
+v0.3.0 updates gRPC, `golang.org/x/net`, `golang.org/x/text` and
+OpenTelemetry to fix vulnerabilities the server reaches, including a request
+that could panic it and HTTP/2 frames that could exhaust its memory. Upgrade.
+The **Security** section of
+[CHANGELOG.md](https://github.com/vibed-project/mindD/blob/main/CHANGELOG.md)
+lists them.
+
 ## Fixed since v0.1.0
 
 v0.2.0 fixes security problems in v0.1.0, so upgrade. Namespace-scoped policy
@@ -121,7 +130,7 @@ The **Security** and **Upgrading from 0.1.0** sections of
 [CHANGELOG.md](https://github.com/vibed-project/mindD/blob/main/CHANGELOG.md)
 list every fix and what to check before upgrading.
 
-## Known limitations in v0.2.0
+## Known limitations in v0.3.0
 
 These are the weaknesses we have found and documented. They are listed under
 **Known limitations** in
@@ -148,7 +157,7 @@ the next tagged release; there are no backports to earlier tags.
 | Version | Supported |
 |---------|-----------|
 | `main` | yes |
-| `v0.2.x` (latest tag) | yes |
+| `v0.3.x` (latest tag) | yes |
 | Older tags | no |
 
 ## Reporting a vulnerability

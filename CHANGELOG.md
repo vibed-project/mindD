@@ -9,6 +9,34 @@ minor versions.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-06
+
+Lineage on episodic events and artifacts, and dependency updates that fix
+vulnerabilities reachable from the gRPC server. **Everyone on 0.2.0 should
+upgrade.**
+
+### Upgrading from 0.2.0
+
+- The Postgres episodic driver applies migration 6 at startup, unless you
+  skip migrations, in which case apply it before upgrading. It adds a column
+  with a constant default, so existing rows are not rewritten. A 0.2.0 server
+  ignores the column if you roll back.
+- Nothing else changes in configuration, tokens or the API.
+
+### Security
+
+- **Vulnerable dependencies reachable from the server**, found with
+  govulncheck and fixed by updating:
+  - `google.golang.org/grpc` 1.81.0 → 1.84.0: a request without an authority
+    or Host header could panic the server (GO-2026-6443); fragmented HTTP/2
+    DATA frames could exhaust its memory (GO-2026-6348); GO-2026-6061.
+  - `golang.org/x/net` 0.52.0 → 0.60.0: HTTP/2 crash, memory and CPU
+    exhaustion issues (GO-2026-6603, -6611, -6612, -6617).
+  - `golang.org/x/text` 0.35.0 → 0.42.0 (GO-2026-5970, GO-2026-6629).
+  - OpenTelemetry 1.43.0 → 1.47.0 (GO-2026-6505, GO-2026-6974).
+- Release binaries and images are built with the latest Go 1.26 patch, and CI
+  and the release fail on any vulnerability the code reaches.
+
 ### Added
 
 - Episodic events and artifacts store `derived_from`: every driver (memory,
@@ -294,6 +322,7 @@ a policy engine, OpenTelemetry tracing and Prometheus metrics.
 - The gRPC reflection service is registered unconditionally and is exempt from
   auth, so an exposed sidecar reveals its schema to unauthenticated callers.
 
-[Unreleased]: https://github.com/vibed-project/mindD/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/vibed-project/mindD/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/vibed-project/mindD/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/vibed-project/mindD/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/vibed-project/mindD/releases/tag/v0.1.0

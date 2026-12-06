@@ -39,7 +39,7 @@ the next tagged release; there are no backports to earlier tags.
 | Version | Supported |
 |---------|-----------|
 | `main` | ✅ |
-| `v0.2.x` (latest tag) | ✅ |
+| `v0.3.x` (latest tag) | ✅ |
 | Older tags | ❌ |
 
 ## Deploying mindD safely
@@ -64,7 +64,7 @@ Mint tokens with fully-qualified ops (`kv.get`, `kv.put`) rather than bare
 verbs. Capability matching currently also accepts the bare verb, so a token
 minted with `--ops inspect` for leases additionally satisfies `admin.inspect`,
 which is not namespace-scoped and exposes cross-namespace introspection. This
-is tracked as a known limitation for v0.2.0. Ops added in v0.2.0
+is tracked as a known limitation for v0.3.0. Ops added in v0.2.0
 (`semantic.get`, `semantic.scan`) need a qualified grant.
 
 ### Namespace deny rules and streaming RPCs
@@ -108,6 +108,6 @@ no TLS option in this release.
 ## What we already know
 
 The **Known limitations** section of [CHANGELOG.md](CHANGELOG.md) lists the
-weaknesses we have already found and documented for v0.2.0. Reports that match
+weaknesses we have already found and documented for v0.3.0. Reports that match
 those are still welcome — especially with a sharper exploit than we expect —
 but they will not be treated as new findings.
