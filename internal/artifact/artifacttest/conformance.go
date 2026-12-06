@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/vibed-project/mindD/internal/artifact"
+	"github.com/vibed-project/mindD/internal/lineage"
 )
 
 // Harness adapts a concrete driver to the conformance suite.
@@ -35,6 +36,8 @@ func RunConformance(t *testing.T, h Harness) {
 		{"Delete", testDelete},
 		{"Metadata_RoundTrip", testMetadataRoundTrip},
 		{"List", testList},
+		{"DerivedFrom_RoundTrip", testDerivedFromRoundTrip},
+		{"PatchMeta_KeepsEverythingElse", testPatchMeta},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) { tc.fn(t, h) })
@@ -165,4 +168,88 @@ func testList(t *testing.T, h Harness) {
 	assert.Equal(t, []string{"c"}, list("ns", artifact.ListOptions{StartAfter: "b", Limit: 2}))
 	// Empty namespace yields nothing.
 	assert.Empty(t, list("empty", artifact.ListOptions{}))
+}
+
+func testDerivedFromRoundTrip(t *testing.T, h Harness) {
+	d := h.New(t)
+	ctx := context.Background()
+	refs := []lineage.Ref{
+		{Block: "artifact", Namespace: "raw", ID: "scan-1", Version: "sha256:abc", Fragment: "page=2"},
+		{Block: "semantic", Namespace: "docs", ID: "ünï-ç0dé/1"}, // non-ASCII must survive any carrier
+	}
+	_, err := d.Put(ctx, "ns", artifact.PutHeader{ID: "a", ContentType: "text/plain", DerivedFrom: refs}, strings.NewReader("derived"))
+	require.NoError(t, err)
+	_, err = d.Put(ctx, "ns", artifact.PutHeader{ID: "b"}, strings.NewReader("plain"))
+	require.NoError(t, err)
+
+	stat, err := d.Stat(ctx, "ns", "a")
+	require.NoError(t, err)
+	assert.Equal(t, refs, stat.DerivedFrom)
+
+	opened, rc, err := d.Open(ctx, "ns", "a", artifact.GetOptions{})
+	require.NoError(t, err)
+	_ = rc.Close()
+	assert.Equal(t, refs, opened.DerivedFrom)
+
+	var listed []artifact.Meta
+	require.NoError(t, d.List(ctx, "ns", artifact.ListOptions{}, func(m artifact.Meta) error {
+		listed = append(listed, m)
+		return nil
+	}))
+	require.Len(t, listed, 2)
+	assert.Equal(t, refs, listed[0].DerivedFrom)
+	assert.Empty(t, listed[1].DerivedFrom)
+
+	// Putting the id again replaces the references along with the bytes.
+	_, err = d.Put(ctx, "ns", artifact.PutHeader{ID: "a"}, strings.NewReader("again"))
+	require.NoError(t, err)
+	stat, err = d.Stat(ctx, "ns", "a")
+	require.NoError(t, err)
+	assert.Empty(t, stat.DerivedFrom)
+}
+
+// patcher is the optional hook the service calls after an upload completes,
+// once it has the digest. Every driver in the tree implements it.
+type patcher interface {
+	PatchMeta(ctx context.Context, namespace, id, sha256 string, size uint64) error
+}
+
+func testPatchMeta(t *testing.T, h Harness) {
+	d := h.New(t)
+	p, ok := d.(patcher)
+	require.True(t, ok, "driver %T must implement PatchMeta", d)
+	ctx := context.Background()
+	refs := []lineage.Ref{{Block: "artifact", Namespace: "raw", ID: "src", Fragment: "page=1"}}
+
+	// The service calls Put without a digest, then patches it in.
+	_, err := d.Put(ctx, "ns", artifact.PutHeader{
+		ID: "a", ContentType: "text/plain", Metadata: map[string]string{"k": "v"}, DerivedFrom: refs,
+	}, strings.NewReader("hello"))
+	require.NoError(t, err)
+	require.NoError(t, p.PatchMeta(ctx, "ns", "a", "abc123", 5))
+
+	stat, err := d.Stat(ctx, "ns", "a")
+	require.NoError(t, err)
+	assert.Equal(t, "abc123", stat.SHA256)
+	assert.Equal(t, uint64(5), stat.Size)
+	assert.Equal(t, "text/plain", stat.ContentType)
+	assert.Equal(t, map[string]string{"k": "v"}, stat.Metadata)
+	assert.Equal(t, refs, stat.DerivedFrom)
+	assert.False(t, stat.CreatedAt.IsZero())
+
+	var listed []artifact.Meta
+	require.NoError(t, d.List(ctx, "ns", artifact.ListOptions{}, func(m artifact.Meta) error {
+		listed = append(listed, m)
+		return nil
+	}))
+	require.Len(t, listed, 1)
+	assert.Equal(t, "abc123", listed[0].SHA256)
+
+	// The bytes are untouched.
+	_, rc, err := d.Open(ctx, "ns", "a", artifact.GetOptions{})
+	require.NoError(t, err)
+	got, err := io.ReadAll(rc)
+	_ = rc.Close()
+	require.NoError(t, err)
+	assert.Equal(t, "hello", string(got))
 }

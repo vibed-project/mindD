@@ -10,10 +10,13 @@ package s3
 import (
 	"context"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -22,6 +25,7 @@ import (
 	"github.com/minio/minio-go/v7/pkg/credentials"
 
 	"github.com/vibed-project/mindD/internal/artifact"
+	"github.com/vibed-project/mindD/internal/lineage"
 )
 
 // Options configures a Driver.
@@ -107,7 +111,37 @@ const (
 	metaContentType = "x-amz-meta-mindd-content-type"
 	metaCreatedAt   = "x-amz-meta-mindd-created-at"
 	userMetaPrefix  = "mindd-user-"
+	metaDerivedFrom = "mindd-derived-from"
+
+	// maxDerivedFromBytes bounds the encoded references. S3 allows 2 KiB of
+	// user metadata per object in total, shared with the content type, the
+	// checksum and the caller's own metadata, so this leaves them room.
+	maxDerivedFromBytes = 1280
 )
+
+// encodeDerivedFrom packs references into one header value. Base64 keeps ids
+// that are not ASCII legal in a header.
+func encodeDerivedFrom(refs []lineage.Ref) (string, error) {
+	b, _ := json.Marshal(refs) // strings only; cannot fail
+	enc := base64.RawURLEncoding.EncodeToString(b)
+	if len(enc) > maxDerivedFromBytes {
+		return "", fmt.Errorf("%w: %d bytes encoded, the S3 driver stores at most %d (fewer or shorter references fit)",
+			artifact.ErrDerivedFromTooLarge, len(enc), maxDerivedFromBytes)
+	}
+	return enc, nil
+}
+
+func decodeDerivedFrom(v string) ([]lineage.Ref, error) {
+	b, err := base64.RawURLEncoding.DecodeString(v)
+	if err != nil {
+		return nil, fmt.Errorf("decode derived_from: %w", err)
+	}
+	var refs []lineage.Ref
+	if err := json.Unmarshal(b, &refs); err != nil {
+		return nil, fmt.Errorf("decode derived_from: %w", err)
+	}
+	return refs, nil
+}
 
 func (d *Driver) Put(ctx context.Context, namespace string, header artifact.PutHeader, r io.Reader) (artifact.Meta, error) {
 	id := header.ID
@@ -123,6 +157,13 @@ func (d *Driver) Put(ctx context.Context, namespace string, header artifact.PutH
 	}
 	for k, v := range header.Metadata {
 		userMeta[userMetaPrefix+k] = v
+	}
+	if len(header.DerivedFrom) > 0 {
+		enc, err := encodeDerivedFrom(header.DerivedFrom)
+		if err != nil {
+			return artifact.Meta{}, err
+		}
+		userMeta[metaDerivedFrom] = enc
 	}
 
 	objSize := int64(-1) // unknown → multipart
@@ -150,7 +191,54 @@ func (d *Driver) Put(ctx context.Context, namespace string, header artifact.PutH
 		SHA256:      header.SHA256,
 		Metadata:    cloneMeta(header.Metadata),
 		CreatedAt:   created,
+		DerivedFrom: slices.Clone(header.DerivedFrom),
 	}, nil
+}
+
+// PatchMeta records the digest the service computed once the upload finished.
+// The service streams the bytes, so the digest is unknown when Put writes the
+// object; S3 cannot change metadata in place, so this copies the object onto
+// itself with the metadata replaced. The size needs no patch: Stat reads it
+// from the object.
+//
+// The copy is conditional on the object being the one Put just wrote, so a
+// concurrent Put of the same id is never overwritten with an older digest; in
+// that case this returns nil and the newer upload patches itself. A single S3
+// copy handles objects up to 5 GiB, so a larger one keeps an empty digest and
+// PatchMeta returns the store's error.
+func (d *Driver) PatchMeta(ctx context.Context, namespace, id, sha256Hex string, _ uint64) error {
+	objKey, err := d.keyFor(namespace, id)
+	if err != nil {
+		return err
+	}
+	info, err := d.c.StatObject(ctx, d.bucket, objKey, miniogo.StatObjectOptions{})
+	if err != nil {
+		if isNotFoundErr(err) {
+			return nil
+		}
+		return fmt.Errorf("artifact/s3: patch stat: %w", err)
+	}
+	user := make(map[string]string, len(info.UserMetadata)+1)
+	for k, v := range info.UserMetadata {
+		user[strings.ToLower(k)] = v
+	}
+	user["mindd-sha256"] = sha256Hex
+	_, err = d.c.CopyObject(ctx,
+		miniogo.CopyDestOptions{
+			Bucket:          d.bucket,
+			Object:          objKey,
+			ReplaceMetadata: true,
+			UserMetadata:    user,
+			ContentType:     info.ContentType,
+		},
+		miniogo.CopySrcOptions{Bucket: d.bucket, Object: objKey, MatchETag: info.ETag})
+	if err != nil {
+		if miniogo.ToErrorResponse(err).Code == "PreconditionFailed" {
+			return nil
+		}
+		return fmt.Errorf("artifact/s3: patch metadata: %w", err)
+	}
+	return nil
 }
 
 func (d *Driver) Open(ctx context.Context, namespace, id string, opts artifact.GetOptions) (artifact.Meta, io.ReadCloser, error) {
@@ -208,6 +296,12 @@ func (d *Driver) Stat(ctx context.Context, namespace, id string) (artifact.Meta,
 			if meta.ContentType == "" {
 				meta.ContentType = v
 			}
+		case metaDerivedFrom:
+			refs, err := decodeDerivedFrom(v)
+			if err != nil {
+				return artifact.Meta{}, fmt.Errorf("artifact/s3: stat %q: %w", id, err)
+			}
+			meta.DerivedFrom = refs
 		case "mindd-created-at":
 			if t, err := time.Parse(time.RFC3339Nano, v); err == nil {
 				meta.CreatedAt = t

@@ -139,16 +139,20 @@ class _Episodic:
         role: str = "", session_id: str = "",
         dedup_key: str = "", supersedes: Optional[Iterable[str]] = None,
         source: str = "",
+        derived_from: Optional[Iterable[common_pb2.Ref]] = None,
     ) -> episodic_pb2.Event:
         """Append an event. ``dedup_key`` makes the write idempotent under retry
         — the first append for a (namespace, dedup_key) writes, later ones
         return the stored event unchanged. ``supersedes`` tombstones the named
         earlier events (revisability); ``source`` is an opaque provenance handle.
+        ``derived_from`` (at most 16 refs) names what the event was derived from;
+        it is stored as given and fixed once the event is appended.
         """
         resp = self._stub.Append(episodic_pb2.AppendRequest(
             namespace=namespace, type=type, payload=payload,
             metadata=dict(metadata or {}), role=role, session_id=session_id,
             dedup_key=dedup_key, supersedes=list(supersedes or []), source=source,
+            derived_from=list(derived_from or []),
         ))
         return resp.event
 
@@ -404,11 +408,15 @@ class _Artifact:
     def put(
         self, namespace: str, data: bytes, *, id: str = "",
         content_type: str = "", metadata: Optional[Mapping[str, str]] = None,
+        derived_from: Optional[Iterable[common_pb2.Ref]] = None,
     ) -> artifact_pb2.ArtifactRef:
+        """Store a blob. ``derived_from`` (at most 16 refs) names what it was
+        made from; putting the id again replaces the refs."""
         def gen() -> Iterator[artifact_pb2.PutRequest]:
             yield artifact_pb2.PutRequest(init=artifact_pb2.PutInit(
                 namespace=namespace, id=id, content_type=content_type,
                 metadata=dict(metadata or {}),
+                derived_from=list(derived_from or []),
             ))
             for off in range(0, len(data), self.CHUNK_SIZE):
                 yield artifact_pb2.PutRequest(chunk=artifact_pb2.PutChunk(

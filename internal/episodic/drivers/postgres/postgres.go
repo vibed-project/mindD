@@ -26,6 +26,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/vibed-project/mindD/internal/episodic"
+	"github.com/vibed-project/mindD/internal/lineage"
 )
 
 //go:embed migrations/*.sql
@@ -111,7 +112,7 @@ type querier interface {
 // are coalesced so a NULL on a pre-lifecycle row reads as "" / empty slice;
 // deleted_at stays nullable (NULL = live).
 const eventColumns = `id, cursor, timestamp, type, payload, metadata, role, session_id, ` +
-	`COALESCE(source, ''), COALESCE(supersedes, '{}'), deleted_at`
+	`COALESCE(source, ''), COALESCE(supersedes, '{}'), deleted_at, derived_from`
 
 func (d *Driver) selectByDedup(ctx context.Context, q querier, namespace, dedupKey string) (episodic.Event, bool, error) {
 	row := q.QueryRow(ctx,
@@ -183,12 +184,13 @@ func (d *Driver) Append(ctx context.Context, namespace string, opts episodic.App
 	// winner. Rows with no dedup_key aren't in the partial index and never
 	// conflict.
 	row := tx.QueryRow(ctx, `
-		INSERT INTO episodic_events (namespace, cursor, type, payload, metadata, role, session_id, source, supersedes, dedup_key)
-		     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		INSERT INTO episodic_events (namespace, cursor, type, payload, metadata, role, session_id, source, supersedes, dedup_key, derived_from)
+		     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 		ON CONFLICT (namespace, dedup_key) WHERE dedup_key IS NOT NULL DO NOTHING
 		RETURNING `+eventColumns,
 		namespace, next, opts.Type, payload, metaBytes, opts.Role, opts.SessionID,
-		nullString(opts.Source), opts.Supersedes, nullString(opts.DedupKey))
+		nullString(opts.Source), opts.Supersedes, nullString(opts.DedupKey),
+		refsJSON(opts.DerivedFrom))
 	ev, err := scanEvent(row)
 	if errors.Is(err, pgx.ErrNoRows) {
 		_ = tx.Rollback(ctx)
@@ -347,9 +349,10 @@ func scanEvent(row scannable) (episodic.Event, error) {
 		cursor    int64
 		metaBytes []byte
 		deletedAt *time.Time
+		derived   []byte
 	)
 	err := row.Scan(&ev.ID, &cursor, &ev.Timestamp, &ev.Type, &ev.Payload, &metaBytes,
-		&ev.Role, &ev.SessionID, &ev.Source, &ev.Supersedes, &deletedAt)
+		&ev.Role, &ev.SessionID, &ev.Source, &ev.Supersedes, &deletedAt, &derived)
 	if err != nil {
 		return episodic.Event{}, fmt.Errorf("episodic/postgres: scan: %w", err)
 	}
@@ -359,6 +362,12 @@ func scanEvent(row scannable) (episodic.Event, error) {
 	}
 	if deletedAt != nil {
 		ev.DeletedAt = *deletedAt
+	}
+	if err := json.Unmarshal(derived, &ev.DerivedFrom); err != nil {
+		return episodic.Event{}, fmt.Errorf("episodic/postgres: decode derived_from: %w", err)
+	}
+	if len(ev.DerivedFrom) == 0 {
+		ev.DerivedFrom = nil
 	}
 	return ev, nil
 }
@@ -475,4 +484,14 @@ func runMigrations(ctx context.Context, pool *pgxpool.Pool) error {
 		}
 	}
 	return nil
+}
+
+// refsJSON encodes references for the derived_from column, which is never NULL
+// or JSON null.
+func refsJSON(refs []lineage.Ref) []byte {
+	if len(refs) == 0 {
+		return []byte("[]")
+	}
+	b, _ := json.Marshal(refs) // strings only; cannot fail
+	return b
 }

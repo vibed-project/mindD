@@ -12,6 +12,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/vibed-project/mindD/internal/auth"
+	"github.com/vibed-project/mindD/internal/lineage"
 
 	artifactv1 "github.com/vibed-project/mindD/gen/mindd/artifact/v1"
 )
@@ -75,9 +76,9 @@ func (s *Service) Put(stream artifactv1.Artifact_PutServer) error {
 		return err
 	}
 
-	// Refused rather than dropped, until the field is stored.
-	if len(init.GetDerivedFrom()) > 0 {
-		return status.Error(codes.Unimplemented, "PutInit.derived_from is not implemented by this server")
+	derivedFrom, err := lineage.ListFromProto(init.GetDerivedFrom())
+	if err != nil {
+		return status.Errorf(codes.InvalidArgument, "derived_from: %v", err)
 	}
 
 	// Stream the rest of the inbound chunks through an io.Pipe, with a
@@ -120,9 +121,13 @@ func (s *Service) Put(stream artifactv1.Artifact_PutServer) error {
 		ID:          init.GetId(),
 		ContentType: init.GetContentType(),
 		Metadata:    init.GetMetadata(),
+		DerivedFrom: derivedFrom,
 		// Size and SHA256 unknown at the driver's call site; the FS/memory
 		// drivers persist them blindly so we hand back the post-hash values.
 	}, counter)
+	if errors.Is(err, ErrDerivedFromTooLarge) {
+		return status.Errorf(codes.InvalidArgument, "put: %v", err)
+	}
 	if err != nil {
 		return status.Errorf(codes.Internal, "put: %v", err)
 	}
@@ -273,6 +278,7 @@ func metaToProto(m Meta) *artifactv1.ArtifactMeta {
 		ContentType: m.ContentType,
 		Sha256:      m.SHA256,
 		Metadata:    m.Metadata,
+		DerivedFrom: lineage.ListToProto(m.DerivedFrom),
 	}
 	if !m.CreatedAt.IsZero() {
 		out.CreatedAt = timestamppb.New(m.CreatedAt)

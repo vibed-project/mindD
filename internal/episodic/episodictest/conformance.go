@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/vibed-project/mindD/internal/episodic"
+	"github.com/vibed-project/mindD/internal/lineage"
 )
 
 // Harness adapts a concrete driver to the conformance suite.
@@ -50,6 +51,7 @@ func RunConformance(t *testing.T, h Harness) {
 		{"Expire_MaxRowsBound", testExpireMaxRowsBound},
 		{"Expire_Validation", testExpireValidation},
 		{"Range_SessionRoleTypeFilter", testRangeSessionRoleTypeFilter},
+		{"DerivedFrom_RoundTrip", testDerivedFromRoundTrip},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) { tc.fn(t, h) })
@@ -506,4 +508,45 @@ func receive(t *testing.T, ch <-chan uint64, h Harness) uint64 {
 		t.Fatalf("timed out waiting for tail event after %s", budget)
 		return 0
 	}
+}
+
+func testDerivedFromRoundTrip(t *testing.T, h Harness) {
+	d := h.New(t)
+	ctx := context.Background()
+	refs := []lineage.Ref{
+		{Block: "artifact", Namespace: "blobs", ID: "report.pdf", Version: "sha256:abc", Fragment: "page=3"},
+		{Block: "episodic", Namespace: "events", ID: "e-1"},
+	}
+
+	got, err := d.Append(ctx, "ns", episodic.AppendOptions{Type: "summary", DerivedFrom: refs, DedupKey: "k"})
+	require.NoError(t, err)
+	assert.Equal(t, refs, got.DerivedFrom, "Append returns what it stored, in order")
+
+	plain, err := d.Append(ctx, "ns", episodic.AppendOptions{Type: "note"})
+	require.NoError(t, err)
+	assert.Empty(t, plain.DerivedFrom)
+
+	// A replayed Append keeps the stored event, references included.
+	again, err := d.Append(ctx, "ns", episodic.AppendOptions{Type: "summary", DedupKey: "k", DerivedFrom: refs[:1]})
+	require.NoError(t, err)
+	assert.Equal(t, got.ID, again.ID)
+	assert.Equal(t, refs, again.DerivedFrom)
+
+	var read []episodic.Event
+	require.NoError(t, d.Range(ctx, "ns", episodic.RangeOptions{}, func(ev episodic.Event) error {
+		read = append(read, ev)
+		return nil
+	}))
+	require.Len(t, read, 2)
+	assert.Equal(t, refs, read[0].DerivedFrom)
+	assert.Empty(t, read[1].DerivedFrom)
+
+	// The caller's slice is not retained.
+	refs[0].ID = "mutated"
+	var after []episodic.Event
+	require.NoError(t, d.Range(ctx, "ns", episodic.RangeOptions{}, func(ev episodic.Event) error {
+		after = append(after, ev)
+		return nil
+	}))
+	assert.Equal(t, "report.pdf", after[0].DerivedFrom[0].ID)
 }
