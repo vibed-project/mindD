@@ -61,7 +61,7 @@ The `token` helper signs with the dev private key set in `docker-compose.yml`
 
 ### Prerequisites
 
-- Go 1.26+
+- Go 1.27+
 - [buf](https://buf.build/docs/installation), only if you want to regenerate
   the stubs; the checked-in `gen/` already has them.
 

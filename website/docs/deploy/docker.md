@@ -37,7 +37,7 @@ docker build \
   -t mindd:v0.3.0 .
 ```
 
-The build stage is `golang:1.26-alpine` with `CGO_ENABLED=0` and `-trimpath`.
+The build stage is `golang:1.27-alpine` with `CGO_ENABLED=0` and `-trimpath`.
 The runtime stage is `gcr.io/distroless/static:nonroot`, which runs as UID/GID
 65532 with no shell.
 
