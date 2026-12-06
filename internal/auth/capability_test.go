@@ -2,6 +2,7 @@ package auth
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -79,4 +80,96 @@ func TestPermitsOp(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestPermitsNamespace_PrefixScoping(t *testing.T) {
+	tests := []struct {
+		name     string
+		patterns []string
+		allowed  [][2]string // {block, namespace}
+		denied   [][2]string
+	}{
+		{
+			name:     "prefix grant does not reach a sibling prefix",
+			patterns: []string{"kv/a-*"},
+			allowed:  [][2]string{{"kv", "a-"}, {"kv", "a-1"}, {"kv", "a-b-c"}},
+			denied: [][2]string{
+				{"kv", "b"}, {"kv", "a"}, {"kv", "ba-1"}, {"kv", "A-1"},
+				{"kv", ""}, {"episodic", "a-1"}, {"semantic", "a-1"},
+			},
+		},
+		{
+			name:     "exact grant is exact",
+			patterns: []string{"kv/a"},
+			allowed:  [][2]string{{"kv", "a"}},
+			denied:   [][2]string{{"kv", "a2"}, {"kv", "a-1"}, {"kv", "b"}, {"episodic", "a"}},
+		},
+		{
+			name:     "block wildcard stays in its block",
+			patterns: []string{"kv/*"},
+			allowed:  [][2]string{{"kv", "a"}, {"kv", "b"}},
+			denied:   [][2]string{{"episodic", "a"}, {"kvx", "a"}},
+		},
+		{
+			name:     "only a trailing star is a wildcard",
+			patterns: []string{"kv/*-a", "kv/a*b"},
+			allowed:  [][2]string{{"kv", "*-a"}, {"kv", "a*b"}},
+			denied:   [][2]string{{"kv", "x-a"}, {"kv", "ab"}, {"kv", "axb"}},
+		},
+		{
+			name:     "no patterns grant nothing",
+			patterns: nil,
+			denied:   [][2]string{{"kv", "a"}, {"kv", ""}},
+		},
+		{
+			name:     "empty pattern grants nothing",
+			patterns: []string{""},
+			denied:   [][2]string{{"kv", "a"}, {"kv", ""}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := &Capability{Scope: Scope{NamespacePattern: tt.patterns}}
+			for _, n := range tt.allowed {
+				assert.Truef(t, c.PermitsNamespace(n[0], n[1]), "%q should grant %s/%s", tt.patterns, n[0], n[1])
+			}
+			for _, n := range tt.denied {
+				assert.Falsef(t, c.PermitsNamespace(n[0], n[1]), "%q should not grant %s/%s", tt.patterns, n[0], n[1])
+			}
+		})
+	}
+}
+
+// TestPermitsOp_BareVerbReachesAdmin pins the CURRENT behaviour of a bare-verb
+// grant against the admin block. This is a documented known limitation, not
+// the intended end state: SECURITY.md ("Scope tokens narrowly") and
+// website/docs/security.md ("Known limitations": "Capability ops match on the
+// bare verb"). When the limitation is fixed, flip the first assertion and
+// update both documents.
+func TestPermitsOp_BareVerbReachesAdmin(t *testing.T) {
+	bare := &Capability{Scope: Scope{AllowedOps: []string{"inspect"}}}
+	assert.True(t, bare.PermitsOp(OpAdminInspect), "known limitation: bare verb satisfies admin.inspect")
+	assert.True(t, bare.PermitsOp(OpLeaseInspect))
+
+	// Qualified and block-wildcard grants for another block do not reach admin.
+	for _, grants := range [][]string{{"lease.inspect"}, {"lease.*"}, {"kv.*", "semantic.*"}, {"inspect.*"}} {
+		c := &Capability{Scope: Scope{AllowedOps: grants}}
+		assert.Falsef(t, c.PermitsOp(OpAdminInspect), "%q should not grant admin.inspect", grants)
+	}
+
+	for _, grants := range [][]string{{"admin.inspect"}, {"admin.*"}, {"*"}} {
+		c := &Capability{Scope: Scope{AllowedOps: grants}}
+		assert.Truef(t, c.PermitsOp(OpAdminInspect), "%q should grant admin.inspect", grants)
+	}
+	// An admin grant does not reach other blocks' same-named verb.
+	c := &Capability{Scope: Scope{AllowedOps: []string{"admin.inspect"}}}
+	assert.False(t, c.PermitsOp(OpLeaseInspect))
+}
+
+func TestCapability_Expired(t *testing.T) {
+	now := time.Now()
+	assert.False(t, (&Capability{}).Expired(now), "zero ExpiresAt never expires")
+	assert.True(t, (&Capability{ExpiresAt: now}).Expired(now), "expiry is exclusive")
+	assert.True(t, (&Capability{ExpiresAt: now.Add(-time.Second)}).Expired(now))
+	assert.False(t, (&Capability{ExpiresAt: now.Add(time.Second)}).Expired(now))
 }
