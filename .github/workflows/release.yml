@@ -67,6 +67,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write # cosign keyless signing (Sigstore Fulcio via GitHub OIDC)
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
@@ -95,7 +96,9 @@ jobs:
             echo "build_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           } >> "$GITHUB_OUTPUT"
 
-      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+      - name: Build and push
+        id: push
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           platforms: linux/amd64,linux/arm64
@@ -114,6 +117,18 @@ jobs:
             org.opencontainers.image.title=mindd
             org.opencontainers.image.description=Memory sidecar for agentic systems
 
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+      - name: Sign the image (keyless)
+        # Signs the multi-arch index and, with --recursive, every platform
+        # manifest in it, by digest, so a tag moved later cannot borrow the
+        # signature. The certificate names this workflow at this tag.
+        env:
+          OWNER: ${{ github.repository_owner }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: cosign sign --yes --recursive "ghcr.io/${OWNER,,}/mindd@${DIGEST}"
+
   release:
     name: binaries + GitHub Release
     runs-on: ubuntu-latest
@@ -121,6 +136,7 @@ jobs:
     needs: [verify, image]
     permissions:
       contents: write
+      id-token: write # cosign keyless signing of checksums.txt
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -129,6 +145,9 @@ jobs:
         with:
           go-version: "1.27"
           check-latest: true
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
       - uses: goreleaser/goreleaser-action@e435ccd777264be153ace6237001ef4d979d3a7a # v6.4.0
         with:
           distribution: goreleaser

@@ -42,6 +42,15 @@ the next tagged release; there are no backports to earlier tags.
 | `v0.3.x` (latest tag) | ✅ |
 | Older tags | ❌ |
 
+## Verifying releases
+
+Releases after v0.3.0 sign the container image and `checksums.txt` with
+Sigstore cosign (keyless). The certificate identity is
+`https://github.com/vibed-project/mindD/.github/workflows/release.yml@refs/tags/<tag>`
+with issuer `https://token.actions.githubusercontent.com`. See
+[Install → Verify signatures](website/docs/install.md#verify-signatures) for
+the commands.
+
 ## Deploying mindD safely
 
 ### Generate your own signing keypair

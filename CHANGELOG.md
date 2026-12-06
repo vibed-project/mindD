@@ -9,6 +9,13 @@ minor versions.
 
 ## [Unreleased]
 
+### Added
+
+- Releases are signed with Sigstore cosign (keyless): the container image (the
+  multi-arch index and every platform image, by digest) and `checksums.txt`,
+  which covers every archive, with a `checksums.txt.sigstore.json` bundle.
+  See [Install → Verify signatures](website/docs/install.md#verify-signatures).
+
 ## [0.3.0] - 2026-12-06
 
 Lineage on episodic events and artifacts, and dependency updates that fix
