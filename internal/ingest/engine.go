@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"math/rand/v2"
 	"regexp"
 	"slices"
@@ -156,6 +157,8 @@ type Engine struct {
 	Sink      Sink
 	Recorder  Recorder
 	Hooks     Hooks
+	// Logger receives item failures. Nil drops them.
+	Logger *slog.Logger
 }
 
 func (e *Engine) recorder() Recorder {
@@ -230,6 +233,10 @@ func (e *Engine) Process(ctx context.Context, it Item, force bool) (Outcome, err
 	}
 	out = e.recordFailure(ctx, it, err)
 	e.recorder().Item(e.Config.Source, out)
+	if e.Logger != nil {
+		e.Logger.Warn("item failed", "source", e.Config.Source, "item", it.ID, "revision", it.Rev,
+			"outcome", string(out), "error", err.Error())
+	}
 	return out, err
 }
 

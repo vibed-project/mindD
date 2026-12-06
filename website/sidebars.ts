@@ -51,6 +51,7 @@ const sidebars: SidebarsConfig = {
         'ops/tls',
         'ops/key-rotation',
         'ops/observability',
+        'ops/ingest',
       ],
     },
     {
