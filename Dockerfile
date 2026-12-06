@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 
 # --- build stage --------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
 
 # TARGETOS / TARGETARCH are injected by BuildKit for each --platform.
 # Declare them WITHOUT defaults: assigning a default shadows the value BuildKit
