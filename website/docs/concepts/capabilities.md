@@ -63,7 +63,7 @@ with `--ops inspect` for the lease block **also** satisfies `admin.inspect`.
 introspection of every namespace the server serves.
 
 Mint fully-qualified ops (`lease.inspect`, not `inspect`) until this is
-tightened. Tracked as a known limitation for v0.2.0; see
+tightened. Tracked as a known limitation for v0.3.0; see
 [Security](../security.md).
 :::
 

@@ -5,7 +5,7 @@ sidebar_position: 2
 
 # Install
 
-v0.2.0 is tagged. There are four ways to get `mindd` (the server) and
+v0.3.0 is tagged. There are four ways to get `mindd` (the server) and
 `mindctl` (the CLI), in rough order of how quickly they get you running.
 
 :::warning Before you deploy anything
@@ -20,7 +20,7 @@ private half is published in this repository. Generate your own with
 Multi-arch (`linux/amd64`, `linux/arm64`), published to GHCR on every tag:
 
 ```bash
-docker pull ghcr.io/vibed-project/mindd:v0.2.0
+docker pull ghcr.io/vibed-project/mindd:v0.3.0
 # or the moving tag
 docker pull ghcr.io/vibed-project/mindd:latest
 ```
@@ -34,7 +34,7 @@ manager). It ships both binaries, expects a config mounted at
 docker run --rm \
   -p 7777:7777 -p 8080:8080 -p 9090:9090 \
   -v "$(pwd)/configs/example.yaml:/etc/mindd/config.yaml:ro" \
-  ghcr.io/vibed-project/mindd:v0.2.0
+  ghcr.io/vibed-project/mindd:v0.3.0
 ```
 
 See [Docker image](./deploy/docker.md) for the full layout and build args.
@@ -48,7 +48,7 @@ tokens the `mindd` it ships with will accept, so the two should never be
 version-skewed. Platforms: linux, darwin and windows on amd64 and arm64.
 
 ```bash
-VERSION=0.2.0
+VERSION=0.3.0
 OS=$(uname -s | tr '[:upper:]' '[:lower:]')     # linux | darwin
 ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
 
@@ -69,15 +69,15 @@ Needs Go 1.26 or newer. This builds from source at the tag, so there is no
 checksum step and no container runtime involved:
 
 ```bash
-go install github.com/vibed-project/mindD/cmd/mindd@v0.2.0
-go install github.com/vibed-project/mindD/cmd/mindctl@v0.2.0
+go install github.com/vibed-project/mindD/cmd/mindd@v0.3.0
+go install github.com/vibed-project/mindD/cmd/mindctl@v0.3.0
 ```
 
 Note the capital `D` in the module path. Binaries land in
 `$(go env GOPATH)/bin`.
 
 `go install` applies no linker flags, so the version is recovered from the
-module's build info instead: `mindd --version` reports `v0.2.0` rather than
+module's build info instead: `mindd --version` reports `v0.3.0` rather than
 `dev`.
 
 ## Build from source
@@ -120,8 +120,8 @@ yet, so neither package is on PyPI or npm; install them from `sdk/python` and
 ## Verify the install
 
 ```bash
-mindd --version      # mindd v0.2.0 (<commit>, <date>)
-mindctl version      # mindctl v0.2.0 (<commit>, <date>)
+mindd --version      # mindd v0.3.0 (<commit>, <date>)
+mindctl version      # mindctl v0.3.0 (<commit>, <date>)
 ```
 
 `mindd` takes a single required flag, `--config`. There is no default config
