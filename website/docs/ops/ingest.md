@@ -14,8 +14,8 @@ calls the same gRPC API as any agent, with a token of its own.
 The binary, its config and its metrics are in place. **No connector or
 pipeline ships yet**, so a build today knows no `connector:` or `pipeline:` name
 and `validate` says so. Connectors for directories and S3 and the text, Markdown
-and PDF pipelines come next. The binary is not in the release archives or the
-container image yet.
+and PDF pipelines come next. The binary ships in the release archives and in the
+container image, and the Helm chart can run it (see below).
 :::
 
 ## What it does to a document
@@ -139,3 +139,23 @@ the cursor: its state holds it, and the next run retries it. After
 | `mindd_ingest_lag_seconds{source}` | seconds since the source last synced without error; absent until the first success |
 
 Alert on `lag` growing past a few intervals, and on a rising `failed` count.
+
+## Running it on Kubernetes
+
+The image holds `mindd-ingest` beside `mindd`, and the Helm chart runs it as its
+own Deployment when `ingest.enabled` is true (it is off by default). Create the
+token Secret first; the chart never renders a token:
+
+```bash
+kubectl create secret generic mindd-ingest-token --from-literal=token="$TOKEN"
+helm upgrade --install mindd deploy/helm/mindd \
+  --set ingest.enabled=true \
+  --set ingest.token.existingSecret=mindd-ingest-token \
+  -f my-sources.yaml      # holds ingest.config.sources
+```
+
+`ingest.config` is rendered into `ingest.yaml` as above. Leave
+`ingest.config.mindd.addr` empty to point at the release's own `mindd` Service.
+The three state namespaces must exist on the server. The chart refuses to render
+with no sources or no token. More than one replica only buys failover: a lease
+lets one replica sync a source at a time.

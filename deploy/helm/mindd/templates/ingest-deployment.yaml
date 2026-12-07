@@ -1,0 +1,86 @@
+{{- if .Values.ingest.enabled }}
+{{- $metrics := .Values.ingest.config.observability.metrics }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "mindd.ingestName" . }}
+  labels:
+    {{- include "mindd.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ingest
+spec:
+  # Replicas are safe: a source is guarded by a lease, so one replica syncs it
+  # and the others skip it. More than one only buys failover.
+  replicas: {{ .Values.ingest.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "mindd.ingestSelectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "mindd.ingestSelectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: ingest
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/ingest-configmap.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "mindd.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: mindd-ingest
+          image: {{ include "mindd.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [/usr/local/bin/mindd-ingest]
+          args:
+            - --config
+            - /etc/mindd-ingest/ingest.yaml
+            - run
+          {{- if $metrics.addr }}
+          ports:
+            - name: metrics
+              containerPort: {{ regexFind "[0-9]+$" $metrics.addr | int }}
+              protocol: TCP
+          {{- end }}
+          {{- if .Values.ingest.token.existingSecret }}
+          env:
+            - name: {{ .Values.ingest.config.mindd.token_env }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.ingest.token.existingSecret }}
+                  key: {{ .Values.ingest.token.key }}
+          {{- end }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.ingest.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/mindd-ingest
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "mindd.ingestName" . }}-config
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}
