@@ -8,6 +8,7 @@ export PATH    := $(GOBIN):$(PATH)
 BIN_DIR        := bin
 SERVER_BIN     := $(BIN_DIR)/mindd
 CTL_BIN        := $(BIN_DIR)/mindctl
+INGEST_BIN     := $(BIN_DIR)/mindd-ingest
 
 VERSION        ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT         ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
@@ -21,12 +22,12 @@ DOCKER_IMAGE   ?= mindd
 DOCKER_TAG     ?= $(VERSION)
 HELM_CHART     := deploy/helm/mindd
 
-.PHONY: all build server mindctl proto test lint boundary run-dev tidy clean \
+.PHONY: all build server mindctl ingest proto test lint boundary run-dev tidy clean \
         docker docker-multiarch helm-lint helm-template docs-dev docs-build docs-clean
 
 all: build
 
-build: server mindctl
+build: server mindctl ingest
 
 server:
 	@mkdir -p $(BIN_DIR)
@@ -35,6 +36,10 @@ server:
 mindctl:
 	@mkdir -p $(BIN_DIR)
 	go build $(LDFLAGS) -o $(CTL_BIN) ./cmd/mindctl
+
+ingest:
+	@mkdir -p $(BIN_DIR)
+	go build $(LDFLAGS) -o $(INGEST_BIN) ./cmd/mindd-ingest
 
 proto:
 	buf generate

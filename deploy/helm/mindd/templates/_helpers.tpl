@@ -55,3 +55,14 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- printf "%s-tls" (include "mindd.fullname" .) -}}
 {{- end -}}
 {{- end -}}
+
+{{- define "mindd.ingestName" -}}
+{{- printf "%s-ingest" (include "mindd.fullname" .) | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
+{{/* The ingest pods must not match the server's Service or Deployment
+     selector (name + instance), or the Service would route gRPC to them. */}}
+{{- define "mindd.ingestSelectorLabels" -}}
+app.kubernetes.io/name: {{ printf "%s-ingest" (include "mindd.name" .) | trunc 63 | trimSuffix "-" }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end -}}
