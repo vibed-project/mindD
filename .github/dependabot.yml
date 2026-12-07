@@ -25,7 +25,21 @@ updates:
       interval: weekly
 
   - package-ecosystem: npm
-    directories: [/sdk/typescript, /website]
+    directory: /sdk/typescript
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        update-types: [minor, patch]
+    ignore:
+      # @mindd/client declares engines.node >=20, so its Node typings must stay
+      # on the lowest supported major. A newer @types/node would let code use
+      # APIs that don't exist on Node 20. Bump this together with engines.node.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: npm
+    directory: /website
     schedule:
       interval: weekly
     groups:
