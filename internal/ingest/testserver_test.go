@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"net"
 	"slices"
 	"strings"
 	"sync"
@@ -12,38 +11,20 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/test/bufconn"
 
 	artifactv1 "github.com/vibed-project/mindD/gen/mindd/artifact/v1"
 	commonv1 "github.com/vibed-project/mindD/gen/mindd/common/v1"
 	episodicv1 "github.com/vibed-project/mindD/gen/mindd/episodic/v1"
 	graphv1 "github.com/vibed-project/mindD/gen/mindd/graph/v1"
 	semanticv1 "github.com/vibed-project/mindD/gen/mindd/semantic/v1"
-	"github.com/vibed-project/mindD/internal/artifact"
-	artifactmem "github.com/vibed-project/mindD/internal/artifact/drivers/memory"
-	"github.com/vibed-project/mindD/internal/auth"
-	"github.com/vibed-project/mindD/internal/config"
-	"github.com/vibed-project/mindD/internal/episodic"
-	episodicmem "github.com/vibed-project/mindD/internal/episodic/drivers/memory"
-	"github.com/vibed-project/mindD/internal/graph"
-	graphmem "github.com/vibed-project/mindD/internal/graph/drivers/memory"
 	"github.com/vibed-project/mindD/internal/ingest"
-	"github.com/vibed-project/mindD/internal/kv"
-	kvmem "github.com/vibed-project/mindD/internal/kv/drivers/memory"
-	"github.com/vibed-project/mindD/internal/lease"
-	leasemem "github.com/vibed-project/mindD/internal/lease/drivers/memory"
-	"github.com/vibed-project/mindD/internal/obs"
-	"github.com/vibed-project/mindD/internal/semantic"
-	semanticmem "github.com/vibed-project/mindD/internal/semantic/drivers/memory"
-	"github.com/vibed-project/mindD/internal/semantic/embedder"
-	"github.com/vibed-project/mindD/internal/server"
+	"github.com/vibed-project/mindD/internal/testenv"
 	"github.com/vibed-project/mindD/pkg/client"
 )
 
-// env is a real mindd, in process, with memory drivers, and two clients: one
-// holding the narrow token an ingest deployment would get, one for the test to
-// look at what the first wrote.
+// env is a real mindd, in process, with two clients: one holding the narrow
+// token an ingest deployment would get, one for the test to look at what the
+// first wrote.
 type env struct {
 	t      *testing.T
 	ingest *client.Client // the pipeline's client
@@ -52,70 +33,8 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	sec, pub, err := auth.GeneratePASETOKeyPair()
-	require.NoError(t, err)
-	verifier, err := auth.NewPASETOVerifier(config.PASETOConfig{PublicKeyHex: pub})
-	require.NoError(t, err)
-	logs, err := obs.NewLogger(config.LoggingConfig{Level: "error", Format: "json"})
-	require.NoError(t, err)
-
-	kvReg := kv.NewRegistry()
-	require.NoError(t, kvReg.Bind("state", kvmem.New(kvmem.Options{SweeperInterval: -1})))
-	epReg := episodic.NewRegistry()
-	require.NoError(t, epReg.Bind("audit", episodicmem.New(episodicmem.Options{})))
-	emb, err := embedder.NewFake(embedder.FakeOptions{Dimensions: 16})
-	require.NoError(t, err)
-	sem, err := semanticmem.New(semanticmem.Options{Dimensions: 16})
-	require.NoError(t, err)
-	semReg := semantic.NewRegistry()
-	require.NoError(t, semReg.Bind("docs", semantic.BoundNamespace{Driver: sem, Embedder: emb}))
-	artReg := artifact.NewRegistry()
-	require.NoError(t, artReg.Bind("raw", artifactmem.New(artifactmem.Options{})))
-	leaseReg := lease.NewRegistry()
-	require.NoError(t, leaseReg.Bind("locks", leasemem.New(leasemem.Options{PollInterval: 10 * time.Millisecond})))
-	graphReg := graph.NewRegistry()
-	require.NoError(t, graphReg.Bind("knowledge", graphmem.New(graphmem.Options{})))
-
-	srv, err := server.New(config.ServerConfig{ShutdownTimeout: 2 * time.Second}, server.Deps{
-		Logger: logs.Logger, Verifier: verifier,
-		KV: kvReg, Episodic: epReg, Semantic: semReg, Artifact: artReg, Lease: leaseReg, Graph: graphReg,
-	})
-	require.NoError(t, err)
-	lis := bufconn.Listen(1 << 20)
-	errs := srv.ServeListener(lis)
-	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-		_ = srv.Shutdown(ctx)
-		<-errs
-		_ = kvReg.Close()
-		_ = epReg.Close()
-		_ = semReg.Close()
-		_ = artReg.Close()
-		_ = leaseReg.Close()
-		_ = graphReg.Close()
-	})
-
-	dial := func(scope auth.Scope) *client.Client {
-		tok, err := auth.IssuePASETO(sec, scope, time.Hour, "tid")
-		require.NoError(t, err)
-		c, err := client.Dial(context.Background(), "passthrough:bufnet",
-			client.WithInsecure(), client.WithToken(tok),
-			client.WithDialOptions(grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) {
-				return lis.DialContext(ctx)
-			})))
-		require.NoError(t, err)
-		t.Cleanup(func() { _ = c.Close() })
-		return c
-	}
-	return &env{
-		t: t,
-		// What an ingest deployment is given: its namespaces, and no admin op.
-		ingest: dial(auth.Scope{Tenant: "acme", Agent: "ingest",
-			NamespacePattern: []string{"artifact/raw", "semantic/docs", "graph/knowledge", "kv/state", "lease/locks", "episodic/audit"},
-			AllowedOps:       []string{"artifact.*", "semantic.*", "graph.*", "kv.*", "lease.*", "episodic.append"}}),
-		admin: dial(auth.Scope{Tenant: "acme", Agent: "test", NamespacePattern: []string{"*"}, AllowedOps: []string{"*"}}),
-	}
+	srv := testenv.New(t)
+	return &env{t: t, ingest: srv.Client(testenv.IngestScope()), admin: srv.Client(testenv.AdminScope())}
 }
 
 func baseConfig() ingest.Config {

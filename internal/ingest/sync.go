@@ -176,6 +176,7 @@ func (e *Engine) Sync(ctx context.Context, opts SyncOptions) (Result, error) {
 			return res, err
 		}
 	}
+	e.recorder().Synced(cfg.Source)
 	return res, nil
 }
 

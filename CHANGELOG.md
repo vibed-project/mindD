@@ -11,6 +11,15 @@ minor versions.
 
 ### Added
 
+- `mindd-ingest` (preview), the intake half of the context plane: a client of
+  mindD that reads documents from sources, stores the raw bytes and what it
+  makes of them, with `derived_from` lineage, and repairs itself after a crash.
+  Commands `validate [--sample N]`, `sync <source>` and `run`; Prometheus
+  metrics; its own scoped token. **No connector or pipeline ships yet.** The binary is
+  in the release archives and the container image, and the Helm chart can run
+  it with `ingest.enabled` (off by default). See
+  [Ingest](website/docs/ops/ingest.md).
+
 - Releases are signed with Sigstore cosign (keyless): the container image (the
   multi-arch index and every platform image, by digest) and `checksums.txt`,
   which covers every archive, with a `checksums.txt.sigstore.json` bundle.
