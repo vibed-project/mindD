@@ -53,6 +53,26 @@ type Connector interface {
 	Fetch(ctx context.Context, it Item) (io.ReadCloser, error)
 }
 
+// Lister is a Connector for a source with no change feed (a directory, a
+// bucket): instead of the changes since the cursor, its Discover lists every
+// item that exists, and the engine works out which ones are gone.
+//
+// A Lister's Discover must
+//   - yield every existing item whose ID sorts after the cursor, in ascending
+//     byte order of ID, and no Deleted items;
+//   - when stopped with ErrStopDiscovery, return the ID of the last item it
+//     yielded as the next cursor;
+//   - when the listing is complete, return "" as the next cursor, so that the
+//     next run starts a new pass from the beginning.
+//
+// After a run, every item the engine has state for whose ID lies in the range
+// the run listed, and that the listing did not yield, is processed as deleted.
+type Lister interface {
+	Connector
+	// ListsEverything marks the connector as a Lister.
+	ListsEverything()
+}
+
 // Document is what an Extractor made of an item's bytes.
 type Document struct {
 	Blocks []Block

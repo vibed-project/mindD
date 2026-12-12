@@ -1,0 +1,11 @@
+[
+  {
+    "content": "Release notes\n\nThis release adds the fs and s3 connectors.\nIt also adds a Markdown extractor.\n\nUpgrade with care:\nread the changelog first.",
+    "metadata": {
+      "locator": "lines=1-8",
+      "origin": "source",
+      "title": "notes"
+    },
+    "fragment": "lines=1-8"
+  }
+]

@@ -51,13 +51,18 @@ spec:
               containerPort: {{ regexFind "[0-9]+$" $metrics.addr | int }}
               protocol: TCP
           {{- end }}
-          {{- if .Values.ingest.token.existingSecret }}
+          {{- if or .Values.ingest.token.existingSecret .Values.ingest.extraEnv }}
           env:
+            {{- if .Values.ingest.token.existingSecret }}
             - name: {{ .Values.ingest.config.mindd.token_env }}
               valueFrom:
                 secretKeyRef:
                   name: {{ .Values.ingest.token.existingSecret }}
                   key: {{ .Values.ingest.token.key }}
+            {{- end }}
+            {{- with .Values.ingest.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           {{- end }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
@@ -67,10 +72,16 @@ spec:
             - name: config
               mountPath: /etc/mindd-ingest
               readOnly: true
+            {{- with .Values.ingest.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
       volumes:
         - name: config
           configMap:
             name: {{ include "mindd.ingestName" . }}-config
+        {{- with .Values.ingest.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

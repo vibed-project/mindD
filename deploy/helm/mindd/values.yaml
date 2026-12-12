@@ -159,8 +159,19 @@ ingest:
     limits:
       cpu: "1"
       memory: "1Gi"
-  # Rendered into ingest.yaml. Sources have no connector or pipeline to name
-  # until they ship, so there are none by default.
+  # Environment for the connectors' credentials, e.g. an s3 source's
+  # access_key_env and secret_key_env, from a Secret you create:
+  #   - name: DOCS_S3_ACCESS_KEY
+  #     valueFrom: { secretKeyRef: { name: docs-s3, key: access-key } }
+  extraEnv: []
+  # Volumes and mounts for fs sources (mount read-only), e.g. a PVC:
+  #   extraVolumes: [{ name: docs, persistentVolumeClaim: { claimName: docs } }]
+  #   extraVolumeMounts: [{ name: docs, mountPath: /data/docs, readOnly: true }]
+  extraVolumes: []
+  extraVolumeMounts: []
+  # Rendered into ingest.yaml. There are no sources by default; see
+  # website/docs/ops/ingest.md for the fs and s3 connectors and the text
+  # pipeline.
   config:
     mindd:
       # Empty = this release's mindd Service.

@@ -1,0 +1,92 @@
+[
+  {
+    "content": "# Long document",
+    "metadata": {
+      "heading_path": "Long document",
+      "locator": "lines=1",
+      "origin": "source",
+      "title": "Long document"
+    },
+    "fragment": "lines=1"
+  },
+  {
+    "content": "## Prose\n\nRecord passage memory sidecar backend chunk memory token memory sidecar source source sidecar. Sidecar source memory backend lease memory passage memory lease memory record. Source record backend search namespace backend token chunk backend sidecar memory token. Source revision bucket bucket chunk search lease namespace lease sidecar search file revision bucket search. Sidecar backend source namespace revision record file source memory sidecar revision revision chunk file bucket sidecar sidecar. File sidecar memory search bucket search passage chunk agent bucket chunk namespace. Backend file memory token search record lease passage passage file sidecar namespace bucket passage graph record source. Graph source chunk passage lease record sidecar namespace record lease lease agent file namespace graph search. Record source chunk revision record memory bucket passage. Passage passage backend file passage memory token sidecar token bucket namespace backend revision memory. Agent record backend chunk agent sidecar token passage record. Graph chunk chunk file backend backend file bucket file file search sidecar record backend revision graph file namespace. Agent token chunk record agent search sidecar graph chunk namespace chunk lease revision lease token lease. Lease token file chunk agent agent graph file graph token chunk bucket chunk chunk.",
+    "metadata": {
+      "heading_path": "Long document > Prose",
+      "locator": "lines=3-5",
+      "origin": "source",
+      "title": "Long document"
+    },
+    "fragment": "lines=3-5"
+  },
+  {
+    "content": "sidecar graph chunk namespace chunk lease revision lease token lease. Lease token file chunk agent agent graph file graph token chunk bucket chunk chunk.\n\nLease backend lease file token revision token file agent. Chunk sidecar backend passage token file namespace source revision sidecar passage bucket passage sidecar namespace. Record agent record bucket record file chunk record record agent. Backend record source token token agent graph token. Lease revision graph source record memory chunk bucket source record record agent. Namespace agent record namespace record file backend memory revision file backend memory lease token graph. Backend bucket agent sidecar bucket revision token graph. File lease graph token bucket record source backend passage bucket revision sidecar lease source sidecar. Search backend record chunk record graph record bucket lease backend passage. Namespace lease namespace source passage revision source token chunk revision sidecar chunk agent revision bucket. Agent passage revision search sidecar backend lease backend sidecar graph graph memory namespace graph record. Graph passage record file revision sidecar graph memory namespace source sidecar graph agent sidecar. Graph sidecar lease sidecar graph backend bucket agent revision source graph record memory lease backend namespace graph memory namespace token. Search token search bucket namespace graph chunk agent graph memory agent agent.",
+    "metadata": {
+      "heading_path": "Long document > Prose",
+      "locator": "lines=5-7",
+      "origin": "source",
+      "title": "Long document"
+    },
+    "fragment": "lines=5-7"
+  },
+  {
+    "content": "graph record memory lease backend namespace graph memory namespace token. Search token search bucket namespace graph chunk agent graph memory agent agent.\n\nToken file lease bucket backend source file passage search token lease revision token record passage chunk memory record agent. Graph source namespace memory sidecar passage search lease search. Bucket namespace namespace graph bucket agent graph chunk. Revision lease memory search token chunk namespace agent revision passage sidecar file graph. Token lease agent sidecar graph sidecar record passage memory passage agent search search lease sidecar record. Passage revision file record search record memory source record agent lease sidecar agent memory record chunk backend passage. Memory agent lease file graph agent bucket sidecar sidecar sidecar file graph sidecar graph lease. Token lease bucket file passage sidecar file search memory token sidecar record revision graph search record agent file memory. Graph backend token file search search bucket bucket bucket backend token search sidecar file agent. Bucket sidecar bucket graph passage token token sidecar sidecar record graph chunk. Graph backend chunk lease file file passage agent namespace agent. Bucket passage search record source chunk passage revision backend revision agent revision revision passage backend. Agent search graph chunk sidecar passage passage sidecar chunk source graph. Graph backend memory search record lease graph source.",
+    "metadata": {
+      "heading_path": "Long document > Prose",
+      "locator": "lines=7-9",
+      "origin": "source",
+      "title": "Long document"
+    },
+    "fragment": "lines=7-9"
+  },
+  {
+    "content": "## Code\n\n```go\n\tx0 := compute(0, \"revision\")\n\tx1 := compute(1, \"token\")\n\tx2 := compute(2, \"chunk\")\n\tx3 := compute(3, \"source\")\n\tx4 := compute(4, \"agent\")\n\tx5 := compute(5, \"passage\")\n\tx6 := compute(6, \"token\")\n\tx7 := compute(7, \"sidecar\")\n\tx8 := compute(8, \"memory\")\n\tx9 := compute(9, \"source\")\n\tx10 := compute(10, \"bucket\")\n\tx11 := compute(11, \"record\")\n\tx12 := compute(12, \"search\")\n\tx13 := compute(13, \"file\")\n\tx14 := compute(14, \"memory\")\n\tx15 := compute(15, \"record\")\n\tx16 := compute(16, \"namespace\")\n\tx17 := compute(17, \"file\")\n\tx18 := compute(18, \"source\")\n\tx19 := compute(19, \"revision\")\n\tx20 := compute(20, \"search\")\n\tx21 := compute(21, \"search\")\n\tx22 := compute(22, \"graph\")\n\tx23 := compute(23, \"graph\")\n\tx24 := compute(24, \"passage\")\n\tx25 := compute(25, \"lease\")\n\tx26 := compute(26, \"search\")\n\tx27 := compute(27, \"file\")\n\tx28 := compute(28, \"passage\")\n\tx29 := compute(29, \"backend\")\n\tx30 := compute(30, \"namespace\")\n\tx31 := compute(31, \"namespace\")\n\tx32 := compute(32, \"sidecar\")\n\tx33 := compute(33, \"token\")\n\tx34 := compute(34, \"file\")\n\tx35 := compute(35, \"lease\")\n\tx36 := compute(36, \"bucket\")\n\tx37 := compute(37, \"revision\")\n\tx38 := compute(38, \"bucket\")\n\tx39 := compute(39, \"source\")\n\tx40 := compute(40, \"record\")\n\tx41 := compute(41, \"token\")\n\tx42 := compute(42, \"lease\")\n\tx43 := compute(43, \"sidecar\")\n\tx44 := compute(44, \"namespace\")\n\tx45 := compute(45, \"revision\")\n\tx46 := compute(46, \"sidecar\")\n\tx47 := compute(47, \"revision\")",
+    "metadata": {
+      "heading_path": "Long document > Code",
+      "locator": "lines=11-61",
+      "origin": "source",
+      "title": "Long document"
+    },
+    "fragment": "lines=11-61"
+  },
+  {
+    "content": "\tx43 := compute(43, \"sidecar\")\n\tx44 := compute(44, \"namespace\")\n\tx45 := compute(45, \"revision\")\n\tx46 := compute(46, \"sidecar\")\n\tx47 := compute(47, \"revision\")\n\tx48 := compute(48, \"lease\")\n\tx49 := compute(49, \"chunk\")\n\tx50 := compute(50, \"graph\")\n\tx51 := compute(51, \"token\")\n\tx52 := compute(52, \"agent\")\n\tx53 := compute(53, \"source\")\n\tx54 := compute(54, \"passage\")\n\tx55 := compute(55, \"source\")\n\tx56 := compute(56, \"token\")\n\tx57 := compute(57, \"passage\")\n\tx58 := compute(58, \"graph\")\n\tx59 := compute(59, \"revision\")\n```",
+    "metadata": {
+      "heading_path": "Long document > Code",
+      "locator": "lines=57-74",
+      "origin": "source",
+      "title": "Long document"
+    },
+    "fragment": "lines=57-74"
+  },
+  {
+    "content": "## Run-on\n\nmemory file graph chunk record token sidecar graph lease passage passage bucket source search agent record memory source file file agent sidecar passage bucket bucket lease backend lease record record backend bucket sidecar memory agent record lease memory search record graph source backend backend sidecar search token passage graph lease agent agent search bucket graph revision lease file lease lease agent source search memory agent token file source sidecar graph lease source chunk lease file memory revision source chunk passage token agent search sidecar token file token search token lease bucket lease graph search backend file namespace lease file source memory record passage memory token agent record source memory memory namespace passage bucket revision backend sidecar namespace revision token namespace bucket memory search passage chunk revision bucket namespace backend agent sidecar graph sidecar chunk source backend token passage chunk search source sidecar memory file token chunk bucket token revision chunk file agent source lease passage memory passage memory bucket sidecar memory graph token sidecar revision chunk graph revision memory graph revision graph search agent sidecar agent lease backend file bucket passage graph source file record file namespace agent search record lease revision revision bucket chunk sidecar token passage namespace lease source sidecar memory file revision namespace source",
+    "metadata": {
+      "heading_path": "Long document > Run-on",
+      "locator": "lines=76-78",
+      "origin": "source",
+      "title": "Long document"
+    },
+    "fragment": "lines=76-78"
+  },
+  {
+    "content": "namespace agent search record lease revision revision bucket chunk sidecar token passage namespace lease source sidecar memory file revision namespace source backend sidecar graph sidecar token backend source file bucket namespace lease record source bucket lease backend search search graph graph chunk graph graph token bucket lease namespace lease lease record search token revision sidecar passage graph lease lease backend bucket memory backend agent file lease bucket chunk memory search lease backend memory token token sidecar chunk namespace bucket graph agent backend chunk token memory chunk revision record memory token graph memory token agent revision source chunk namespace search sidecar token memory file file sidecar source backend passage record sidecar namespace passage graph source search search source memory search chunk source source agent chunk token passage passage token agent source namespace source backend sidecar passage chunk bucket namespace record agent memory record passage sidecar chunk namespace record chunk search namespace namespace sidecar backend passage file token search record memory file revision memory passage sidecar namespace lease passage token file namespace token memory passage namespace passage chunk backend record lease token memory memory revision backend passage bucket search source search lease source passage chunk bucket bucket namespace agent agent file bucket lease bucket bucket namespace file passage backend sidecar record chunk source chunk sidecar bucket memory memory record sidecar revision sidecar memory passage record",
+    "metadata": {
+      "heading_path": "Long document > Run-on",
+      "locator": "lines=78",
+      "origin": "source",
+      "title": "Long document"
+    },
+    "fragment": "lines=78"
+  },
+  {
+    "content": "bucket namespace file passage backend sidecar record chunk source chunk sidecar bucket memory memory record sidecar revision sidecar memory passage record agent sidecar backend token record file search namespace lease sidecar chunk graph namespace revision graph bucket record graph file token graph lease revision chunk memory token namespace passage namespace graph revision passage namespace graph backend memory chunk bucket backend graph passage chunk graph passage chunk record chunk revision sidecar bucket lease namespace memory search graph search revision agent memory lease record search source source chunk memory record file lease memory agent memory agent chunk search backend chunk lease source search record token chunk file namespace record agent lease record bucket backend",
+    "metadata": {
+      "heading_path": "Long document > Run-on",
+      "locator": "lines=78",
+      "origin": "source",
+      "title": "Long document"
+    },
+    "fragment": "lines=78"
+  }
+]
