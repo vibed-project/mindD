@@ -1,7 +1,24 @@
 {
-  "extends": "@docusaurus/tsconfig",
+  // Not used by `docusaurus start/build`; only by `npm run typecheck` and IDEs.
+  //
+  // Inlines @docusaurus/tsconfig 3.x instead of extending it: that base sets
+  // `baseUrl`, which TypeScript 7 removed (TS5102). This mirrors the base
+  // shipped with Docusaurus v4 (no baseUrl, `${configDir}`-relative paths);
+  // switch back to `"extends": "@docusaurus/tsconfig"` once on Docusaurus 4.
+  "$schema": "https://json.schemastore.org/tsconfig",
   "compilerOptions": {
-    "baseUrl": "."
+    "allowJs": true,
+    "esModuleInterop": true,
+    "jsx": "preserve",
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"],
+    "moduleResolution": "bundler",
+    "module": "esnext",
+    "noEmit": true,
+    "paths": {
+      "@site/*": ["./*"]
+    },
+    "skipLibCheck": true
   },
   "exclude": [".docusaurus", "build"]
 }

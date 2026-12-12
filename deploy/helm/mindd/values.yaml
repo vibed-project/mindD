@@ -141,3 +141,36 @@ serviceMonitor:
   enabled: false
   interval: 30s
   labels: {}
+
+# The context plane's intake worker (mindd-ingest), a client of this mindd.
+# Off by default. See website/docs/ops/ingest.md for the config.
+ingest:
+  enabled: false
+  replicaCount: 1
+  # The ingest token lives in a Secret you create; the chart never renders it.
+  #   kubectl create secret generic mindd-ingest-token --from-literal=token=<token>
+  token:
+    existingSecret: ""
+    key: token
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "256Mi"
+    limits:
+      cpu: "1"
+      memory: "1Gi"
+  # Rendered into ingest.yaml. Sources have no connector or pipeline to name
+  # until they ship, so there are none by default.
+  config:
+    mindd:
+      # Empty = this release's mindd Service.
+      addr: ""
+      token_env: MINDD_INGEST_TOKEN
+    state:
+      kv: ingest-state
+      lease: ingest-locks
+      audit: ingest-audit
+    observability:
+      logging: { level: info, format: json }
+      metrics: { addr: ":9092" }
+    sources: []

@@ -1,4 +1,5 @@
-# GoReleaser builds the mindd server and the mindctl CLI for a tagged release
+# GoReleaser builds the mindd server, the mindctl CLI and the mindd-ingest
+# worker for a tagged release
 # and attaches them, with checksums, to the GitHub Release.
 #
 # Container images are NOT built here: the `image` job in
@@ -45,13 +46,30 @@ builds:
       - -X github.com/vibed-project/mindD/internal/version.Commit={{ .FullCommit }}
       - -X github.com/vibed-project/mindD/internal/version.BuildDate={{ .Date }}
 
+  - id: mindd-ingest
+    main: ./cmd/mindd-ingest
+    binary: mindd-ingest
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X github.com/vibed-project/mindD/internal/version.Version={{ .Version }}
+      - -X github.com/vibed-project/mindD/internal/version.Commit={{ .FullCommit }}
+      - -X github.com/vibed-project/mindD/internal/version.BuildDate={{ .Date }}
+
 archives:
-  # One archive per platform holding both binaries: mindctl mints the tokens
-  # the mindd it ships with will accept, so they should never be skewed.
+  # One archive per platform holding every binary: mindctl mints the tokens
+  # the mindd it ships with will accept, and mindd-ingest speaks the API of
+  # that mindd, so they should never be skewed.
   - id: mindd
     ids:
       - mindd
       - mindctl
+      - mindd-ingest
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     formats:
       - tar.gz
@@ -68,6 +86,16 @@ archives:
 
 checksum:
   name_template: checksums.txt
+
+# Keyless Sigstore signature over checksums.txt, which covers every archive.
+# The bundle holds the signature, the Fulcio certificate (naming the release
+# workflow at this tag) and the Rekor transparency-log entry.
+signs:
+  - cmd: cosign
+    artifacts: checksum
+    signature: "${artifact}.sigstore.json"
+    args: ["sign-blob", "--yes", "--bundle=${signature}", "${artifact}"]
+    output: true
 
 snapshot:
   version_template: "{{ incpatch .Version }}-snapshot"
@@ -121,8 +149,21 @@ release:
   footer: |
     ---
 
-    Verify a download against `checksums.txt`:
+    Verify that `checksums.txt` was signed by this repository's release
+    workflow, then check your download against it:
 
     ```
+    cosign verify-blob checksums.txt \
+      --bundle checksums.txt.sigstore.json \
+      --certificate-identity "https://github.com/vibed-project/mindD/.github/workflows/release.yml@refs/tags/{{ .Tag }}" \
+      --certificate-oidc-issuer https://token.actions.githubusercontent.com
     sha256sum -c checksums.txt --ignore-missing
+    ```
+
+    Verify the container image:
+
+    ```
+    cosign verify ghcr.io/vibed-project/mindd:{{ .Tag }} \
+      --certificate-identity "https://github.com/vibed-project/mindD/.github/workflows/release.yml@refs/tags/{{ .Tag }}" \
+      --certificate-oidc-issuer https://token.actions.githubusercontent.com
     ```

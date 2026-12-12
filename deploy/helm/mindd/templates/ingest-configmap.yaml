@@ -1,0 +1,23 @@
+{{- if .Values.ingest.enabled }}
+{{- if not .Values.ingest.config.sources }}
+{{- fail "ingest.enabled is true but ingest.config.sources is empty. Define at least one source; see website/docs/ops/ingest.md." }}
+{{- end }}
+{{- if not (or .Values.ingest.token.existingSecret .Values.ingest.config.mindd.token_file) }}
+{{- fail "ingest.token.existingSecret is required: the name of a Secret holding the ingest token under ingest.token.key. Mint one with `mindctl token issue`, limited to the ingest namespaces." }}
+{{- end }}
+{{- $cfg := deepCopy .Values.ingest.config }}
+{{- if not $cfg.mindd.addr }}
+{{- $_ := set $cfg.mindd "addr" (printf "dns:///%s:%v" (include "mindd.fullname" .) .Values.service.grpcPort) }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "mindd.ingestName" . }}-config
+  labels:
+    {{- include "mindd.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ingest
+data:
+  # No secret in here: the token comes from the environment.
+  ingest.yaml: |
+    {{- toYaml $cfg | nindent 4 }}
+{{- end }}

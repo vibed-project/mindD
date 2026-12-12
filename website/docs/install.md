@@ -63,9 +63,41 @@ sudo install -m 0755 mindd mindctl /usr/local/bin/
 The archives also carry `LICENSE`, `NOTICE`, `README.md`, `CHANGELOG.md` and
 `configs/example.yaml`.
 
+## Verify signatures
+
+Releases after v0.3.0 are signed with [Sigstore](https://www.sigstore.dev/)
+cosign, keyless: the signing certificate is issued to this repository's
+release workflow at the release tag, and every signature is recorded in the
+public Rekor transparency log. There is no key to download. You need
+[cosign](https://docs.sigstore.dev/cosign/system_config/installation/) v2.4 or
+newer.
+
+`checksums.txt` is signed, and it covers every archive. Verify it before you
+run `sha256sum -c`:
+
+```bash
+curl -sSLO "https://github.com/vibed-project/mindD/releases/download/v${VERSION}/checksums.txt.sigstore.json"
+cosign verify-blob checksums.txt \
+  --bundle checksums.txt.sigstore.json \
+  --certificate-identity "https://github.com/vibed-project/mindD/.github/workflows/release.yml@refs/tags/v${VERSION}" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+The container image is signed by digest, the multi-arch index and each
+platform image:
+
+```bash
+cosign verify "ghcr.io/vibed-project/mindd:v${VERSION}" \
+  --certificate-identity "https://github.com/vibed-project/mindD/.github/workflows/release.yml@refs/tags/v${VERSION}" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+A signature that verifies proves the artifact was built by mindD's release
+workflow from that tag; it does not prove the tag's code is free of bugs.
+
 ## `go install`
 
-Needs Go 1.26 or newer. This builds from source at the tag, so there is no
+Needs Go 1.26 or newer for v0.3.0 (Go 1.27 for later releases). This builds from source at the tag, so there is no
 checksum step and no container runtime involved:
 
 ```bash
