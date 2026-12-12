@@ -1,0 +1,52 @@
+[
+  {
+    "content": "# Running mindd\n\nmindd is a memory sidecar. It runs beside one or more agents and keeps\ntheir memory in pluggable backends.",
+    "metadata": {
+      "heading_path": "Running mindd",
+      "locator": "lines=6-9",
+      "origin": "source",
+      "title": "Operator guide"
+    },
+    "fragment": "lines=6-9"
+  },
+  {
+    "content": "## Install\n\nDownload the archive for your platform and unpack it:\n\n```sh\ntar xzf mindd_linux_amd64.tar.gz\n./mindd --config mindd.yaml\n```\n\nThe binary needs no other files.",
+    "metadata": {
+      "heading_path": "Running mindd > Install",
+      "locator": "lines=11-20",
+      "origin": "source",
+      "title": "Operator guide"
+    },
+    "fragment": "lines=11-20"
+  },
+  {
+    "content": "## Configure\n\n| Key | Default | Meaning |\n|-----|---------|---------|\n| `server.addr` | `:7070` | gRPC listener |\n| `http.addr` | `:7071` | HTTP gateway |\n\n- Secrets come from the environment.\n- Never put a key in YAML.\n  - Not even in a test file.\n\n> Hot reload swaps only the auth verifier, the policy and the log level.",
+    "metadata": {
+      "heading_path": "Running mindd > Configure",
+      "locator": "lines=22-33",
+      "origin": "source",
+      "title": "Operator guide"
+    },
+    "fragment": "lines=22-33"
+  },
+  {
+    "content": "### TLS\n\nSet `server.tls.cert` and `server.tls.key`. See [the TLS page][tls].\n\n[tls]: https://example.com/tls",
+    "metadata": {
+      "heading_path": "Running mindd > Configure > TLS",
+      "locator": "lines=35-39",
+      "origin": "source",
+      "title": "Operator guide"
+    },
+    "fragment": "lines=35-39"
+  },
+  {
+    "content": "## Troubleshooting\n\nCheck the logs first.",
+    "metadata": {
+      "heading_path": "Running mindd > Troubleshooting",
+      "locator": "lines=43-45",
+      "origin": "source",
+      "title": "Operator guide"
+    },
+    "fragment": "lines=43-45"
+  }
+]

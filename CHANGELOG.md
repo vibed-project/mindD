@@ -15,10 +15,19 @@ minor versions.
   mindD that reads documents from sources, stores the raw bytes and what it
   makes of them, with `derived_from` lineage, and repairs itself after a crash.
   Commands `validate [--sample N]`, `sync <source>` and `run`; Prometheus
-  metrics; its own scoped token. **No connector or pipeline ships yet.** The binary is
+  metrics; its own scoped token. The binary is
   in the release archives and the container image, and the Helm chart can run
   it with `ingest.enabled` (off by default). See
   [Ingest](website/docs/ops/ingest.md).
+
+- `mindd-ingest` connectors `fs` (a directory tree, confined to its root,
+  symbolic links skipped) and `s3` (a bucket of any S3-compatible store), and
+  the `text` pipeline: plain text and Markdown cut into passages of about 400
+  tokens, structure first, each with its heading path and a `lines=` locator in
+  its `derived_from` reference. Files or objects that disappear from a source
+  are retired; a pass that lists nothing while items are indexed fails instead.
+  The Helm chart takes `ingest.extraEnv`, `ingest.extraVolumes` and
+  `ingest.extraVolumeMounts` for connector credentials and mounted files.
 
 - Releases are signed with Sigstore cosign (keyless): the container image (the
   multi-arch index and every platform image, by digest) and `checksums.txt`,

@@ -22,6 +22,7 @@ import (
 
 	"github.com/vibed-project/mindD/internal/config"
 	"github.com/vibed-project/mindD/internal/ingest"
+	_ "github.com/vibed-project/mindD/internal/ingest/builtin" // the shipped connectors and pipelines
 	"github.com/vibed-project/mindD/internal/obs"
 	planecfg "github.com/vibed-project/mindD/internal/plane/config"
 	"github.com/vibed-project/mindD/internal/plane/telemetry"

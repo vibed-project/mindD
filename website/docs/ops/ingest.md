@@ -11,11 +11,10 @@ mindD. It is a **client** of mindD. It never touches a database or a driver; it
 calls the same gRPC API as any agent, with a token of its own.
 
 :::note Preview
-The binary, its config and its metrics are in place. **No connector or
-pipeline ships yet**, so a build today knows no `connector:` or `pipeline:` name
-and `validate` says so. Connectors for directories and S3 and the text, Markdown
-and PDF pipelines come next. The binary ships in the release archives and in the
-container image, and the Helm chart can run it (see below).
+Two connectors ship, [`fs`](#fs-a-directory-tree) and [`s3`](#s3-a-bucket), and
+one pipeline, [`text`](#the-text-pipeline), for plain text and Markdown. HTML,
+PDF, DOCX and PPTX come next. The binary ships in the release archives and in
+the container image, and the Helm chart can run it (see below).
 :::
 
 ## What it does to a document
@@ -102,6 +101,106 @@ variable or a file.
 source and keeps them for `as_of` reads. `purge` removes the records of every
 revision and the raw artifacts for good, for erasure requests.
 
+## Connectors
+
+Neither connector has a change feed: each pass lists every file or object, and
+an unchanged one costs one state read and nothing else. An item that is no
+longer listed is processed as deleted (see `on_delete`). Both list in path or
+key order and resume a pass cut short by `max_items_per_run` where it stopped.
+
+A pass that lists **nothing** while items are indexed fails instead of deleting
+them all: an empty listing is more often a missing mount or a wrong prefix than
+a source emptied on purpose. To really empty a source, remove it from the config.
+
+Both take the same filters, matched on the path below the root or prefix:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `include` | `["*.md", "*.markdown", "*.txt"]` | files to take |
+| `exclude` | `[]` | files or directories to skip, whatever `include` says |
+| `hidden` | `false` | also take names starting with `.` |
+
+A pattern without a `/` matches the last element of a path (`*.md` matches
+`a/b/c.md`, `drafts` matches every directory named `drafts`); a pattern with a
+`/` matches the whole path. The syntax is Go's
+[`path.Match`](https://pkg.go.dev/path#Match). The content type comes from the
+file extension, from a fixed table, so it is the same on every machine.
+
+If a file or object changes between listing and reading, the read fails and the
+next pass picks up the new revision; stored bytes never disagree with the
+revision recorded for them.
+
+### `fs`: a directory tree
+
+```yaml
+connector: fs
+options:
+  root: /data/docs        # required; must exist when the source starts
+  revision: stat          # stat (size and modification time) or digest (SHA-256 of the content)
+  uri_base: ""            # e.g. https://wiki.example.com/docs; default file:// URIs
+  include: ["*.md"]
+  exclude: ["drafts"]
+```
+
+Every path is resolved inside `root`: nothing outside it can be read, and
+symbolic links are skipped, not followed. `revision: digest` reads every file on
+every pass; use it where modification times are unreliable (some network file
+systems, files restored from backup). An item's id is its path below the root.
+
+### `s3`: a bucket
+
+```yaml
+connector: s3
+options:
+  endpoint: minio.storage:9000         # required, host[:port], no scheme
+  bucket: docs                         # required; must exist when the source starts
+  prefix: handbook/                    # only keys under it
+  region: ""
+  secure: true                         # https; false for plain http
+  path_style: false                    # force path-style requests
+  access_key_env: DOCS_S3_ACCESS_KEY   # names of environment variables;
+  secret_key_env: DOCS_S3_SECRET_KEY   # neither set means anonymous access
+  session_token_env: ""
+  uri_base: ""                         # default s3://<bucket>/<key>
+```
+
+Credentials come from environment variables only, never from the file. The
+revision is the object's ETag, and an item's id is its full key. Works with AWS
+S3, MinIO, SeaweedFS and other S3-compatible stores.
+
+## The `text` pipeline
+
+```yaml
+pipeline:
+  name: text
+  options:
+    max_tokens: 400       # passage size, 50 to 8000
+    overlap_tokens: 40    # repeated from one passage to the next, at most half of max_tokens
+```
+
+Tokens are estimated as characters divided by four. Plain text (`.txt`) is cut
+into paragraphs at blank lines. Markdown (`.md`, `.markdown`; CommonMark with
+GitHub tables) is cut into its blocks, and each block keeps the headings above
+it. YAML front matter is skipped; its `title` names the document, otherwise the
+first level-one heading does, otherwise the file name.
+
+Passages are cut structure first: a heading starts a new passage, blocks are
+packed whole while they fit, and only a block too large for one passage is
+split, code and tables at line ends, prose at sentence ends. A passage keeps its
+Markdown as written. Each record carries:
+
+| Field | Value |
+|---|---|
+| `doc_id`, `chunk_index`, `uri`, `content_type` | from the item |
+| `modality` | `TEXT` |
+| `metadata.title` | the document's title |
+| `metadata.heading_path` | the headings above the passage, joined by ` > ` |
+| `metadata.locator` | the lines it came from, e.g. `lines=12-30` |
+| `derived_from` | the raw artifact, its SHA-256, and the same `lines=` locator as fragment |
+
+A file that is not valid text (a NUL byte near its start) or whose type has no
+extractor is parked as `failed` at once instead of retried.
+
 ## The token
 
 Give the ingest deployment its own token, limited to its namespaces:
@@ -154,7 +253,19 @@ helm upgrade --install mindd deploy/helm/mindd \
   -f my-sources.yaml      # holds ingest.config.sources
 ```
 
-`ingest.config` is rendered into `ingest.yaml` as above. Leave
+`ingest.config` is rendered into `ingest.yaml` as above. Connector credentials
+go in `ingest.extraEnv` (from a Secret you create), and an `fs` source's files
+in `ingest.extraVolumes` and `ingest.extraVolumeMounts`; mount them read-only:
+
+```yaml
+ingest:
+  extraEnv:
+    - name: DOCS_S3_SECRET_KEY
+      valueFrom: { secretKeyRef: { name: docs-s3, key: secret-key } }
+  extraVolumes: [{ name: docs, persistentVolumeClaim: { claimName: docs } }]
+  extraVolumeMounts: [{ name: docs, mountPath: /data/docs, readOnly: true }]
+```
+ Leave
 `ingest.config.mindd.addr` empty to point at the release's own `mindd` Service.
 The three state namespaces must exist on the server. The chart refuses to render
 with no sources or no token. More than one replica only buys failover: a lease

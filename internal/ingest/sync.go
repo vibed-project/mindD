@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -140,11 +142,26 @@ func (e *Engine) Sync(ctx context.Context, opts SyncOptions) (Result, error) {
 	var next string
 	var discoverErr error
 	if retryErr == nil {
+		_, lister := e.Connector.(Lister)
+		var seen map[string]bool
+		if lister {
+			seen = map[string]bool{}
+		}
 		count := 0
+		prev := cursor
 		next, discoverErr = e.Connector.Discover(ctx, cursor, func(it Item) error {
 			if cfg.MaxItemsPerRun > 0 && count >= cfg.MaxItemsPerRun {
 				res.More = true
 				return ErrStopDiscovery
+			}
+			if lister {
+				// The sweep below trusts the order: an item listed out of
+				// order could be taken for a deleted one.
+				if it.Deleted || it.ID == "" || (prev != "" && it.ID <= prev) {
+					return fmt.Errorf("connector listed %q after %q: a Lister lists existing items in ascending order", it.ID, prev)
+				}
+				prev = it.ID
+				seen[it.ID] = true
 			}
 			count++
 			mu.Lock()
@@ -152,6 +169,9 @@ func (e *Engine) Sync(ctx context.Context, opts SyncOptions) (Result, error) {
 			mu.Unlock()
 			return feed(job{it: it})
 		})
+		if lister && discoverErr == nil && ctx.Err() == nil {
+			discoverErr = e.sweep(ctx, cursor, next, res.More, seen, func(it Item) error { return feed(job{it: it}) })
+		}
 	}
 	close(work)
 	wg.Wait()
@@ -180,9 +200,68 @@ func (e *Engine) Sync(ctx context.Context, opts SyncOptions) (Result, error) {
 	return res, nil
 }
 
+// sweep feeds, as deleted, every item with state in the range a Lister's run
+// covered that the run did not list. The range starts after from; it ends at
+// to when the run stopped early, and covers the rest of the source otherwise.
+func (e *Engine) sweep(ctx context.Context, from, to string, stopped bool, seen map[string]bool, feed func(Item) error) error {
+	var gone []Item
+	known := 0
+	err := e.scanStates(ctx, func(st ItemState) {
+		if st.Status == StatusDeleted {
+			return
+		}
+		known++
+		before := from != "" && st.ItemID <= from
+		after := stopped && st.ItemID > to
+		if before || after || seen[st.ItemID] {
+			return
+		}
+		// The generation tells two deletions of one revision apart.
+		gone = append(gone, Item{ID: st.ItemID, Rev: fmt.Sprintf("deleted@%d", st.Generation), Deleted: true})
+	})
+	if err != nil {
+		return err
+	}
+	// A whole pass that lists nothing at all is more likely a missing mount or
+	// a wrong prefix than a source emptied on purpose.
+	if from == "" && !stopped && len(seen) == 0 && len(gone) > 0 {
+		return fmt.Errorf("the source listed no items but %d are indexed; refusing to delete them all (check the connector's root, bucket or prefix)", known)
+	}
+	slices.SortFunc(gone, func(a, b Item) int { return strings.Compare(a.ID, b.ID) })
+	for _, it := range gone {
+		if err := feed(it); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // retryItems feeds the items earlier runs left in retry (and, if asked, failed).
 func (e *Engine) retryItems(ctx context.Context, opts SyncOptions, feed func(Item) error) (int, error) {
 	var parked []Item
+	err := e.scanStates(ctx, func(st ItemState) {
+		if st.Item == nil {
+			return
+		}
+		if st.Status == StatusRetry || (opts.RetryFailed && st.Status == StatusFailed) {
+			parked = append(parked, *st.Item)
+		}
+	})
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, it := range parked {
+		if err := feed(it); err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
+}
+
+// scanStates calls fn with every readable item state of the source.
+func (e *Engine) scanStates(ctx context.Context, fn func(ItemState)) error {
 	after := ""
 	for {
 		var page []*kvv1.KVItem
@@ -207,30 +286,20 @@ func (e *Engine) retryItems(ctx context.Context, opts SyncOptions, feed func(Ite
 			}
 		})
 		if err != nil {
-			return 0, fmt.Errorf("scan item state: %w", err)
+			return fmt.Errorf("scan item state: %w", err)
 		}
 		for _, kv := range page {
 			after = kv.GetKey()
 			var st ItemState
-			if json.Unmarshal(kv.GetValue(), &st) != nil || st.Item == nil {
+			if json.Unmarshal(kv.GetValue(), &st) != nil {
 				continue
 			}
-			if st.Status == StatusRetry || (opts.RetryFailed && st.Status == StatusFailed) {
-				parked = append(parked, *st.Item)
-			}
+			fn(st)
 		}
 		if len(page) < 500 {
-			break
+			return nil
 		}
 	}
-	n := 0
-	for _, it := range parked {
-		if err := feed(it); err != nil {
-			return n, err
-		}
-		n++
-	}
-	return n, nil
 }
 
 func (e *Engine) loadCursor(ctx context.Context) (string, uint64, error) {

@@ -1,0 +1,8 @@
+Release notes
+
+This release adds the fs and s3 connectors.
+It also adds a Markdown extractor.
+
+
+Upgrade with care:   
+read the changelog first.
