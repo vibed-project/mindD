@@ -25,6 +25,13 @@ minor versions.
   which covers every archive, with a `checksums.txt.sigstore.json` bundle.
   See [Install → Verify signatures](website/docs/install.md#verify-signatures).
 
+### Security
+
+- `golang.org/x/net` 0.62.0 → 0.64.0 (GO-2026-7051, in IDNA host name
+  handling), reachable from the OpenAI-compatible embedder's HTTP client.
+  OpenTelemetry 1.47 → 1.48 alongside, with the resource's semantic
+  conventions moved to schema 1.45 to match the SDK.
+
 ## [0.3.0] - 2026-12-06
 
 Lineage on episodic events and artifacts, and dependency updates that fix
