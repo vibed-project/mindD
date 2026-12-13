@@ -9,11 +9,13 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -23,6 +25,7 @@ import (
 	"github.com/vibed-project/mindD/internal/config"
 	"github.com/vibed-project/mindD/internal/ingest"
 	_ "github.com/vibed-project/mindD/internal/ingest/builtin" // the shipped connectors and pipelines
+	"github.com/vibed-project/mindD/internal/ingest/connectors/push"
 	"github.com/vibed-project/mindD/internal/obs"
 	planecfg "github.com/vibed-project/mindD/internal/plane/config"
 	"github.com/vibed-project/mindD/internal/plane/telemetry"
@@ -185,6 +188,11 @@ func cmdValidate(ctx context.Context, cfgPath string, args []string, stdout, std
 			continue
 		}
 		defer func() { _ = e.Close() }()
+		if _, ok := e.Connector.(ingest.Pusher); ok && s.cfg.Listen.HTTP == "" {
+			_, _ = fmt.Fprintf(stdout, "%s: FAIL a push source needs listen.http, where its sender pushes\n", name)
+			problems++
+			continue
+		}
 		bad := e.Probe(ctx)
 		for _, p := range bad {
 			_, _ = fmt.Fprintf(stdout, "%s: FAIL %v\n", name, p)
@@ -255,6 +263,9 @@ func cmdSync(ctx context.Context, cfgPath string, args []string, stdout, stderr 
 		return err
 	}
 	defer func() { _ = e.Close() }()
+	if _, ok := e.Connector.(ingest.Pusher); ok {
+		return fmt.Errorf("source %q receives pushes: it is never synced, and a failed push is retried by its sender", name)
+	}
 	res, err := e.Sync(ctx, ingest.SyncOptions{RetryFailed: *retry})
 	if errors.Is(err, ingest.ErrSourceBusy) {
 		return fmt.Errorf("source %q is being synced by another process", name)
@@ -315,9 +326,71 @@ func cmdRun(ctx context.Context, cfgPath string, args []string, stderr io.Writer
 
 	s.log.Info("mindd-ingest running", "version", version.String(), "sources", len(s.cfg.Sources))
 	svc := &ingest.Service{Client: s.client, Recorder: rec, Logger: s.log}
+	if s.cfg.Listen.HTTP != "" {
+		svc.Serve = func(ctx context.Context, pushed []*ingest.Engine) error {
+			return servePush(ctx, s.cfg.Listen, pushed, s.log, nil)
+		}
+	}
 	if err := svc.Run(ctx, s.specs()); err != nil {
 		return err
 	}
 	s.log.Info("mindd-ingest stopped")
 	return nil
+}
+
+// servePush serves the push routes of the given sources, and GET /healthz, on
+// listen.http until ctx ends. ready, if set, is told the address.
+func servePush(ctx context.Context, l planecfg.IngestListen, pushed []*ingest.Engine, log *slog.Logger, ready func(addr string)) error {
+	h, err := push.Handler(pushed, log)
+	if err != nil {
+		return err
+	}
+	var tlsCfg *tls.Config
+	if l.TLS.CertFile != "" {
+		cert, err := tls.LoadX509KeyPair(l.TLS.CertFile, l.TLS.KeyFile)
+		if err != nil {
+			return fmt.Errorf("listen.tls: %w", err)
+		}
+		tlsCfg = &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}
+	}
+	mux := http.NewServeMux()
+	mux.Handle("/v1/", h)
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "ok\n")
+	})
+	// No WriteTimeout: a push is answered once it is indexed, which for a
+	// large document can take a while. The sender's own timeout bounds it.
+	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 5 * time.Minute, TLSConfig: tlsCfg}
+	lis, err := net.Listen("tcp", l.HTTP)
+	if err != nil {
+		return fmt.Errorf("listen.http: %w", err)
+	}
+	errs := make(chan error, 1)
+	go func() {
+		if tlsCfg != nil {
+			errs <- srv.ServeTLS(lis, "", "")
+		} else {
+			errs <- srv.Serve(lis)
+		}
+	}()
+	if tlsCfg == nil {
+		log.Warn("serving pushes without TLS: senders' secrets cross the network in the clear; set listen.tls outside loopback")
+	}
+	names := make([]string, len(pushed))
+	for i, e := range pushed {
+		names[i] = e.Config.Source
+	}
+	log.Info("receiving pushes", "addr", lis.Addr().String(), "sources", names)
+	if ready != nil {
+		ready(lis.Addr().String())
+	}
+	select {
+	case <-ctx.Done():
+		down, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(down)
+		return nil
+	case err := <-errs:
+		return fmt.Errorf("listen.http: %w", err)
+	}
 }

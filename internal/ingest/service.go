@@ -32,6 +32,10 @@ type Service struct {
 	Client   *client.Client
 	Recorder Recorder
 	Logger   *slog.Logger
+	// Serve receives the engines of the sources whose connector is a Pusher
+	// and serves them until ctx is done. Run fails if there are such sources
+	// and Serve is nil, and stops when Serve returns an error.
+	Serve func(ctx context.Context, pushed []*Engine) error
 }
 
 func (s *Service) logger() *slog.Logger {
@@ -100,8 +104,31 @@ func (s *Service) Run(ctx context.Context, specs []Spec) error {
 		}
 		engines = append(engines, e)
 	}
+	var pushed []*Engine
+	for _, e := range engines {
+		if _, ok := e.Connector.(Pusher); ok {
+			pushed = append(pushed, e)
+		}
+	}
+	if len(pushed) > 0 && s.Serve == nil {
+		return fmt.Errorf("source %q receives pushes, but nothing serves them", pushed[0].Config.Source)
+	}
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
 	var wg sync.WaitGroup
+	if len(pushed) > 0 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := s.Serve(ctx, pushed); err != nil {
+				cancel(err)
+			}
+		}()
+	}
 	for i, e := range engines {
+		if _, ok := e.Connector.(Pusher); ok {
+			continue // never synced: its items arrive through Serve
+		}
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -109,6 +136,9 @@ func (s *Service) Run(ctx context.Context, specs []Spec) error {
 		}()
 	}
 	wg.Wait()
+	if err := context.Cause(ctx); err != nil && !errors.Is(err, context.Canceled) {
+		return err
+	}
 	return nil
 }
 

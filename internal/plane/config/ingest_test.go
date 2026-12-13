@@ -51,6 +51,12 @@ func TestLoadIngest(t *testing.T) {
 	assert.False(t, ok)
 }
 
+func TestLoadIngest_Listen(t *testing.T) {
+	c, err := LoadIngest(write(t, strings.Replace(valid, "sources:", "listen: { http: \":8082\", tls: { cert_file: /c.pem, key_file: /k.pem } }\nsources:", 1)))
+	require.NoError(t, err)
+	assert.Equal(t, IngestListen{HTTP: ":8082", TLS: ServerTLS{CertFile: "/c.pem", KeyFile: "/k.pem"}}, c.Listen)
+}
+
 func TestLoadIngest_Defaults(t *testing.T) {
 	c, err := LoadIngest(write(t, strings.Replace(valid, "    interval: 10m\n", "", 1)))
 	require.NoError(t, err)
@@ -72,6 +78,8 @@ func TestLoadIngest_Rejects(t *testing.T) {
 		"negative limit":     {"workers: 2", "workers: -1", "must not be negative"},
 		"no semantic target": {"semantic: knowledge, ", "", "targets.artifact and targets.semantic"},
 		"no connector":       {"    connector: fs\n", "", "connector is required"},
+		"tls without key":    {"sources:", "listen: { http: \":8082\", tls: { cert_file: /c.pem } }\nsources:", "cert_file and key_file go together"},
+		"tls without http":   {"sources:", "listen: { tls: { cert_file: /c.pem, key_file: /k.pem } }\nsources:", "listen.http is not"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
