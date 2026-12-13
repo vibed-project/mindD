@@ -18,7 +18,8 @@ do not include it. Until then, build it from a checkout (`make build` produces
 :::
 
 :::note Preview
-Two connectors ship, [`fs`](#fs-a-directory-tree) and [`s3`](#s3-a-bucket), and
+Three connectors ship, [`fs`](#fs-a-directory-tree), [`s3`](#s3-a-bucket) and
+[`git`](#git-a-repository), and
 one pipeline, [`text`](#the-text-pipeline), for plain text, Markdown, HTML, PDF,
 DOCX and PPTX. The binary ships in the release archives and in the container
 image, and the Helm chart can run it (see below).
@@ -177,6 +178,43 @@ object's ETag, and an item's id is its full key. Works with AWS S3, Cloudflare
 R2, SeaweedFS, Garage and other S3-compatible stores. Without `path_style`,
 buckets are addressed virtual-hosted style on AWS S3, Google Cloud Storage and
 Aliyun OSS endpoints and path style on every other host.
+
+### `git`: a repository
+
+```yaml
+connector: git
+options:
+  url: https://github.com/acme/handbook.git   # required: https://, http://, ssh://, git@host:path or file://
+  ref: main                                   # a branch or tag; default: the remote's HEAD
+  path: docs/                                 # only files under it
+  include: ["*.md"]                           # as for fs, matched below path
+  exclude: ["drafts"]
+  hidden: false
+  token_env: HANDBOOK_GIT_TOKEN               # HTTPS: an access token, from the environment
+  username: ""                                # with token_env; default "git"
+  ssh_key_file: /etc/git/id_ed25519           # SSH: an unencrypted private key
+  ssh_known_hosts_file: /etc/git/known_hosts  # required with an SSH URL
+  cache_dir: ""                               # where fetched objects are kept; default: a temporary directory
+  uri_base: https://github.com/acme/handbook/blob/main/   # default: <url>#<path>
+```
+
+Each pass fetches the newest commit of `ref` (a shallow fetch: no history) and
+lists every file of its tree. A file's id is its path in the repository and
+its revision is its **blob hash**, so a commit that leaves a file unchanged
+does not reprocess it, and a file removed or renamed in a commit is retired.
+The bytes are read by that hash, so what is stored always matches the
+revision listed. Each item's metadata records the commit it was listed at.
+
+No git binary is needed: the connector is pure Go, and `file://` URLs (a
+bare repository or a working copy, mounted into the container) are read in
+process. Symbolic links and submodules are skipped, and Git LFS files are read
+as their pointer files.
+
+Credentials come from the environment or mounted files only: an HTTPS token
+from `token_env` (GitHub and GitLab accept any user name with a token), or an
+SSH key and a `known_hosts` file. The server's SSH key is always checked; there
+is no option to skip it. A password in the URL is refused. With `cache_dir` on
+a volume, a restart does not fetch again what it already has.
 
 ## The `text` pipeline
 

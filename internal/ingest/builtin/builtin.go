@@ -3,8 +3,9 @@
 //
 //	import _ "github.com/vibed-project/mindD/internal/ingest/builtin"
 //
-// Connectors: fs (a directory tree) and s3 (a bucket). Pipelines: text (plain
-// text, Markdown, HTML, PDF, DOCX and PPTX, cut into passages).
+// Connectors: fs (a directory tree), git (a repository) and s3 (a bucket).
+// Pipelines: text (plain text, Markdown, HTML, PDF, DOCX and PPTX, cut into
+// passages).
 package builtin
 
 import (
@@ -12,8 +13,9 @@ import (
 	"time"
 
 	"github.com/vibed-project/mindD/internal/ingest"
-	_ "github.com/vibed-project/mindD/internal/ingest/connectors/fs" // registers "fs"
-	_ "github.com/vibed-project/mindD/internal/ingest/connectors/s3" // registers "s3"
+	_ "github.com/vibed-project/mindD/internal/ingest/connectors/fs"  // registers "fs"
+	_ "github.com/vibed-project/mindD/internal/ingest/connectors/git" // registers "git"
+	_ "github.com/vibed-project/mindD/internal/ingest/connectors/s3"  // registers "s3"
 	"github.com/vibed-project/mindD/internal/ingest/extract"
 	"github.com/vibed-project/mindD/internal/ingest/shape"
 )

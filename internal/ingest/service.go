@@ -87,13 +87,18 @@ func pipelineDigest(name string, options map[string]any, version string) string 
 // in step. A sync that fails is logged and tried again at the next interval; a
 // source held by another process is skipped quietly.
 func (s *Service) Run(ctx context.Context, specs []Spec) error {
-	engines := make([]*Engine, len(specs))
-	for i, sp := range specs {
+	engines := make([]*Engine, 0, len(specs))
+	defer func() {
+		for _, e := range engines {
+			_ = e.Close()
+		}
+	}()
+	for _, sp := range specs {
 		e, err := s.Engine(ctx, sp)
 		if err != nil {
 			return err
 		}
-		engines[i] = e
+		engines = append(engines, e)
 	}
 	var wg sync.WaitGroup
 	for i, e := range engines {
