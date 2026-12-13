@@ -197,7 +197,9 @@ point those namespaces at Postgres or S3.
 refuses to render without at least one source in `ingest.config.sources`, or
 without `ingest.token.existingSecret` (a Secret you create holding the ingest
 token under `ingest.token.key`, default `token`). Leave
-`ingest.config.mindd.addr` empty to reach this release's `mindd` Service.
+`ingest.config.mindd.addr` empty to reach this release's `mindd` Service, in
+plaintext unless `tls.enabled`; then set `ingest.config.mindd.tls.ca_file` to
+the CA that signed mindd's certificate.
 
 | Value | Default | Meaning |
 |---|---|---|

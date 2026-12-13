@@ -8,6 +8,12 @@
 {{- $cfg := deepCopy .Values.ingest.config }}
 {{- if not $cfg.mindd.addr }}
 {{- $_ := set $cfg.mindd "addr" (printf "dns:///%s:%v" (include "mindd.fullname" .) .Values.service.grpcPort) }}
+{{- /* This release's mindd serves plaintext unless tls.enabled; without
+       this, an empty mindd.tls means TLS with the system roots, and every
+       call fails its handshake. */}}
+{{- if and (not .Values.tls.enabled) (not $cfg.mindd.tls) }}
+{{- $_ := set $cfg.mindd "tls" (dict "insecure" true) }}
+{{- end }}
 {{- end }}
 apiVersion: v1
 kind: ConfigMap

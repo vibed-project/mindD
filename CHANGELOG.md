@@ -17,7 +17,8 @@ minor versions.
   Commands `validate [--sample N]`, `sync <source>` and `run`; Prometheus
   metrics; its own scoped token. The binary is
   in the release archives and the container image, and the Helm chart can run
-  it with `ingest.enabled` (off by default). See
+  it with `ingest.enabled` (off by default), reaching the release's own
+  `mindd` in plaintext unless `tls.enabled`. See
   [Ingest](website/docs/ops/ingest.md).
 
 - `mindd-ingest` connectors `fs` (a directory tree, confined to its root,
