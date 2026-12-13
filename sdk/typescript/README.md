@@ -114,7 +114,7 @@ return result.toUIMessageStreamResponse({
 ```
 
 The store also exposes `deleteChat(id)` and `listChats()`. It needs a token with
-`kv` ops on the chat namespace (`get,put,delete,scan`).
+`kv` ops on the chat namespace (`kv.get,kv.put,kv.delete,kv.scan`, or `kv.*`).
 
 ## Codegen
 

@@ -140,16 +140,12 @@ func TestPermitsNamespace_PrefixScoping(t *testing.T) {
 	}
 }
 
-// TestPermitsOp_BareVerbReachesAdmin pins the CURRENT behaviour of a bare-verb
-// grant against the admin block. This is a documented known limitation, not
-// the intended end state: SECURITY.md ("Scope tokens narrowly") and
-// website/docs/security.md ("Known limitations": "Capability ops match on the
-// bare verb"). When the limitation is fixed, flip the first assertion and
-// update both documents.
-func TestPermitsOp_BareVerbReachesAdmin(t *testing.T) {
+// A bare "inspect" grant was meant for lease.inspect: it must not reach the
+// cross-namespace admin.inspect, which needs its full name, "admin.*" or "*".
+func TestPermitsOp_AdminNeedsQualifiedGrant(t *testing.T) {
 	bare := &Capability{Scope: Scope{AllowedOps: []string{"inspect"}}}
-	assert.True(t, bare.PermitsOp(OpAdminInspect), "known limitation: bare verb satisfies admin.inspect")
-	assert.True(t, bare.PermitsOp(OpLeaseInspect))
+	assert.False(t, bare.PermitsOp(OpAdminInspect), "a bare verb does not reach admin.inspect")
+	assert.True(t, bare.PermitsOp(OpLeaseInspect), "it still reaches lease.inspect, as before")
 
 	// Qualified and block-wildcard grants for another block do not reach admin.
 	for _, grants := range [][]string{{"lease.inspect"}, {"lease.*"}, {"kv.*", "semantic.*"}, {"inspect.*"}} {
@@ -164,6 +160,12 @@ func TestPermitsOp_BareVerbReachesAdmin(t *testing.T) {
 	// An admin grant does not reach other blocks' same-named verb.
 	c := &Capability{Scope: Scope{AllowedOps: []string{"admin.inspect"}}}
 	assert.False(t, c.PermitsOp(OpLeaseInspect))
+}
+
+func TestBareOps(t *testing.T) {
+	assert.Empty(t, BareOps(nil))
+	assert.Empty(t, BareOps([]string{"*", "kv.*", "kv.get", "admin.inspect"}))
+	assert.Equal(t, []string{"get", "inspect"}, BareOps([]string{"kv.put", "get", "*", "inspect"}))
 }
 
 func TestCapability_Expired(t *testing.T) {

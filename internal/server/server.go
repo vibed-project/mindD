@@ -150,7 +150,9 @@ func New(cfg config.ServerConfig, deps Deps) (*Server, error) {
 	hs.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
 	healthpb.RegisterHealthServer(grpcSrv, hs)
 
-	reflection.Register(grpcSrv)
+	if cfg.GRPC.ReflectionOn() {
+		reflection.Register(grpcSrv)
+	}
 
 	return &Server{cfg: cfg, log: deps.Logger, grpcSrv: grpcSrv}, nil
 }

@@ -73,7 +73,7 @@ Examples:
   mindctl token issue \
       --secret-key-hex $MINDD_PASETO_SECRET_HEX \
       --tenant acme --agent agent-1 \
-      --ns 'kv/scratchpad' --ops get,put,delete,scan --ttl 1h
+      --ns 'kv/scratchpad' --ops kv.get,kv.put,kv.delete,kv.scan --ttl 1h
 
   export MINDD_TOKEN=$(mindctl token issue --tenant acme --ns 'kv/*' --ops '*')
   mindctl kv put scratchpad hello world
@@ -105,7 +105,7 @@ func cmdTokenIssue(args []string) int {
 		tenant       = fs.String("tenant", "", "tenant id (required)")
 		agent        = fs.String("agent", "", "agent id")
 		nsList       = fs.String("ns", "", "comma-separated namespace patterns, e.g. 'kv/scratchpad,kv/tool-*' (required)")
-		opsList      = fs.String("ops", "get,put,delete,scan", "comma-separated allowed ops")
+		opsList      = fs.String("ops", "kv.get,kv.put,kv.delete,kv.scan", "comma-separated allowed ops: <block>.<verb>, <block>.* or *")
 		ttl          = fs.Duration("ttl", time.Hour, "lifetime")
 		tokenID      = fs.String("jti", "", "optional token id")
 	)
@@ -121,6 +121,11 @@ func cmdTokenIssue(args []string) int {
 		Agent:            *agent,
 		NamespacePattern: splitCSV(*nsList),
 		AllowedOps:       splitCSV(*opsList),
+	}
+	if bare := auth.BareOps(scope.AllowedOps); len(bare) > 0 {
+		fmt.Fprintf(os.Stderr, "warning: bare ops %s grant that verb in every block, including blocks added later; "+
+			"prefer <block>.<verb> (kv.get) or <block>.* (kv.*). A server with auth.strict_ops rejects this token.\n",
+			strings.Join(bare, ", "))
 	}
 	var (
 		tok string
