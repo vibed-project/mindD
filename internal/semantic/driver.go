@@ -3,6 +3,7 @@ package semantic
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/vibed-project/mindD/internal/lineage"
@@ -141,6 +142,9 @@ type SearchOptions struct {
 	// Modalities restricts the search to records of one of these modalities.
 	// Empty = any.
 	Modalities []Modality
+	// IDPrefixes restricts the call to records whose id starts with one of
+	// these prefixes: the key_prefixes of a confined token. Empty = any.
+	IDPrefixes []string
 }
 
 // GetOptions controls a Get call. Tenant, AsOf and IncludeInvalidated mean the
@@ -168,6 +172,9 @@ type ScanOptions struct {
 	IncludeVector      bool
 	AsOf               time.Time
 	IncludeInvalidated bool
+	// IDPrefixes restricts the call to records whose id starts with one of
+	// these prefixes: the key_prefixes of a confined token. Empty = any.
+	IDPrefixes []string
 }
 
 // ListDerivedOptions controls a ListDerived call. Tenant, AsOf and
@@ -186,6 +193,9 @@ type ListDerivedOptions struct {
 	IncludeVector      bool
 	AsOf               time.Time
 	IncludeInvalidated bool
+	// IDPrefixes restricts the call to records whose id starts with one of
+	// these prefixes: the key_prefixes of a confined token. Empty = any.
+	IDPrefixes []string
 }
 
 // DeleteOptions controls a Delete call.
@@ -254,4 +264,18 @@ type Driver interface {
 // queries before they hit the driver.
 type Dimensioned interface {
 	Dimensions() int
+}
+
+// HasIDPrefix reports whether id starts with one of prefixes, or prefixes is
+// empty: the IDPrefixes test for drivers that filter in Go.
+func HasIDPrefix(id string, prefixes []string) bool {
+	if len(prefixes) == 0 {
+		return true
+	}
+	for _, p := range prefixes {
+		if strings.HasPrefix(id, p) {
+			return true
+		}
+	}
+	return false
 }

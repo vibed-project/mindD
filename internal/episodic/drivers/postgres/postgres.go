@@ -212,11 +212,16 @@ func (d *Driver) Append(ctx context.Context, namespace string, opts episodic.App
 	// and silently ignores non-matching / malformed ids; the self-reference and
 	// already-tombstoned guards mirror the memory driver.
 	if len(opts.Supersedes) > 0 {
-		if _, err := tx.Exec(ctx, `
+		stmt := `
 			UPDATE episodic_events
 			   SET deleted_at = $1
-			 WHERE namespace = $2 AND id::text = ANY($3) AND id::text <> $4 AND deleted_at IS NULL`,
-			ev.Timestamp, namespace, opts.Supersedes, ev.ID); err != nil {
+			 WHERE namespace = $2 AND id::text = ANY($3) AND id::text <> $4 AND deleted_at IS NULL`
+		args := []any{ev.Timestamp, namespace, opts.Supersedes, ev.ID}
+		if len(opts.SessionPrefixes) > 0 {
+			args = append(args, opts.SessionPrefixes)
+			stmt += " AND " + sessionPrefixCond(len(args))
+		}
+		if _, err := tx.Exec(ctx, stmt, args...); err != nil {
 			return episodic.Event{}, fmt.Errorf("episodic/postgres: supersede: %w", err)
 		}
 	}
@@ -255,6 +260,10 @@ func (d *Driver) Range(ctx context.Context, namespace string, opts episodic.Rang
 	if opts.SessionID != "" {
 		args = append(args, opts.SessionID)
 		fmt.Fprintf(&q, " AND session_id = $%d", len(args))
+	}
+	if len(opts.SessionPrefixes) > 0 {
+		args = append(args, opts.SessionPrefixes)
+		q.WriteString(" AND " + sessionPrefixCond(len(args)))
 	}
 	if opts.Role != "" {
 		args = append(args, opts.Role)
@@ -494,4 +503,10 @@ func refsJSON(refs []lineage.Ref) []byte {
 	}
 	b, _ := json.Marshal(refs) // strings only; cannot fail
 	return b
+}
+
+// sessionPrefixCond matches events whose session id starts with one of the
+// prefixes in the text[] parameter n (SessionPrefixes).
+func sessionPrefixCond(n int) string {
+	return fmt.Sprintf("EXISTS (SELECT 1 FROM unnest($%d::text[]) AS p(prefix) WHERE starts_with(session_id, p.prefix))", n)
 }

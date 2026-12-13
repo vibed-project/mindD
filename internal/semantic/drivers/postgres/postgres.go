@@ -311,6 +311,10 @@ func (d *Driver) filterConds(opts semantic.SearchOptions) ([]string, []any) {
 		args = append(args, opts.DocID)
 		conds = append(conds, fmt.Sprintf("doc_id = $%d", len(args)))
 	}
+	if len(opts.IDPrefixes) > 0 {
+		args = append(args, opts.IDPrefixes)
+		conds = append(conds, idPrefixCond(len(args)))
+	}
 	if len(opts.Modalities) > 0 {
 		modalities := make([]int16, len(opts.Modalities))
 		for i, m := range opts.Modalities {
@@ -325,6 +329,12 @@ func (d *Driver) filterConds(opts semantic.SearchOptions) ([]string, []any) {
 		conds = append(conds, cond)
 	}
 	return conds, args
+}
+
+// idPrefixCond matches records whose id starts with one of the prefixes in
+// the text[] parameter n (IDPrefixes).
+func idPrefixCond(n int) string {
+	return fmt.Sprintf("EXISTS (SELECT 1 FROM unnest($%d::text[]) AS p(prefix) WHERE starts_with(id, p.prefix))", n)
 }
 
 // liveCond is the lifecycle pre-filter shared by every read (ADR-0003): live
@@ -679,6 +689,10 @@ func (d *Driver) Scan(ctx context.Context, opts semantic.ScanOptions, yield func
 		args = append(args, opts.DocID)
 		conds = append(conds, fmt.Sprintf("doc_id = $%d", len(args)))
 	}
+	if len(opts.IDPrefixes) > 0 {
+		args = append(args, opts.IDPrefixes)
+		conds = append(conds, idPrefixCond(len(args)))
+	}
 	if !opts.IncludeInvalidated {
 		var cond string
 		cond, args = liveCond(opts.AsOf, args)
@@ -717,6 +731,10 @@ func (d *Driver) ListDerived(ctx context.Context, opts semantic.ListDerivedOptio
 	target := lineage.Ref{Block: opts.Ref.Block, Namespace: opts.Ref.Namespace, ID: opts.Ref.ID}
 	conds := []string{"tenant = $1", "derived_from @> $2::jsonb"}
 	args := []any{opts.Tenant, refsJSON([]lineage.Ref{target})}
+	if len(opts.IDPrefixes) > 0 {
+		args = append(args, opts.IDPrefixes)
+		conds = append(conds, idPrefixCond(len(args)))
+	}
 	if !opts.IncludeInvalidated {
 		var cond string
 		cond, args = liveCond(opts.AsOf, args)

@@ -33,31 +33,37 @@ func NewService(reg *Registry, tenantIsolation bool) *Service {
 // (config) namespace qualified with the caller's tenant when tenant isolation
 // is enabled, so drivers never see cross-tenant data. Resolution and the
 // capability scope check both use the config namespace.
-func (s *Service) driverFor(ctx context.Context, requested string, op auth.Op) (Driver, string, error) {
+//
+// The returned View's Keys hold the token's key_prefixes for the namespace:
+// in episodic they apply to the session id.
+func (s *Service) driverFor(ctx context.Context, requested string, op auth.Op) (Driver, auth.View, error) {
 	v, err := auth.Authorize(ctx, Block, requested, op, s.tenantIsolation)
 	if err != nil {
-		return nil, "", err
+		return nil, auth.View{}, err
 	}
 	d, ok := s.reg.Resolve(requested)
 	if !ok {
-		return nil, "", status.Errorf(codes.NotFound, "namespace %q not configured", requested)
+		return nil, auth.View{}, status.Errorf(codes.NotFound, "namespace %q not configured", requested)
 	}
-	return d, v.Namespace, nil
+	return d, v, nil
 }
 
 func (s *Service) Append(ctx context.Context, req *episodicv1.AppendRequest) (*episodicv1.AppendResponse, error) {
 	if req.GetType() == "" {
 		return nil, status.Error(codes.InvalidArgument, "type required")
 	}
-	d, ns, err := s.driverFor(ctx, req.GetNamespace(), auth.OpEpisodicAppend)
+	d, view, err := s.driverFor(ctx, req.GetNamespace(), auth.OpEpisodicAppend)
 	if err != nil {
 		return nil, err
+	}
+	if !view.Keys.Permits(req.GetSessionId()) {
+		return nil, auth.KeyDenied(req.GetSessionId())
 	}
 	derivedFrom, err := lineage.ListFromProto(req.GetDerivedFrom())
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "derived_from: %v", err)
 	}
-	ev, err := d.Append(ctx, ns, AppendOptions{
+	ev, err := d.Append(ctx, view.Namespace, AppendOptions{
 		Type:        req.GetType(),
 		Payload:     req.GetPayload(),
 		Metadata:    req.GetMetadata(),
@@ -67,20 +73,30 @@ func (s *Service) Append(ctx context.Context, req *episodicv1.AppendRequest) (*e
 		Supersedes:  req.GetSupersedes(),
 		Source:      req.GetSource(),
 		DerivedFrom: derivedFrom,
+		// A confined token cannot tombstone events of other sessions.
+		SessionPrefixes: view.Keys.Prefixes,
 	})
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "append: %v", err)
+	}
+	if !view.Keys.Permits(ev.SessionID) {
+		// The dedup key was taken by an event of a session outside the
+		// token's prefixes: nothing was written, and that event stays hidden.
+		return nil, status.Error(codes.PermissionDenied, "dedup_key is in use outside the token's key prefixes")
 	}
 	return &episodicv1.AppendResponse{Event: eventToProto(ev)}, nil
 }
 
 func (s *Service) Range(req *episodicv1.RangeRequest, stream episodicv1.Episodic_RangeServer) error {
 	ctx := stream.Context()
-	d, ns, err := s.driverFor(ctx, req.GetNamespace(), auth.OpEpisodicRange)
+	d, view, err := s.driverFor(ctx, req.GetNamespace(), auth.OpEpisodicRange)
 	if err != nil {
 		return err
 	}
-	err = d.Range(ctx, ns, RangeOptions{
+	if req.GetSessionId() != "" && !view.Keys.Permits(req.GetSessionId()) {
+		return auth.KeyDenied(req.GetSessionId())
+	}
+	err = d.Range(ctx, view.Namespace, RangeOptions{
 		AfterCursor:    req.GetAfterCursor(),
 		BeforeCursor:   req.GetBeforeCursor(),
 		Limit:          req.GetLimit(),
@@ -91,6 +107,8 @@ func (s *Service) Range(req *episodicv1.RangeRequest, stream episodicv1.Episodic
 		SessionID:      req.GetSessionId(),
 		Role:           req.GetRole(),
 		Type:           req.GetType(),
+		// The driver filters, so limit counts only the events the token sees.
+		SessionPrefixes: view.Keys.Prefixes,
 	}, func(ev Event) error {
 		return stream.Send(eventToProto(ev))
 	})
@@ -102,14 +120,17 @@ func (s *Service) Range(req *episodicv1.RangeRequest, stream episodicv1.Episodic
 
 func (s *Service) Tail(req *episodicv1.TailRequest, stream episodicv1.Episodic_TailServer) error {
 	ctx := stream.Context()
-	d, ns, err := s.driverFor(ctx, req.GetNamespace(), auth.OpEpisodicTail)
+	d, view, err := s.driverFor(ctx, req.GetNamespace(), auth.OpEpisodicTail)
 	if err != nil {
 		return err
 	}
-	err = d.Tail(ctx, ns, TailOptions{
+	err = d.Tail(ctx, view.Namespace, TailOptions{
 		AfterCursor:       req.GetAfterCursor(),
 		IncludeHistorical: req.GetIncludeHistorical(),
 	}, func(ev Event) error {
+		if !view.Keys.Permits(ev.SessionID) {
+			return nil // another session's event: not there for this caller
+		}
 		return stream.Send(eventToProto(ev))
 	})
 	if err != nil && !errors.Is(err, context.Canceled) {
@@ -126,11 +147,16 @@ func (s *Service) Expire(ctx context.Context, req *episodicv1.ExpireRequest) (*e
 	if req.GetMaxRows() == 0 {
 		return nil, status.Error(codes.InvalidArgument, "max_rows must be > 0")
 	}
-	d, ns, err := s.driverFor(ctx, req.GetNamespace(), auth.OpEpisodicExpire)
+	d, view, err := s.driverFor(ctx, req.GetNamespace(), auth.OpEpisodicExpire)
 	if err != nil {
 		return nil, err
 	}
-	affected, err := d.Expire(ctx, ns, ExpireOptions{
+	if !view.Keys.All {
+		// Expire selects by cursor and time, across sessions.
+		return nil, status.Errorf(codes.PermissionDenied,
+			"%s is not available to a token confined to key prefixes in %s/%s", auth.OpEpisodicExpire, Block, req.GetNamespace())
+	}
+	affected, err := d.Expire(ctx, view.Namespace, ExpireOptions{
 		BeforeCursor: req.GetBeforeCursor(),
 		BeforeTime:   tsToTime(req.GetBeforeTime()),
 		Action:       action,
