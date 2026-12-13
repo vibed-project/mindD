@@ -11,6 +11,17 @@ minor versions.
 
 ### Added
 
+- Key-prefix scope for capability tokens (part of #64): the optional claim
+  `key_prefixes` confines a token to keys under given prefixes, in every
+  namespace (a list) or per namespace pattern (an object). Enforced on `kv`
+  (keys), `lease` (lease keys) and `artifact` (ids): a call on a key outside
+  the prefixes is `PermissionDenied`, and `Scan` and `List` are clipped to
+  them. `episodic`, `semantic` and `graph` refuse a token confined in their
+  namespaces until they enforce it. `mindctl token issue --key-prefix` and
+  `--key-prefix-for` mint such tokens. Tokens without the claim behave as
+  before. See
+  [Capability tokens](website/docs/concepts/capabilities.md#key-prefix-scope).
+
 - `auth.strict_ops` (default `false`, reloaded on SIGHUP) rejects every token
   that grants a bare verb (`get`) instead of `<block>.<verb>`, `<block>.*` or
   `*`. The default turns on at 1.0. See

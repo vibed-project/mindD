@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"strings"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -38,16 +39,29 @@ func NewService(reg *Registry, tenantIsolation bool) *Service {
 // (config) namespace qualified with the caller's tenant when tenant isolation
 // is enabled, so drivers never see cross-tenant data. Resolution and the
 // capability scope check both use the config namespace.
-func (s *Service) driverFor(ctx context.Context, requested string, op auth.Op) (Driver, string, error) {
+func (s *Service) driverFor(ctx context.Context, requested string, op auth.Op) (Driver, auth.View, error) {
 	v, err := auth.Authorize(ctx, Block, requested, op, s.tenantIsolation)
 	if err != nil {
-		return nil, "", err
+		return nil, auth.View{}, err
 	}
 	d, ok := s.reg.Resolve(requested)
 	if !ok {
-		return nil, "", status.Errorf(codes.NotFound, "namespace %q not configured", requested)
+		return nil, auth.View{}, status.Errorf(codes.NotFound, "namespace %q not configured", requested)
 	}
-	return d, v.Namespace, nil
+	return d, v, nil
+}
+
+// keyDriver is driverFor for an operation on one key: the key must lie inside
+// the token's key_prefixes.
+func (s *Service) keyDriver(ctx context.Context, requested, key string, op auth.Op) (Driver, string, error) {
+	d, view, err := s.driverFor(ctx, requested, op)
+	if err != nil {
+		return nil, "", err
+	}
+	if !view.Keys.Permits(key) {
+		return nil, "", auth.KeyDenied(key)
+	}
+	return d, view.Namespace, nil
 }
 
 // Put consumes the client stream. The first message must carry PutInit; all
@@ -64,7 +78,7 @@ func (s *Service) Put(stream artifactv1.Artifact_PutServer) error {
 	if init == nil {
 		return status.Error(codes.InvalidArgument, "first message must be PutInit")
 	}
-	d, ns, err := s.driverFor(ctx, init.GetNamespace(), auth.OpArtifactPut)
+	d, ns, err := s.keyDriver(ctx, init.GetNamespace(), init.GetId(), auth.OpArtifactPut)
 	if err != nil {
 		return err
 	}
@@ -161,7 +175,7 @@ func (s *Service) Get(req *artifactv1.GetRequest, stream artifactv1.Artifact_Get
 	if req.GetId() == "" {
 		return status.Error(codes.InvalidArgument, "id required")
 	}
-	d, ns, err := s.driverFor(ctx, req.GetNamespace(), auth.OpArtifactGet)
+	d, ns, err := s.keyDriver(ctx, req.GetNamespace(), req.GetId(), auth.OpArtifactGet)
 	if err != nil {
 		return err
 	}
@@ -210,7 +224,7 @@ func (s *Service) Stat(ctx context.Context, req *artifactv1.StatRequest) (*artif
 	if req.GetId() == "" {
 		return nil, status.Error(codes.InvalidArgument, "id required")
 	}
-	d, ns, err := s.driverFor(ctx, req.GetNamespace(), auth.OpArtifactStat)
+	d, ns, err := s.keyDriver(ctx, req.GetNamespace(), req.GetId(), auth.OpArtifactStat)
 	if err != nil {
 		return nil, err
 	}
@@ -231,7 +245,7 @@ func (s *Service) Delete(ctx context.Context, req *artifactv1.DeleteRequest) (*a
 	if req.GetId() == "" {
 		return nil, status.Error(codes.InvalidArgument, "id required")
 	}
-	d, ns, err := s.driverFor(ctx, req.GetNamespace(), auth.OpArtifactDelete)
+	d, ns, err := s.keyDriver(ctx, req.GetNamespace(), req.GetId(), auth.OpArtifactDelete)
 	if err != nil {
 		return nil, err
 	}
@@ -247,19 +261,65 @@ func (s *Service) Delete(ctx context.Context, req *artifactv1.DeleteRequest) (*a
 
 func (s *Service) List(req *artifactv1.ListRequest, stream artifactv1.Artifact_ListServer) error {
 	ctx := stream.Context()
-	d, ns, err := s.driverFor(ctx, req.GetNamespace(), auth.OpArtifactList)
+	d, view, err := s.driverFor(ctx, req.GetNamespace(), auth.OpArtifactList)
 	if err != nil {
 		return err
 	}
-	err = d.List(ctx, ns, ListOptions{
-		Filter:     req.GetFilter(),
-		StartAfter: req.GetStartAfter(),
-		Limit:      req.GetLimit(),
-	}, func(m Meta) error {
-		return stream.Send(metaToProto(m))
-	})
+	if view.Keys.All {
+		err = d.List(ctx, view.Namespace, ListOptions{
+			Filter:     req.GetFilter(),
+			StartAfter: req.GetStartAfter(),
+			Limit:      req.GetLimit(),
+		}, func(m Meta) error {
+			return stream.Send(metaToProto(m))
+		})
+	} else {
+		err = listPrefixes(ctx, d, view, req, func(m Meta) error { return stream.Send(metaToProto(m)) })
+	}
 	if err != nil {
 		return status.Errorf(codes.Internal, "list: %v", err)
+	}
+	return nil
+}
+
+// errListDone ends a driver's List from inside its yield.
+var errListDone = errors.New("list done")
+
+// listPrefixes lists, for a key-confined token, the artifacts under each
+// permitted prefix in id order. Drivers list every id in order and take no
+// prefix, so each range starts just before its prefix (the prefix without its
+// last byte sorts before every id that has the prefix) and ends at the first
+// id past it; the limit counts only what is sent.
+func listPrefixes(ctx context.Context, d Driver, view auth.View, req *artifactv1.ListRequest, send func(Meta) error) error {
+	limit := req.GetLimit()
+	sent := uint32(0)
+	for _, prefix := range view.Keys.Clip("") {
+		start := prefix[:len(prefix)-1]
+		if req.GetStartAfter() > start {
+			start = req.GetStartAfter()
+		}
+		err := d.List(ctx, view.Namespace, ListOptions{Filter: req.GetFilter(), StartAfter: start}, func(m Meta) error {
+			if !strings.HasPrefix(m.ID, prefix) {
+				if m.ID > prefix {
+					return errListDone // past this prefix's range
+				}
+				return nil
+			}
+			if err := send(m); err != nil {
+				return err
+			}
+			sent++
+			if limit > 0 && sent >= limit {
+				return errListDone
+			}
+			return nil
+		})
+		if err != nil && !errors.Is(err, errListDone) {
+			return err
+		}
+		if limit > 0 && sent >= limit {
+			return nil
+		}
 	}
 	return nil
 }

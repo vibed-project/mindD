@@ -108,7 +108,11 @@ func cmdTokenIssue(args []string) int {
 		opsList      = fs.String("ops", "kv.get,kv.put,kv.delete,kv.scan", "comma-separated allowed ops: <block>.<verb>, <block>.* or *")
 		ttl          = fs.Duration("ttl", time.Hour, "lifetime")
 		tokenID      = fs.String("jti", "", "optional token id")
+		keyPrefix    repeated
+		keyPrefixFor repeated
 	)
+	fs.Var(&keyPrefix, "key-prefix", "confine the token to keys under this prefix in every namespace (repeatable)")
+	fs.Var(&keyPrefixFor, "key-prefix-for", "'<ns-pattern>=<prefix>': confine the token to keys under prefix in the namespaces matching the pattern (repeatable)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -122,15 +126,18 @@ func cmdTokenIssue(args []string) int {
 		NamespacePattern: splitCSV(*nsList),
 		AllowedOps:       splitCSV(*opsList),
 	}
+	kp, err := keyPrefixes(keyPrefix, keyPrefixFor)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 2
+	}
+	scope.KeyPrefixes = kp
 	if bare := auth.BareOps(scope.AllowedOps); len(bare) > 0 {
 		fmt.Fprintf(os.Stderr, "warning: bare ops %s grant that verb in every block, including blocks added later; "+
 			"prefer <block>.<verb> (kv.get) or <block>.* (kv.*). A server with auth.strict_ops rejects this token.\n",
 			strings.Join(bare, ", "))
 	}
-	var (
-		tok string
-		err error
-	)
+	var tok string
 	switch *format {
 	case "paseto":
 		if *secretHex == "" {
@@ -154,6 +161,35 @@ func cmdTokenIssue(args []string) int {
 	}
 	fmt.Println(tok)
 	return 0
+}
+
+// repeated is a flag that may be given several times.
+type repeated []string
+
+func (r *repeated) String() string     { return strings.Join(*r, ",") }
+func (r *repeated) Set(v string) error { *r = append(*r, v); return nil }
+
+// keyPrefixes builds the key_prefixes claim from --key-prefix (every
+// namespace) and --key-prefix-for (one pattern each).
+func keyPrefixes(all, perPattern []string) (auth.KeyPrefixes, error) {
+	if len(all) == 0 && len(perPattern) == 0 {
+		return nil, nil
+	}
+	kp := auth.KeyPrefixes{}
+	if len(all) > 0 {
+		kp[auth.AllNamespaces] = all
+	}
+	for _, v := range perPattern {
+		pattern, prefix, ok := strings.Cut(v, "=")
+		if !ok || pattern == "" || prefix == "" {
+			return nil, fmt.Errorf("--key-prefix-for %q: want <ns-pattern>=<prefix>, e.g. 'kv/run-state=run/42/'", v)
+		}
+		kp[pattern] = append(kp[pattern], prefix)
+	}
+	if err := kp.Validate(); err != nil {
+		return nil, err
+	}
+	return kp, nil
 }
 
 func splitCSV(s string) []string {

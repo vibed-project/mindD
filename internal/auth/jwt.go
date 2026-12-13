@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rsa"
 	"crypto/x509"
+	"encoding/json"
 	"encoding/pem"
 	"fmt"
 	"os"
@@ -75,6 +76,9 @@ type jwtClaims struct {
 	Agent      string   `json:"agent,omitempty"`
 	Namespaces []string `json:"namespaces"`
 	Ops        []string `json:"ops"`
+	// KeyPrefixes is kept raw so that a claim that is present but null or
+	// empty is told apart from one that is absent.
+	KeyPrefixes json.RawMessage `json:"key_prefixes,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -135,6 +139,19 @@ func (v *jwtVerifier) Verify(_ context.Context, token string) (*Capability, erro
 			AllowedOps:       claims.Ops,
 		},
 	}
+	if len(claims.KeyPrefixes) > 0 {
+		var kp KeyPrefixes
+		if err := json.Unmarshal(claims.KeyPrefixes, &kp); err != nil {
+			return nil, authErr("jwt: %v", err)
+		}
+		if kp == nil {
+			kp = KeyPrefixes{} // a null claim is malformed, not absent
+		}
+		if err := kp.Validate(); err != nil {
+			return nil, authErr("jwt: %v", err)
+		}
+		c.Scope.KeyPrefixes = kp
+	}
 	if claims.IssuedAt != nil {
 		c.IssuedAt = claims.IssuedAt.Time
 	}
@@ -163,6 +180,16 @@ func IssueJWT(secret []byte, scope Scope, ttl time.Duration, tokenID string) (st
 			NotBefore: jwt.NewNumericDate(now),
 			ExpiresAt: jwt.NewNumericDate(now.Add(ttl)),
 		},
+	}
+	if scope.KeyPrefixes != nil {
+		if err := scope.KeyPrefixes.Validate(); err != nil {
+			return "", fmt.Errorf("jwt: %w", err)
+		}
+		raw, err := json.Marshal(scope.KeyPrefixes)
+		if err != nil {
+			return "", err
+		}
+		claims.KeyPrefixes = raw
 	}
 	t := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	return t.SignedString(secret)

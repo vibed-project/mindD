@@ -34,11 +34,51 @@ func TestAuthorize(t *testing.T) {
 
 	v, err := Authorize(ctx, "kv", "scratchpad", OpKVGet, false)
 	require.NoError(t, err)
-	assert.Equal(t, View{Namespace: "scratchpad", Tenant: "", Capability: c}, v, "single tenant: storage as requested")
+	assert.Equal(t, View{Namespace: "scratchpad", Tenant: "", Capability: c, Keys: KeyFilter{All: true}}, v, "single tenant: storage as requested")
 
 	v, err = Authorize(ctx, "kv", "scratchpad", OpKVGet, true)
 	require.NoError(t, err)
 	assert.Equal(t, QualifyNamespace("acme", "scratchpad", true), v.Namespace)
 	assert.Equal(t, "acme", v.Tenant)
 	assert.Same(t, c, v.Capability)
+}
+
+func TestAuthorize_KeyPrefixes(t *testing.T) {
+	c := &Capability{Scope: Scope{
+		Tenant: "acme", NamespacePattern: []string{"*"}, AllowedOps: []string{"*"},
+		KeyPrefixes: KeyPrefixes{"kv/run-state": {"run/42/"}, "episodic/transcripts": {"run/42/"}},
+	}}
+	ctx := WithCapability(context.Background(), c)
+
+	v, err := Authorize(ctx, "kv", "run-state", OpKVGet, false)
+	require.NoError(t, err)
+	assert.Equal(t, KeyFilter{Prefixes: []string{"run/42/"}}, v.Keys)
+
+	v, err = Authorize(ctx, "kv", "shared", OpKVGet, false)
+	require.NoError(t, err)
+	assert.True(t, v.Keys.All, "a namespace the claim does not name is not confined")
+
+	// A block that does not enforce key prefixes yet refuses a token confined
+	// there, rather than let it reach every key.
+	_, err = Authorize(ctx, "episodic", "transcripts", OpEpisodicRange, false)
+	assert.Equal(t, codes.PermissionDenied, status.Code(err))
+	assert.Contains(t, status.Convert(err).Message(), "does not support key_prefixes yet")
+	_, err = Authorize(ctx, "episodic", "other", OpEpisodicRange, false)
+	assert.NoError(t, err, "but not a namespace the token is not confined in")
+
+	for _, block := range []string{"semantic", "graph", "episodic"} {
+		all := WithCapability(context.Background(), &Capability{Scope: Scope{
+			Tenant: "acme", NamespacePattern: []string{"*"}, AllowedOps: []string{"*"}, KeyPrefixes: KeyPrefixes{"*": {"run/42/"}},
+		}})
+		_, err := Authorize(all, block, "x", Op(block+".get"), false)
+		assert.Equalf(t, codes.PermissionDenied, status.Code(err), "%s", block)
+	}
+	for _, block := range []string{"kv", "lease", "artifact"} {
+		all := WithCapability(context.Background(), &Capability{Scope: Scope{
+			Tenant: "acme", NamespacePattern: []string{"*"}, AllowedOps: []string{"*"}, KeyPrefixes: KeyPrefixes{"*": {"run/42/"}},
+		}})
+		v, err := Authorize(all, block, "x", Op(block+".get"), false)
+		require.NoErrorf(t, err, "%s", block)
+		assert.False(t, v.Keys.All)
+	}
 }

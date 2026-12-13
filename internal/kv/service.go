@@ -32,23 +32,36 @@ func NewService(reg *Registry, tenantIsolation bool) *Service {
 // requested (config) namespace qualified with the caller's tenant when tenant
 // isolation is enabled, so drivers never see cross-tenant data. Resolution and
 // the capability scope check both use the config namespace.
-func (s *Service) namespaceDriver(ctx context.Context, requested string, op auth.Op) (Driver, string, error) {
+func (s *Service) namespaceDriver(ctx context.Context, requested string, op auth.Op) (Driver, auth.View, error) {
 	v, err := auth.Authorize(ctx, Block, requested, op, s.tenantIsolation)
 	if err != nil {
-		return nil, "", err
+		return nil, auth.View{}, err
 	}
 	d, ok := s.reg.Resolve(requested)
 	if !ok {
-		return nil, "", status.Errorf(codes.NotFound, "namespace %q not configured", requested)
+		return nil, auth.View{}, status.Errorf(codes.NotFound, "namespace %q not configured", requested)
 	}
-	return d, v.Namespace, nil
+	return d, v, nil
+}
+
+// keyDriver is namespaceDriver for an operation on one key: the key must lie
+// inside the token's key_prefixes.
+func (s *Service) keyDriver(ctx context.Context, requested, key string, op auth.Op) (Driver, string, error) {
+	d, view, err := s.namespaceDriver(ctx, requested, op)
+	if err != nil {
+		return nil, "", err
+	}
+	if !view.Keys.Permits(key) {
+		return nil, "", auth.KeyDenied(key)
+	}
+	return d, view.Namespace, nil
 }
 
 func (s *Service) Get(ctx context.Context, req *kvv1.GetRequest) (*kvv1.GetResponse, error) {
 	if req.GetKey() == "" {
 		return nil, status.Error(codes.InvalidArgument, "key required")
 	}
-	d, ns, err := s.namespaceDriver(ctx, req.GetNamespace(), auth.OpKVGet)
+	d, ns, err := s.keyDriver(ctx, req.GetNamespace(), req.GetKey(), auth.OpKVGet)
 	if err != nil {
 		return nil, err
 	}
@@ -63,11 +76,16 @@ func (s *Service) Get(ctx context.Context, req *kvv1.GetRequest) (*kvv1.GetRespo
 }
 
 func (s *Service) MultiGet(ctx context.Context, req *kvv1.MultiGetRequest) (*kvv1.MultiGetResponse, error) {
-	d, ns, err := s.namespaceDriver(ctx, req.GetNamespace(), auth.OpKVGet)
+	d, view, err := s.namespaceDriver(ctx, req.GetNamespace(), auth.OpKVGet)
 	if err != nil {
 		return nil, err
 	}
-	recs, err := d.MultiGet(ctx, ns, req.GetKeys())
+	for _, k := range req.GetKeys() {
+		if !view.Keys.Permits(k) {
+			return nil, auth.KeyDenied(k)
+		}
+	}
+	recs, err := d.MultiGet(ctx, view.Namespace, req.GetKeys())
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "multiget: %v", err)
 	}
@@ -82,7 +100,7 @@ func (s *Service) Put(ctx context.Context, req *kvv1.PutRequest) (*kvv1.PutRespo
 	if req.GetKey() == "" {
 		return nil, status.Error(codes.InvalidArgument, "key required")
 	}
-	d, ns, err := s.namespaceDriver(ctx, req.GetNamespace(), auth.OpKVPut)
+	d, ns, err := s.keyDriver(ctx, req.GetNamespace(), req.GetKey(), auth.OpKVPut)
 	if err != nil {
 		return nil, err
 	}
@@ -116,7 +134,7 @@ func (s *Service) Delete(ctx context.Context, req *kvv1.DeleteRequest) (*kvv1.De
 	if req.GetKey() == "" {
 		return nil, status.Error(codes.InvalidArgument, "key required")
 	}
-	d, ns, err := s.namespaceDriver(ctx, req.GetNamespace(), auth.OpKVDelete)
+	d, ns, err := s.keyDriver(ctx, req.GetNamespace(), req.GetKey(), auth.OpKVDelete)
 	if err != nil {
 		return nil, err
 	}
@@ -137,21 +155,34 @@ func (s *Service) Delete(ctx context.Context, req *kvv1.DeleteRequest) (*kvv1.De
 
 func (s *Service) Scan(req *kvv1.ScanRequest, stream kvv1.KV_ScanServer) error {
 	ctx := stream.Context()
-	d, ns, err := s.namespaceDriver(ctx, req.GetNamespace(), auth.OpKVScan)
+	d, view, err := s.namespaceDriver(ctx, req.GetNamespace(), auth.OpKVScan)
 	if err != nil {
 		return err
 	}
-	opts := ScanOptions{
-		KeyPrefix:     req.GetKeyPrefix(),
-		Limit:         req.GetLimit(),
-		IncludeValues: req.GetIncludeValues(),
-		StartAfter:    req.GetStartAfter(),
-	}
-	err = d.Scan(ctx, ns, opts, func(r Record) error {
-		return stream.Send(recordToItem(r))
-	})
-	if err != nil {
-		return status.Errorf(codes.Internal, "scan: %v", err)
+	// A key-confined token scans each permitted prefix under the requested
+	// one in turn. The prefixes are sorted and disjoint, so the keys come out
+	// in one global order and start_after still resumes a scan.
+	limit := req.GetLimit()
+	sent := uint32(0)
+	for _, prefix := range view.Keys.Clip(req.GetKeyPrefix()) {
+		if limit > 0 && sent >= limit {
+			break
+		}
+		opts := ScanOptions{
+			KeyPrefix:     prefix,
+			IncludeValues: req.GetIncludeValues(),
+			StartAfter:    req.GetStartAfter(),
+		}
+		if limit > 0 {
+			opts.Limit = limit - sent
+		}
+		err = d.Scan(ctx, view.Namespace, opts, func(r Record) error {
+			sent++
+			return stream.Send(recordToItem(r))
+		})
+		if err != nil {
+			return status.Errorf(codes.Internal, "scan: %v", err)
+		}
 	}
 	return nil
 }

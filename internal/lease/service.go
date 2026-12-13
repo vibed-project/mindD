@@ -31,16 +31,29 @@ func NewService(reg *Registry, tenantIsolation bool) *Service {
 // (config) namespace qualified with the caller's tenant when tenant isolation
 // is enabled, so drivers never see cross-tenant data. Resolution and the
 // capability scope check both use the config namespace.
-func (s *Service) driverFor(ctx context.Context, requested string, op auth.Op) (Driver, string, error) {
+func (s *Service) driverFor(ctx context.Context, requested string, op auth.Op) (Driver, auth.View, error) {
 	v, err := auth.Authorize(ctx, Block, requested, op, s.tenantIsolation)
 	if err != nil {
-		return nil, "", err
+		return nil, auth.View{}, err
 	}
 	d, ok := s.reg.Resolve(requested)
 	if !ok {
-		return nil, "", status.Errorf(codes.NotFound, "namespace %q not configured", requested)
+		return nil, auth.View{}, status.Errorf(codes.NotFound, "namespace %q not configured", requested)
 	}
-	return d, v.Namespace, nil
+	return d, v, nil
+}
+
+// keyDriver is driverFor for an operation on one key: the key must lie inside
+// the token's key_prefixes.
+func (s *Service) keyDriver(ctx context.Context, requested, key string, op auth.Op) (Driver, string, error) {
+	d, view, err := s.driverFor(ctx, requested, op)
+	if err != nil {
+		return nil, "", err
+	}
+	if !view.Keys.Permits(key) {
+		return nil, "", auth.KeyDenied(key)
+	}
+	return d, view.Namespace, nil
 }
 
 func (s *Service) Acquire(ctx context.Context, req *leasev1.AcquireRequest) (*leasev1.AcquireResponse, error) {
@@ -50,7 +63,7 @@ func (s *Service) Acquire(ctx context.Context, req *leasev1.AcquireRequest) (*le
 	if req.GetTtl() == nil || req.GetTtl().AsDuration() <= 0 {
 		return nil, status.Error(codes.InvalidArgument, "ttl required and must be > 0")
 	}
-	d, ns, err := s.driverFor(ctx, req.GetNamespace(), auth.OpLeaseAcquire)
+	d, ns, err := s.keyDriver(ctx, req.GetNamespace(), req.GetKey(), auth.OpLeaseAcquire)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +94,7 @@ func (s *Service) Renew(ctx context.Context, req *leasev1.RenewRequest) (*leasev
 	if req.GetTtl() == nil || req.GetTtl().AsDuration() <= 0 {
 		return nil, status.Error(codes.InvalidArgument, "ttl required and must be > 0")
 	}
-	d, ns, err := s.driverFor(ctx, req.GetNamespace(), auth.OpLeaseRenew)
+	d, ns, err := s.keyDriver(ctx, req.GetNamespace(), req.GetKey(), auth.OpLeaseRenew)
 	if err != nil {
 		return nil, err
 	}
@@ -99,7 +112,7 @@ func (s *Service) Release(ctx context.Context, req *leasev1.ReleaseRequest) (*le
 	if req.GetKey() == "" || req.GetHolderId() == "" {
 		return nil, status.Error(codes.InvalidArgument, "key and holder_id required")
 	}
-	d, ns, err := s.driverFor(ctx, req.GetNamespace(), auth.OpLeaseRelease)
+	d, ns, err := s.keyDriver(ctx, req.GetNamespace(), req.GetKey(), auth.OpLeaseRelease)
 	if err != nil {
 		return nil, err
 	}
@@ -117,7 +130,7 @@ func (s *Service) Inspect(ctx context.Context, req *leasev1.InspectRequest) (*le
 	if req.GetKey() == "" {
 		return nil, status.Error(codes.InvalidArgument, "key required")
 	}
-	d, ns, err := s.driverFor(ctx, req.GetNamespace(), auth.OpLeaseInspect)
+	d, ns, err := s.keyDriver(ctx, req.GetNamespace(), req.GetKey(), auth.OpLeaseInspect)
 	if err != nil {
 		return nil, err
 	}
@@ -133,16 +146,19 @@ func (s *Service) Inspect(ctx context.Context, req *leasev1.InspectRequest) (*le
 }
 
 func (s *Service) List(ctx context.Context, req *leasev1.ListRequest) (*leasev1.ListResponse, error) {
-	d, ns, err := s.driverFor(ctx, req.GetNamespace(), auth.OpLeaseList)
+	d, view, err := s.driverFor(ctx, req.GetNamespace(), auth.OpLeaseList)
 	if err != nil {
 		return nil, err
 	}
-	leases, err := d.List(ctx, ns)
+	leases, err := d.List(ctx, view.Namespace)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "list: %v", err)
 	}
 	resp := &leasev1.ListResponse{Leases: make([]*leasev1.LeaseHandle, 0, len(leases))}
 	for _, l := range leases {
+		if !view.Keys.Permits(l.Key) {
+			continue // outside the token's key_prefixes: not there for this caller
+		}
 		resp.Leases = append(resp.Leases, leaseToProto(l, req.GetNamespace()))
 	}
 	return resp, nil

@@ -20,7 +20,14 @@ type View struct {
 	Tenant string
 	// Capability is the verified token the decision was made on.
 	Capability *Capability
+	// Keys is the part of the namespace the token may reach (claim
+	// key_prefixes). Keys.All when the claim does not confine this namespace.
+	Keys KeyFilter
 }
+
+// keyScoped lists the blocks that enforce a key filter. Authorize refuses a
+// key-confined token on any other block rather than let it reach every key.
+var keyScoped = map[string]bool{"kv": true, "lease": true, "artifact": true}
 
 // Authorize is the check every block service makes before it touches a driver:
 // the request carries a verified capability (else Unauthenticated), the
@@ -39,9 +46,20 @@ func Authorize(ctx context.Context, block, namespace string, op Op, isolate bool
 	if !c.PermitsOp(op) {
 		return View{}, status.Errorf(codes.PermissionDenied, "op %s not in capability scope", op)
 	}
+	keys := c.Scope.KeyPrefixes.Filter(block, namespace)
+	if !keys.All && !keyScoped[block] {
+		return View{}, status.Errorf(codes.PermissionDenied, "the %s block does not support key_prefixes yet: this token is confined to key prefixes in %s/%s", block, block, namespace)
+	}
 	return View{
 		Namespace:  QualifyNamespace(c.Scope.Tenant, namespace, isolate),
 		Tenant:     StorageTenant(c.Scope.Tenant, isolate),
 		Capability: c,
+		Keys:       keys,
 	}, nil
+}
+
+// KeyDenied is the error for a point operation on a key outside the token's
+// key_prefixes.
+func KeyDenied(key string) error {
+	return status.Errorf(codes.PermissionDenied, "key %q not in capability scope", key)
 }
