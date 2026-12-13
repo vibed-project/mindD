@@ -1,5 +1,5 @@
-# GoReleaser builds the mindd server, the mindctl CLI and the mindd-ingest
-# worker for a tagged release
+# GoReleaser builds the mindd server, the mindctl CLI, the mindd-ingest
+# worker and the mindd-context service for a tagged release
 # and attaches them, with checksums, to the GitHub Release.
 #
 # Container images are NOT built here: the `image` job in
@@ -61,15 +61,31 @@ builds:
       - -X github.com/vibed-project/mindD/internal/version.Commit={{ .FullCommit }}
       - -X github.com/vibed-project/mindD/internal/version.BuildDate={{ .Date }}
 
+  - id: mindd-context
+    main: ./cmd/mindd-context
+    binary: mindd-context
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X github.com/vibed-project/mindD/internal/version.Version={{ .Version }}
+      - -X github.com/vibed-project/mindD/internal/version.Commit={{ .FullCommit }}
+      - -X github.com/vibed-project/mindD/internal/version.BuildDate={{ .Date }}
+
 archives:
   # One archive per platform holding every binary: mindctl mints the tokens
-  # the mindd it ships with will accept, and mindd-ingest speaks the API of
-  # that mindd, so they should never be skewed.
+  # the mindd it ships with will accept, and mindd-ingest and mindd-context
+  # speak the API of that mindd, so they should never be skewed.
   - id: mindd
     ids:
       - mindd
       - mindctl
       - mindd-ingest
+      - mindd-context
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     formats:
       - tar.gz

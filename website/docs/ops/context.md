@@ -17,11 +17,11 @@ could not have read from mindD directly. A caller with a narrower token gets
 the part of the bundle that token may read, and a warning for the rest.
 
 :::note Preview, not yet released
-`mindd-context` is on `main` and not in any release: build it from source with
-`make build` (see [Install](../install.md)). It serves `Recall` over gRPC and
-an HTTP/JSON mirror. Not yet: MCP over HTTP, a Helm deployment, and the
-container image and release archives. The API (`mindd.context.v1`) may change
-before a release.
+`mindd-context` is on `main` and not in any release yet: the next release's
+archives and container image will carry it; until then build it from source
+with `make build` (see [Install](../install.md)). It serves `Recall` over gRPC
+and an HTTP/JSON mirror. Not yet: MCP over HTTP and a Helm deployment. The API
+(`mindd.context.v1`) may change before a release.
 :::
 
 ## Commands

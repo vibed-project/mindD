@@ -39,7 +39,9 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
     go build -trimpath -ldflags "${LDFLAGS}" -o /out/mindctl    ./cmd/mindctl; \
     GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
-    go build -trimpath -ldflags "${LDFLAGS}" -o /out/mindd-ingest ./cmd/mindd-ingest
+    go build -trimpath -ldflags "${LDFLAGS}" -o /out/mindd-ingest ./cmd/mindd-ingest; \
+    GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
+    go build -trimpath -ldflags "${LDFLAGS}" -o /out/mindd-context ./cmd/mindd-context
 
 # --- runtime stage ------------------------------------------------------------
 FROM gcr.io/distroless/static:nonroot
@@ -53,6 +55,9 @@ COPY --from=build /out/mindctl    /usr/local/bin/mindctl
 # The context plane's intake. Same image, different entrypoint: the Helm chart
 # runs it with `command: [mindd-ingest]`.
 COPY --from=build /out/mindd-ingest /usr/local/bin/mindd-ingest
+# The context plane's serving half. Same image; run it with
+# `command: [mindd-context]` (no Helm deployment yet).
+COPY --from=build /out/mindd-context /usr/local/bin/mindd-context
 
 EXPOSE 7777 8080 9090
 
