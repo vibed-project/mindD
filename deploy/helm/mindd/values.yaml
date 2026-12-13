@@ -176,8 +176,10 @@ ingest:
   # pipeline.
   config:
     mindd:
-      # Empty = this release's mindd Service.
+      # Empty = this release's mindd Service, in plaintext unless tls.enabled
+      # (then set tls.ca_file to the CA that signed mindd's certificate).
       addr: ""
+      tls: {}
       token_env: MINDD_INGEST_TOKEN
     state:
       kv: ingest-state
