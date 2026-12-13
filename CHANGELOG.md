@@ -44,7 +44,8 @@ minor versions.
   into an item and token budget, each item with its reference, origin and
   lineage. It holds no credential: every read carries the caller's own token,
   so a narrower token gets the part of the bundle it may read, with warnings
-  for the rest. Not yet in the release archives, the image or the Helm chart.
+  for the rest. In the release archives and the container image; no Helm
+  deployment yet.
   See [Context](website/docs/ops/context.md).
 
 - Releases are signed with Sigstore cosign (keyless): the container image (the
