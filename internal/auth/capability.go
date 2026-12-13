@@ -59,6 +59,9 @@ type Scope struct {
 	Agent            string   // optional informational id
 	NamespacePattern []string // e.g. ["kv/scratchpad", "kv/tool-*"]
 	AllowedOps       []string // e.g. ["kv.get", "put"] — "*" allows all
+	// KeyPrefixes confines the token to part of the namespaces it reaches
+	// (claim key_prefixes). Nil confines nothing.
+	KeyPrefixes KeyPrefixes
 }
 
 // Capability is the decoded, validated form of a token.

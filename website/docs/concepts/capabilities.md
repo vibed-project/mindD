@@ -14,6 +14,8 @@ Every request to mindD carries a signed bearer token in the gRPC metadata key
 - `namespaces`, a list of glob patterns (for example `kv/scratchpad`,
   `kv/tool-*`).
 - `ops`, a list of permitted operations (`kv.put`, `episodic.append`, `*`).
+- `key_prefixes`, optional: confines the token to keys under given prefixes
+  inside its namespaces (see [Key-prefix scope](#key-prefix-scope)).
 - `exp`, the expiration.
 
 Two signature formats are supported: **PASETO v4.public** (the default) and
@@ -43,6 +45,8 @@ mindctl token issue \
 | `--secret-key-hex` | `$MINDD_PASETO_SECRET_HEX` | PASETO signing key |
 | `--jwt-secret` | `$MINDD_JWT_SECRET` | JWT HS256 secret |
 | `--jti` | empty | optional token id |
+| `--key-prefix` | none | confine the token to keys under this prefix in every namespace; repeatable |
+| `--key-prefix-for` | none | `'<ns-pattern>=<prefix>'`: confine it in the namespaces matching the pattern only; repeatable |
 
 - `--ns` accepts comma-separated **glob** patterns. A trailing `*` matches any
   suffix: `kv/tool-*` covers `kv/tool-cache`, `kv/tool-results`, and so on.
@@ -75,6 +79,52 @@ verb, with `Unauthenticated`, whatever the call. Tokens that grant only dotted
 ops, block wildcards or `*` are not affected. It is off by default so that
 tokens minted with the old `mindctl` default keep working; the default turns on
 at 1.0. Turn it on once your tokens are reissued.
+
+## Key-prefix scope
+
+A token can be confined to part of a namespace: one run, one session, one user.
+An orchestrator then gives every agent invocation the same few namespaces and
+a token that reaches only that invocation's own keys, without declaring a
+namespace per run.
+
+```bash
+# every namespace the token reaches: only keys under run/42/
+mindctl token issue --tenant acme --ns 'kv/*,lease/*' --ops 'kv.*,lease.*' \
+  --key-prefix run/42/
+# confined in kv/run-state, open in the other namespaces
+mindctl token issue --tenant acme --ns 'kv/*' --ops 'kv.*' \
+  --key-prefix-for 'kv/run-state=run/42/'
+```
+
+The claim `key_prefixes` takes two forms. A list, `["run/42/"]`, confines every
+namespace. An object maps namespace patterns (the same patterns as
+`namespaces`) to prefix lists:
+`{"kv/run-state": ["run/42/"], "artifact/*": ["run-42."]}`. A namespace no
+pattern matches is not confined; one that several match gets all their
+prefixes. The claim only narrows: it never grants a namespace that
+`namespaces` does not. Prefixes are plain string prefixes, so `session/a/`
+also covers `session/a/run/42/`. Limits: 32 patterns, 16 prefixes each, 1 to
+256 bytes each. A claim that is present but empty or malformed fails
+verification; it is never read as "no confinement". Other issuers can write
+the claim in either form.
+
+What counts as the key, and what a confined token gets:
+
+| Block | Key | Single-key calls | Listing |
+|---|---|---|---|
+| `kv` | the key | `Get`, `Put`, `Delete` outside the prefixes: `PermissionDenied`; `MultiGet` fails if any key is outside | `Scan` is clipped to the prefixes, in key order; `start_after` and `limit` work as before |
+| `lease` | the lease key | `Acquire`, `Renew`, `Release`, `Inspect` outside: `PermissionDenied` | `List` returns the leases under the prefixes only |
+| `artifact` | the artifact id | `Put`, `Get`, `Stat`, `Delete` outside: `PermissionDenied` | `List` returns the artifacts under the prefixes only, in id order |
+
+A listing that covers nothing the token may see is empty, not an error.
+Artifact ids allow no `/`, so use another separator there (`run-42.`).
+
+:::warning Not yet in episodic, semantic and graph
+Those blocks do not enforce key prefixes yet. A token confined in one of their
+namespaces is refused there with `PermissionDenied`, rather than reaching every
+key. Use `--key-prefix-for` to confine only the kv, lease and artifact
+namespaces until they do.
+:::
 
 ## Ops that need a qualified grant
 

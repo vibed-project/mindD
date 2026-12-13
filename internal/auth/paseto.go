@@ -89,6 +89,19 @@ func tokenToCapability(tok *paseto.Token) (*Capability, error) {
 		NamespacePattern: ns,
 		AllowedOps:       ops,
 	}
+	if _, present := tok.Claims()["key_prefixes"]; present {
+		var kp KeyPrefixes
+		if err := tok.Get("key_prefixes", &kp); err != nil {
+			return nil, authErr("paseto: %v", err)
+		}
+		if kp == nil {
+			kp = KeyPrefixes{} // a null claim is malformed, not absent
+		}
+		if err := kp.Validate(); err != nil {
+			return nil, authErr("paseto: %v", err)
+		}
+		c.Scope.KeyPrefixes = kp
+	}
 	return &c, nil
 }
 
@@ -131,6 +144,14 @@ func IssuePASETO(secretKeyHex string, scope Scope, ttl time.Duration, tokenID st
 	}
 	if err := tok.Set("ops", scope.AllowedOps); err != nil {
 		return "", err
+	}
+	if scope.KeyPrefixes != nil {
+		if err := scope.KeyPrefixes.Validate(); err != nil {
+			return "", fmt.Errorf("paseto: %w", err)
+		}
+		if err := tok.Set("key_prefixes", scope.KeyPrefixes); err != nil {
+			return "", err
+		}
 	}
 	return tok.V4Sign(sec, nil), nil
 }
