@@ -61,7 +61,8 @@ The interceptor chain order is intentional:
 | `internal/artifact` | Artifact service + driver interface + registry |
 | `internal/artifact/drivers/memory` | In-memory blob driver |
 | `internal/artifact/drivers/fs` | Local-filesystem driver with shard layout + atomic writes |
-| `internal/artifact/drivers/s3` | S3/MinIO driver via minio-go |
+| `internal/artifact/drivers/s3` | S3-compatible driver via the AWS SDK for Go v2 |
+| `internal/s3compat` | Shared S3 client setup (endpoint, addressing style, checksums, region) and error helpers for the s3 artifact driver and ingest connector |
 | `internal/lease` | Lease service + driver interface + registry |
 | `internal/lease/drivers/memory` | In-memory lease driver (poll-on-wait, cond on Release) |
 | `internal/lease/drivers/postgres` | Postgres lease driver (INSERT…ON CONFLICT…WHERE expired) |

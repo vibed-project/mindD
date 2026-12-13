@@ -1,5 +1,5 @@
 // Package s3 is the ingest connector for a bucket of an S3-compatible object
-// store (AWS S3, MinIO, SeaweedFS, ...).
+// store (AWS S3, Cloudflare R2, SeaweedFS, Garage, ...).
 //
 // It lists every object under its prefix on each pass (it is an
 // ingest.Lister), in key order, so deleted objects are noticed and their
@@ -7,12 +7,12 @@
 //
 //	connector: s3
 //	options:
-//	  endpoint: minio.storage:9000         # required, host[:port]
+//	  endpoint: seaweedfs.storage:8333     # required, host[:port]
 //	  bucket: docs                         # required
 //	  prefix: handbook/                    # only keys under it
-//	  region: eu-central-1
+//	  region: eu-central-1                 # default: as the store reports it, else us-east-1
 //	  secure: true                         # https (default true)
-//	  path_style: false                    # force path-style requests
+//	  path_style: false                    # force path-style requests (default: path style except on AWS, GCS, OSS)
 //	  access_key_env: DOCS_S3_ACCESS_KEY   # credentials come from the environment only;
 //	  secret_key_env: DOCS_S3_SECRET_KEY   # neither set means anonymous access
 //	  session_token_env: ""
@@ -31,10 +31,12 @@ import (
 	"os"
 	"strings"
 
-	miniogo "github.com/minio/minio-go/v7"
-	"github.com/minio/minio-go/v7/pkg/credentials"
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
 
 	"github.com/vibed-project/mindD/internal/ingest"
+	"github.com/vibed-project/mindD/internal/s3compat"
 )
 
 // Name is the connector's name in ingest.yaml.
@@ -67,7 +69,7 @@ type Options struct {
 
 // Connector lists and reads the objects under one prefix of one bucket.
 type Connector struct {
-	c    *miniogo.Client
+	c    *s3.Client
 	opts Options
 }
 
@@ -87,31 +89,35 @@ func New(ctx context.Context, o Options) (*Connector, error) {
 	if err != nil {
 		return nil, err
 	}
-	secure := o.Secure == nil || *o.Secure
-	lookup := miniogo.BucketLookupAuto
-	if o.PathStyle {
-		lookup = miniogo.BucketLookupPath
+	// Without path_style, the addressing style follows the endpoint:
+	// virtual-hosted on AWS (and GCS, OSS), path style on any other host.
+	c, err := s3compat.Connect(ctx, s3compat.Config{
+		Endpoint:    o.Endpoint,
+		Secure:      o.Secure == nil || *o.Secure,
+		Region:      o.Region,
+		Bucket:      o.Bucket,
+		PathStyle:   o.PathStyle,
+		Credentials: creds,
+	})
+	if errors.Is(err, s3compat.ErrNoBucket) {
+		return nil, fmt.Errorf("bucket %q does not exist", o.Bucket)
 	}
-	c, err := miniogo.New(o.Endpoint, &miniogo.Options{Creds: creds, Secure: secure, Region: o.Region, BucketLookup: lookup})
-	if err != nil {
-		return nil, fmt.Errorf("endpoint: %w", err)
-	}
-	ok, err := c.BucketExists(ctx, o.Bucket)
 	if err != nil {
 		return nil, fmt.Errorf("bucket %q: %w", o.Bucket, err)
-	}
-	if !ok {
-		return nil, fmt.Errorf("bucket %q does not exist", o.Bucket)
 	}
 	return &Connector{c: c, opts: o}, nil
 }
 
-func credentialsFrom(o Options) (*credentials.Credentials, error) {
+// credentialsFrom reads the keys from the environment variables the options
+// name. Neither named means anonymous (unsigned) requests; the AWS default
+// credential chain is deliberately not consulted, so credentials come only
+// from what the source's options point at.
+func credentialsFrom(o Options) (aws.CredentialsProvider, error) {
 	if o.AccessKeyEnv == "" && o.SecretKeyEnv == "" {
 		if o.SessionTokenEnv != "" {
 			return nil, errors.New("session_token_env needs access_key_env and secret_key_env")
 		}
-		return credentials.NewStaticV4("", "", ""), nil // anonymous
+		return aws.AnonymousCredentials{}, nil
 	}
 	if o.AccessKeyEnv == "" || o.SecretKeyEnv == "" {
 		return nil, errors.New("access_key_env and secret_key_env go together")
@@ -137,7 +143,7 @@ func credentialsFrom(o Options) (*credentials.Credentials, error) {
 			return nil, err
 		}
 	}
-	return credentials.NewStaticV4(ak, sk, tok), nil
+	return credentials.NewStaticCredentialsProvider(ak, sk, tok), nil
 }
 
 // ListsEverything marks the connector as an ingest.Lister.
@@ -146,31 +152,41 @@ func (c *Connector) ListsEverything() {}
 // Discover lists the objects after cursor in key order, which is the order
 // S3 lists in.
 func (c *Connector) Discover(ctx context.Context, cursor string, yield func(ingest.Item) error) (string, error) {
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel() // stops the listing goroutine if we leave early
+	in := &s3.ListObjectsV2Input{Bucket: aws.String(c.opts.Bucket), Prefix: aws.String(c.opts.Prefix)}
+	if cursor != "" {
+		in.StartAfter = aws.String(cursor)
+	}
 	last := ""
-	for obj := range c.c.ListObjects(ctx, c.opts.Bucket, miniogo.ListObjectsOptions{
-		Prefix: c.opts.Prefix, Recursive: true, StartAfter: cursor,
-	}) {
-		if obj.Err != nil {
-			return "", fmt.Errorf("list %s: %w", c.opts.Bucket, obj.Err)
-		}
-		rel := strings.TrimPrefix(obj.Key, c.opts.Prefix)
-		if rel == "" || strings.HasSuffix(rel, "/") || !c.opts.MatchKey(rel) {
-			continue // folder markers and filtered keys
-		}
-		it := ingest.Item{
-			ID: obj.Key, Rev: strings.Trim(obj.ETag, `"`), URI: c.uri(obj.Key, rel),
-			ContentType: ingest.ContentTypeOf(obj.Key), Size: obj.Size,
-			Meta: map[string]string{"bucket": c.opts.Bucket, "key": obj.Key},
-		}
-		if err := yield(it); err != nil {
-			if errors.Is(err, ingest.ErrStopDiscovery) {
-				return last, nil
+	// No delimiter, so the listing is recursive. Each page is one request:
+	// leaving early stops listing, and a cancelled ctx fails the next page.
+	pages := s3.NewListObjectsV2Paginator(c.c, in)
+	for pages.HasMorePages() {
+		page, err := pages.NextPage(ctx)
+		if err != nil {
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return "", ctxErr
 			}
-			return "", err
+			return "", fmt.Errorf("list %s: %w", c.opts.Bucket, err)
 		}
-		last = obj.Key
+		for _, obj := range page.Contents {
+			key := aws.ToString(obj.Key)
+			rel := strings.TrimPrefix(key, c.opts.Prefix)
+			if rel == "" || strings.HasSuffix(rel, "/") || !c.opts.MatchKey(rel) {
+				continue // folder markers and filtered keys
+			}
+			it := ingest.Item{
+				ID: key, Rev: strings.Trim(aws.ToString(obj.ETag), `"`), URI: c.uri(key, rel),
+				ContentType: ingest.ContentTypeOf(key), Size: aws.ToInt64(obj.Size),
+				Meta: map[string]string{"bucket": c.opts.Bucket, "key": key},
+			}
+			if err := yield(it); err != nil {
+				if errors.Is(err, ingest.ErrStopDiscovery) {
+					return last, nil
+				}
+				return "", err
+			}
+			last = key
+		}
 	}
 	if err := ctx.Err(); err != nil {
 		return "", err
@@ -194,23 +210,20 @@ func (c *Connector) uri(key, rel string) string {
 
 // Fetch reads the object, but only while its ETag is still the listed
 // revision: if it changed, Fetch fails and the next pass lists the new one.
+// The body streams from the connection as the caller reads it.
 func (c *Connector) Fetch(ctx context.Context, it ingest.Item) (io.ReadCloser, error) {
-	var opts miniogo.GetObjectOptions
-	if err := opts.SetMatchETag(it.Rev); err != nil {
-		return nil, err
-	}
-	obj, err := c.c.GetObject(ctx, c.opts.Bucket, it.ID, opts)
+	out, err := c.c.GetObject(ctx, &s3.GetObjectInput{
+		Bucket:  aws.String(c.opts.Bucket),
+		Key:     aws.String(it.ID),
+		IfMatch: aws.String(`"` + it.Rev + `"`),
+	})
 	if err != nil {
-		return nil, err
-	}
-	// GetObject is lazy: Stat makes the request, so a missing object or a
-	// changed ETag is reported here.
-	if _, err := obj.Stat(); err != nil {
-		_ = obj.Close()
-		if miniogo.ToErrorResponse(err).Code == "PreconditionFailed" {
+		// GetObject returns once the response headers are in, so a missing
+		// object or a changed ETag is reported here.
+		if s3compat.IsPreconditionFailed(err) {
 			return nil, fmt.Errorf("%s changed since it was listed", it.ID)
 		}
 		return nil, err
 	}
-	return obj, nil
+	return out.Body, nil
 }
