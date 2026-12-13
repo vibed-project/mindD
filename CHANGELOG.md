@@ -55,6 +55,15 @@ minor versions.
 
 ### Changed
 
+- `mindctl mcp`: every tool now returns structured content, a JSON object
+  matching a declared output schema, with the same JSON as text. `kv_get`
+  returns `{found, value, version}` instead of the raw value or
+  `(not found)`, and `kv_put`, `semantic_upsert` and `episodic_append` return
+  objects instead of sentences. `episodic_range` now fails when the stream
+  breaks part-way instead of returning the events read so far as the whole
+  range, and cancelling a call in the host now cancels the request to mindD.
+  See [MCP server](website/docs/clients/mcp.md).
+
 - The `s3` artifact driver and the `s3` ingest connector use the AWS SDK for
   Go v2 in place of their previous S3 client library, so mindD depends on no
   single store vendor. Existing configuration keeps working: `endpoint` is
