@@ -823,13 +823,29 @@ func buildArtifactRegistry(ctx context.Context, cfg *config.Config) (*artifact.R
 }
 
 func newArtifactS3Driver(ctx context.Context, b config.BackendConfig) (*arts3drv.Driver, error) {
-	access := stringOpt(b.Options, "access_key")
-	if access == "" {
-		access = os.Getenv(stringOpt(b.Options, "access_key_env"))
+	// A literal key wins over its _env form. With neither key configured the
+	// driver uses the AWS default credential chain, so an _env name that
+	// resolves to nothing is an error rather than a silent fallback to it.
+	key := func(name string) (string, error) {
+		if v := stringOpt(b.Options, name); v != "" {
+			return v, nil
+		}
+		env := stringOpt(b.Options, name+"_env")
+		if env == "" {
+			return "", nil
+		}
+		if v := os.Getenv(env); v != "" {
+			return v, nil
+		}
+		return "", fmt.Errorf("artifact/s3: %s_env: environment variable %s is empty or not set", name, env)
 	}
-	secret := stringOpt(b.Options, "secret_key")
-	if secret == "" {
-		secret = os.Getenv(stringOpt(b.Options, "secret_key_env"))
+	access, err := key("access_key")
+	if err != nil {
+		return nil, err
+	}
+	secret, err := key("secret_key")
+	if err != nil {
+		return nil, err
 	}
 	return arts3drv.New(ctx, arts3drv.Options{
 		Endpoint:  stringOpt(b.Options, "endpoint"),

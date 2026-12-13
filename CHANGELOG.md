@@ -53,6 +53,22 @@ minor versions.
   which covers every archive, with a `checksums.txt.sigstore.json` bundle.
   See [Install → Verify signatures](website/docs/install.md#verify-signatures).
 
+### Changed
+
+- The `s3` artifact driver and the `s3` ingest connector use the AWS SDK for
+  Go v2 in place of their previous S3 client library, so mindD depends on no
+  single store vendor. Existing configuration keeps working: `endpoint` is
+  still `host[:port]`, buckets are still addressed path style except on AWS,
+  Google Cloud Storage and Aliyun OSS endpoints, and without `region` the
+  bucket's region is still read from the store. Requests carry checksums only
+  where S3 requires them, and uploads go up as plain signed parts of at least
+  16 MiB, so stores that reject the SDK's default checksum trailers work.
+- The `s3` artifact driver no longer requires `access_key` and `secret_key`:
+  with neither set it uses the AWS default credential chain (environment,
+  shared config, EKS web identity, ECS or EC2 instance role). An
+  `access_key_env` or `secret_key_env` that names an empty variable is now a
+  startup error. See [Artifact](website/docs/blocks/artifact.md#configuration).
+
 ### Security
 
 - `golang.org/x/net` 0.62.0 → 0.64.0 (GO-2026-7051, in IDNA host name

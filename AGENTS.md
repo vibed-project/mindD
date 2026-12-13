@@ -15,7 +15,7 @@ six kinds of memory agent stacks keep reinventing:
 | `kv` | Typed, TTL'd key-value (tool-result cache, scratchpads) | memory, postgres |
 | `episodic` | Append-only event/message/tool-call log with Range + Tail | memory, postgres |
 | `semantic` | Embed-and-search over records; bitemporal & revisable (validity, soft-delete, supersedes/source, as-of reads, bulk Expire, `if_version` CAS) | memory (brute-force cosine), postgres (pgvector) |
-| `artifact` | Blob storage with metadata | memory, fs, s3/minio |
+| `artifact` | Blob storage with metadata | memory, fs, s3 (any S3-compatible store) |
 | `lease` | Distributed locks with TTL | memory, postgres |
 | `graph` | Typed nodes/edges with bounded, hard-capped traversal (Neighbors/Traverse) | memory, postgres |
 

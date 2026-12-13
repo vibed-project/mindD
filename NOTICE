@@ -25,7 +25,8 @@ Go ecosystem (Apache-2.0, BSD-3-Clause, MIT — per go.sum):
   - go.opentelemetry.io/otel and contrib/instrumentation/.../otelgrpc
   - go.opentelemetry.io/otel/exporters/{stdout,otlp,prometheus}
   - github.com/jackc/pgx/v5, github.com/pgvector/pgvector-go
-  - github.com/minio/minio-go/v7
+  - github.com/aws/aws-sdk-go-v2 (aws, config, credentials, service/s3),
+    github.com/aws/smithy-go
   - github.com/knadh/koanf/v2
   - github.com/grpc-ecosystem/grpc-gateway/v2
   - aidanwoods.dev/go-paseto, github.com/golang-jwt/jwt/v5

@@ -12,8 +12,9 @@ import (
 	"testing"
 	"time"
 
-	miniogo "github.com/minio/minio-go/v7"
-	"github.com/minio/minio-go/v7/pkg/credentials"
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/credentials"
+	awss3 "github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/testcontainers/testcontainers-go"
@@ -23,6 +24,7 @@ import (
 	"github.com/vibed-project/mindD/internal/ingest"
 	_ "github.com/vibed-project/mindD/internal/ingest/builtin"
 	"github.com/vibed-project/mindD/internal/ingest/connectors/s3"
+	"github.com/vibed-project/mindD/internal/s3compat"
 	"github.com/vibed-project/mindD/internal/testenv"
 )
 
@@ -40,7 +42,7 @@ var bucketSeq atomic.Int64
 
 type store struct {
 	endpoint, bucket string
-	admin            *miniogo.Client
+	admin            *awss3.Client
 }
 
 func newStore(t *testing.T) *store {
@@ -65,20 +67,25 @@ func newStore(t *testing.T) *store {
 		require.NoError(t, err)
 		endpoint = fmt.Sprintf("%s:%s", host, port.Port())
 	}
-	admin, err := miniogo.New(endpoint, &miniogo.Options{Creds: credentials.NewStaticV4(accessKey, secretKey, ""), Secure: false})
+	bucket := fmt.Sprintf("ingest-%d-%d", time.Now().UnixNano(), bucketSeq.Add(1))
+	admin, err := s3compat.NewClient(ctx, s3compat.Config{
+		Endpoint: endpoint, Bucket: bucket, PathStyle: true,
+		Credentials: credentials.NewStaticCredentialsProvider(accessKey, secretKey, ""),
+	})
 	require.NoError(t, err)
-	s := &store{endpoint: endpoint, bucket: fmt.Sprintf("ingest-%d-%d", time.Now().UnixNano(), bucketSeq.Add(1)), admin: admin}
+	s := &store{endpoint: endpoint, bucket: bucket, admin: admin}
 	// SeaweedFS opens its port before it can store anything.
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
-		ok, err := admin.BucketExists(ctx, s.bucket)
+		_, err := admin.HeadBucket(ctx, &awss3.HeadBucketInput{Bucket: aws.String(bucket)})
+		if s3compat.IsNotFound(err) {
+			_, err = admin.CreateBucket(ctx, &awss3.CreateBucketInput{Bucket: aws.String(bucket)})
+		}
 		if !assert.NoError(c, err) {
 			return
 		}
-		if !ok && !assert.NoError(c, admin.MakeBucket(ctx, s.bucket, miniogo.MakeBucketOptions{})) {
-			return
-		}
 		s.put(c, ".probe", "ok")
-		assert.NoError(c, admin.RemoveObject(ctx, s.bucket, ".probe", miniogo.RemoveObjectOptions{}))
+		_, err = admin.DeleteObject(ctx, &awss3.DeleteObjectInput{Bucket: aws.String(bucket), Key: aws.String(".probe")})
+		assert.NoError(c, err)
 	}, 90*time.Second, 500*time.Millisecond)
 	t.Setenv("TEST_S3_ACCESS", accessKey)
 	t.Setenv("TEST_S3_SECRET", secretKey)
@@ -86,12 +93,16 @@ func newStore(t *testing.T) *store {
 }
 
 func (s *store) put(t require.TestingT, key, body string) {
-	_, err := s.admin.PutObject(context.Background(), s.bucket, key, bytes.NewReader([]byte(body)), int64(len(body)), miniogo.PutObjectOptions{})
+	_, err := s.admin.PutObject(context.Background(), &awss3.PutObjectInput{
+		Bucket: aws.String(s.bucket), Key: aws.String(key),
+		Body: bytes.NewReader([]byte(body)), ContentLength: aws.Int64(int64(len(body))),
+	})
 	require.NoError(t, err)
 }
 
 func (s *store) remove(t *testing.T, key string) {
-	require.NoError(t, s.admin.RemoveObject(context.Background(), s.bucket, key, miniogo.RemoveObjectOptions{}))
+	_, err := s.admin.DeleteObject(context.Background(), &awss3.DeleteObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key)})
+	require.NoError(t, err)
 }
 
 func (s *store) options(prefix string) map[string]any {
@@ -216,4 +227,15 @@ func TestBucketIsSearchable(t *testing.T) {
 	assert.Equal(t, 1, res.Deleted)
 	assert.Nil(t, find("# Intro\n\nThe sidecar keeps agent memory."))
 	assert.NotNil(t, find("## Postgres\n\nUse pg_dump nightly."))
+}
+
+// A cancelled context stops the listing with the context's error.
+func TestDiscover_Cancelled(t *testing.T) {
+	s := newStore(t)
+	s.put(t, "hb/a.md", "a")
+	c := connector(t, s, "hb/")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := c.Discover(ctx, "", func(ingest.Item) error { return nil })
+	assert.ErrorIs(t, err, context.Canceled)
 }

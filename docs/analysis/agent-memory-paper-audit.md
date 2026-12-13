@@ -47,7 +47,7 @@ query) — fall squarely on the two layers mindD owns and is currently thinnest 
 Stated first, because the paper rewards these and they should not be disturbed:
 
 - **Trace-preserving `episodic`** (`Append`/`Range`/`Tail`, monotonic `cursor`) is exactly the "trace-preserving memory" that tops the paper's stateful/DB-Bench workload (F1). Operation order is preserved.
-- **Fronts engines, doesn't reimplement them** — in-memory, Postgres, pgvector, fs, S3/MinIO. This is the paper's "heterogeneous multi-engine" physical layer done as a substrate (R-physical), and it keeps the ADR non-goals intact.
+- **Fronts engines, doesn't reimplement them** — in-memory, Postgres, pgvector, fs, S3-compatible stores. This is the paper's "heterogeneous multi-engine" physical layer done as a substrate (R-physical), and it keeps the ADR non-goals intact.
 - **KV already has CAS + TTL** — a monotonic `Version` with `IfVersion` compare-and-swap and `ExpiresAt` with lazy read-gating + a background sweeper. That is the paper's "constraint-based hard eviction" (U-capacity) plus real optimistic concurrency.
 - **Capability + policy + OTel** give the "one auth / one policy / one observability story" the paper implicitly argues fragmented per-framework memory lacks.
 - **ADR-0002 (`graph` block, Proposed)** already targets the paper's strongest-performing representation family (temporal KG / relationship-aware recall). The instinct is correct and validated by the data; it is a sequencing question, not a direction question.
