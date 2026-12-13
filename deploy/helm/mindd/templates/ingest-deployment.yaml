@@ -1,5 +1,6 @@
 {{- if .Values.ingest.enabled }}
 {{- $metrics := .Values.ingest.config.observability.metrics }}
+{{- $push := (.Values.ingest.config.listen | default dict).http }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -45,11 +46,28 @@ spec:
             - --config
             - /etc/mindd-ingest/ingest.yaml
             - run
-          {{- if $metrics.addr }}
+          {{- if or $metrics.addr $push }}
           ports:
+            {{- if $metrics.addr }}
             - name: metrics
               containerPort: {{ regexFind "[0-9]+$" $metrics.addr | int }}
               protocol: TCP
+            {{- end }}
+            {{- if $push }}
+            - name: push
+              containerPort: {{ regexFind "[0-9]+$" $push | int }}
+              protocol: TCP
+            {{- end }}
+          {{- end }}
+          {{- if $push }}
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: push
+              {{- if (.Values.ingest.config.listen.tls | default dict).cert_file }}
+              scheme: HTTPS
+              {{- end }}
+            periodSeconds: 10
           {{- end }}
           {{- if or .Values.ingest.token.existingSecret .Values.ingest.extraEnv }}
           env:

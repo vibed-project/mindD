@@ -70,6 +70,7 @@ helm install mindd deploy/helm/mindd \
 | `Secret` (type `kubernetes.io/tls`) | when `tls.enabled=true` and no `existingSecret` is set |
 | `ServiceMonitor` | when `serviceMonitor.enabled=true` |
 | `ConfigMap` and `Deployment` for `mindd-ingest` | when `ingest.enabled=true` (off by default) |
+| `Service` for `mindd-ingest` | when `ingest.config.listen.http` is set, for `push` sources |
 | `ConfigMap`, `Deployment` and `Service` for `mindd-context` | when `context.enabled=true` (off by default) |
 
 ## Default config
@@ -210,6 +211,8 @@ the CA that signed mindd's certificate.
 | `ingest.extraEnv` | `[]` | connector credentials, e.g. an `s3` source's key variables |
 | `ingest.extraVolumes`, `ingest.extraVolumeMounts` | `[]` | files for `fs` sources; mount them read-only |
 | `ingest.config` | no sources | rendered into `ingest.yaml`; see [Ingest](../ops/ingest.md#configuration) |
+| `ingest.config.listen.http` | unset | where `push` sources receive pushes; adds a container port, a readiness probe and the ingest Service |
+| `ingest.service.type`, `ingest.service.port` | `ClusterIP`, `8082` | the ingest Service |
 
 The chart's default image (v0.3.0) does not contain `mindd-ingest`; it ships
 in the next release. Until then set `image.tag` to an image built from `main`.

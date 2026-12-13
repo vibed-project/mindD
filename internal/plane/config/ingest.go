@@ -14,7 +14,15 @@ type Ingest struct {
 	Mindd         Mindd         `yaml:"mindd"`
 	State         State         `yaml:"state"`
 	Observability Observability `yaml:"observability"`
+	Listen        IngestListen  `yaml:"listen"`
 	Sources       []Source      `yaml:"sources"`
+}
+
+// IngestListen is where mindd-ingest receives pushes (connector push). With
+// no HTTP address it serves none, and a push source is refused at start.
+type IngestListen struct {
+	HTTP string    `yaml:"http"`
+	TLS  ServerTLS `yaml:"tls"`
 }
 
 // State names the namespaces in mindd where the pipeline keeps what it needs
@@ -111,6 +119,12 @@ func (c *Ingest) Validate() error {
 	}
 	if len(c.Sources) == 0 {
 		errs = append(errs, errors.New("sources: at least one source is required"))
+	}
+	if (c.Listen.TLS.CertFile == "") != (c.Listen.TLS.KeyFile == "") {
+		errs = append(errs, errors.New("listen.tls: cert_file and key_file go together"))
+	}
+	if c.Listen.TLS.CertFile != "" && c.Listen.HTTP == "" {
+		errs = append(errs, errors.New("listen.tls is set but listen.http is not"))
 	}
 	seen := map[string]bool{}
 	for i, s := range c.Sources {

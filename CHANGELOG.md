@@ -21,6 +21,16 @@ minor versions.
   `mindd` in plaintext unless `tls.enabled`. See
   [Ingest](website/docs/ops/ingest.md).
 
+- `mindd-ingest` connector `push`: a system sends its documents with
+  `PUT`/`DELETE /v1/sources/{source}/items/{id}` on the new `listen.http`
+  address (TLS with `listen.tls`), authenticated by a per-source bearer secret
+  from the environment. A push is processed while the sender waits; the answer
+  says `indexed`, `unchanged`, `deleted`, `failed` (422) or `retry` (503), and
+  retrying is the sender's job. `run` serves push sources and never syncs them;
+  `validate` requires `listen.http` for them. The Helm chart adds a port, a
+  readiness probe and an ingest Service when `ingest.config.listen.http` is
+  set. See [Ingest](website/docs/ops/ingest.md#push-documents-sent-over-http).
+
 - `mindd-ingest` connector `git`: a branch or tag of a repository, over
   HTTPS (token from the environment), SSH (key and `known_hosts`, always
   checked) or `file://`, in pure Go with no git binary. Each pass makes a

@@ -172,8 +172,8 @@ ingest:
   extraVolumes: []
   extraVolumeMounts: []
   # Rendered into ingest.yaml. There are no sources by default; see
-  # website/docs/ops/ingest.md for the fs and s3 connectors and the text
-  # pipeline.
+  # website/docs/ops/ingest.md for the connectors (fs, s3, git, push) and
+  # the text pipeline.
   config:
     mindd:
       # Empty = this release's mindd Service, in plaintext unless tls.enabled
@@ -188,7 +188,18 @@ ingest:
     observability:
       logging: { level: info, format: json }
       metrics: { addr: ":9092" }
+    # Where push sources receive their senders' requests. Setting http adds
+    # a container port and the ingest Service (ingest.service). For TLS, mount
+    # a certificate with extraVolumes and set listen.tls.cert_file/key_file.
+    #   listen: { http: ":8082" }
+    listen: {}
     sources: []
+  # The Service in front of listen.http, rendered only when it is set. Any
+  # replica takes any push.
+  service:
+    type: ClusterIP
+    port: 8082
+    annotations: {}
 
 # The context plane's serving half (mindd-context): Recall over gRPC and HTTP,
 # and MCP at /mcp. Off by default. It holds no token: every caller sends its

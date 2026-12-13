@@ -73,6 +73,17 @@ type Lister interface {
 	ListsEverything()
 }
 
+// Pusher is a Connector for a source that sends its items itself: the
+// binary hands each pushed item to Engine.Process as it arrives, and the
+// source is never synced. Its Discover finds nothing, and its Fetch can read
+// an item only while the push that carried it is being processed: retrying a
+// failed push is the sender's job.
+type Pusher interface {
+	Connector
+	// ReceivesPushes marks the connector as a Pusher.
+	ReceivesPushes()
+}
+
 // Document is what an Extractor made of an item's bytes.
 type Document struct {
 	Blocks []Block

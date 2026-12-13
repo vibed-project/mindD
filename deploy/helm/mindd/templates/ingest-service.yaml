@@ -1,0 +1,23 @@
+{{- if and .Values.ingest.enabled (.Values.ingest.config.listen | default dict).http }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "mindd.ingestName" . }}
+  labels:
+    {{- include "mindd.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ingest
+  {{- with .Values.ingest.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.ingest.service.type }}
+  selector:
+    {{- include "mindd.ingestSelectorLabels" . | nindent 4 }}
+  ports:
+    - name: push
+      port: {{ .Values.ingest.service.port }}
+      targetPort: push
+      protocol: TCP
+      appProtocol: http
+{{- end }}

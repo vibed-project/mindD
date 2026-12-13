@@ -211,6 +211,12 @@ func TestValidate_Problems(t *testing.T) {
 		assert.Equal(t, 1, f.run(t, "--config", f.cfg, "validate"))
 		assert.Contains(t, f.out.String(), "not allowed")
 	})
+	t.Run("push source without a listener", func(t *testing.T) {
+		t.Setenv("TEST_PUSH_TOKEN", "push-secret-0123456789")
+		f := newFixture(t, func(s string) string { return s + pushSource })
+		assert.Equal(t, 1, f.run(t, "--config", f.cfg, "validate"))
+		assert.Contains(t, f.out.String(), "wiki: FAIL a push source needs listen.http")
+	})
 	t.Run("bad config", func(t *testing.T) {
 		f := newFixture(t, func(s string) string { return strings.Replace(s, "name: docs", "name: Docs!", 1) })
 		assert.Equal(t, 1, f.run(t, "--config", f.cfg, "validate"))
@@ -260,4 +266,66 @@ func TestRun(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("run did not stop")
 	}
+}
+
+const pushSource = `
+  - name: wiki
+    connector: push
+    options: { token_env: TEST_PUSH_TOKEN }
+    pipeline: { name: lines }
+    targets: { artifact: raw, semantic: docs }
+`
+
+// run serves pushes on listen.http beside the sources it syncs.
+func TestRun_Push(t *testing.T) {
+	t.Setenv("TEST_PUSH_TOKEN", "push-secret-0123456789")
+	addr := freeAddr(t)
+	f := newFixture(t, func(s string) string {
+		return strings.Replace(s, "sources:", fmt.Sprintf("listen: { http: %q }\nsources:", addr), 1) + pushSource
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan int, 1)
+	go func() { done <- run(ctx, []string{"--config", f.cfg, "run"}, f.out, f.errw) }()
+
+	require.Eventually(t, func() bool { return f.records(t) == 3 }, 10*time.Second, 25*time.Millisecond, "the synced source still runs")
+	require.Eventually(t, func() bool {
+		resp, err := http.Get("http://" + addr + "/healthz")
+		if err != nil {
+			return false
+		}
+		_ = resp.Body.Close()
+		return resp.StatusCode == http.StatusOK
+	}, 10*time.Second, 25*time.Millisecond)
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, "http://"+addr+"/v1/sources/wiki/items/page/1", strings.NewReader("pushed one\npushed two"))
+	require.NoError(t, err)
+	req.Header.Set("Authorization", "Bearer push-secret-0123456789")
+	req.Header.Set("Content-Type", "text/plain")
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	b, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	assert.Equal(t, http.StatusOK, resp.StatusCode, string(b))
+	assert.Contains(t, string(b), `"outcome":"indexed"`)
+	assert.Equal(t, 5, f.records(t))
+
+	cancel()
+	select {
+	case code := <-done:
+		assert.Equal(t, 0, code, f.errw.String())
+	case <-time.After(10 * time.Second):
+		t.Fatal("run did not stop")
+	}
+}
+
+func TestPush_NeedsListenerAndIsNotSynced(t *testing.T) {
+	t.Setenv("TEST_PUSH_TOKEN", "push-secret-0123456789")
+	f := newFixture(t, func(s string) string { return s + pushSource })
+
+	assert.Equal(t, 1, f.run(t, "--config", f.cfg, "run"))
+	assert.Contains(t, f.errw.String(), `source "wiki" receives pushes, but nothing serves them`)
+
+	assert.Equal(t, 1, f.run(t, "--config", f.cfg, "sync", "wiki"))
+	assert.Contains(t, f.errw.String(), "is never synced")
 }
