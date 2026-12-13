@@ -49,6 +49,7 @@ func RunConformance(t *testing.T, h Harness) {
 		{"Derived_OrderAndPaging", testDerivedPaging},
 		{"Derived_EdgeValidity", testDerivedEdgeValidity},
 		{"Derived_NamespaceIsolation", testDerivedNamespaceIsolation},
+		{"KeyPrefixes", testKeyPrefixes},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) { tc.fn(t, h) })
@@ -307,7 +308,7 @@ func testDeleteEdge(t *testing.T, h Harness) {
 	fixture(t, d)
 	ctx := context.Background()
 
-	existed, err := d.DeleteEdge(ctx, ns, "e1")
+	existed, err := d.DeleteEdge(ctx, ns, "e1", graph.DeleteOptions{})
 	require.NoError(t, err)
 	assert.True(t, existed)
 
@@ -316,7 +317,7 @@ func testDeleteEdge(t *testing.T, h Harness) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"c"}, nodeIDs(nodes))
 
-	existed, err = d.DeleteEdge(ctx, ns, "e1")
+	existed, err = d.DeleteEdge(ctx, ns, "e1", graph.DeleteOptions{})
 	require.NoError(t, err)
 	assert.False(t, existed, "second delete is a no-op")
 }
@@ -324,7 +325,7 @@ func testDeleteEdge(t *testing.T, h Harness) {
 func testDeleteNodeRejectWithEdges(t *testing.T, h Harness) {
 	d := h.New(t)
 	fixture(t, d)
-	_, err := d.DeleteNode(context.Background(), ns, "a", false)
+	_, err := d.DeleteNode(context.Background(), ns, "a", graph.DeleteOptions{})
 	assert.ErrorIs(t, err, graph.ErrEdgesExist)
 }
 
@@ -333,7 +334,7 @@ func testDeleteNodeCascade(t *testing.T, h Harness) {
 	fixture(t, d)
 	ctx := context.Background()
 
-	existed, err := d.DeleteNode(ctx, ns, "a", true)
+	existed, err := d.DeleteNode(ctx, ns, "a", graph.DeleteOptions{Cascade: true})
 	require.NoError(t, err)
 	assert.True(t, existed)
 

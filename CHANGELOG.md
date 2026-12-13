@@ -11,17 +11,17 @@ minor versions.
 
 ### Added
 
-- Key-prefix scope for capability tokens (part of #64): the optional claim
+- Key-prefix scope for capability tokens (#64): the optional claim
   `key_prefixes` confines a token to keys under given prefixes, in every
   namespace (a list) or per namespace pattern (an object). Enforced on `kv`
-  (keys), `lease` (lease keys), `artifact` (ids), `episodic` (session ids) and
-  `semantic` (record ids): a call on a key outside the prefixes is
-  `PermissionDenied`, and `Scan`, `List`, `Range`, `Tail`, `Search` and
-  `ListDerived` are clipped to them. `Expire` in episodic and semantic is
-  refused for a confined token. `graph` refuses a token confined in its
-  namespaces until it enforces it. `mindctl token issue --key-prefix` and
-  `--key-prefix-for` mint such tokens. Tokens without the claim behave as
-  before. See
+  (keys), `lease` (lease keys), `artifact` (ids), `episodic` (session ids),
+  `semantic` (record ids) and `graph` (node and edge ids; an edge needs both
+  endpoints in scope too): a call on a key outside the prefixes is
+  `PermissionDenied`, and `Scan`, `List`, `Range`, `Tail`, `Search`,
+  `Neighbors`, `Traverse` and `ListDerived` are clipped to them. `Expire` in
+  episodic and semantic is refused for a confined token. `mindctl token issue
+  --key-prefix` and `--key-prefix-for` mint such tokens. Tokens without the
+  claim behave as before. See
   [Capability tokens](website/docs/concepts/capabilities.md#key-prefix-scope).
 
 - `auth.strict_ops` (default `false`, reloaded on SIGHUP) rejects every token

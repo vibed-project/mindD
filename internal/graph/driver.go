@@ -3,6 +3,7 @@ package graph
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/vibed-project/mindD/internal/lineage"
@@ -14,6 +15,11 @@ var ErrNotFound = errors.New("graph: not found")
 // ErrEdgesExist is returned by DeleteNode when the node still has incident
 // edges and cascade was not requested.
 var ErrEdgesExist = errors.New("graph: node has incident edges")
+
+// ErrEdgesOutOfScope is returned by DeleteNode when DeleteOptions.KeyPrefixes
+// is set and the node has an incident edge outside them: removing it, even by
+// cascade, would change a part of the graph the caller cannot see.
+var ErrEdgesOutOfScope = errors.New("graph: node has incident edges outside the key prefixes")
 
 // Direction selects which edges a read follows. The zero value is "both".
 type Direction uint8
@@ -75,6 +81,10 @@ type NeighborOptions struct {
 	Limit      uint32
 	// AsOf evaluates edge validity at this instant; zero means now.
 	AsOf time.Time
+	// KeyPrefixes confines the read to the key_prefixes of a token: only
+	// nodes and edges in scope (see InScope, EdgeInScope) are returned or
+	// followed. Empty = everything.
+	KeyPrefixes []string
 }
 
 // TraverseOptions narrows a bounded multi-hop Traverse read. All four bounds
@@ -90,6 +100,10 @@ type TraverseOptions struct {
 	FanOut    uint32 // work cap: incident edges examined per frontier node
 	// AsOf evaluates edge validity at this instant; zero means now.
 	AsOf time.Time
+	// KeyPrefixes confines the read to the key_prefixes of a token: only
+	// nodes and edges in scope (see InScope, EdgeInScope) are returned or
+	// followed. Empty = everything.
+	KeyPrefixes []string
 }
 
 // DerivedOptions narrows a reverse-lineage read.
@@ -104,6 +118,22 @@ type DerivedOptions struct {
 	// validity. A zero AsOf means now.
 	AsOf               time.Time
 	IncludeInvalidated bool
+	// KeyPrefixes confines the read to the key_prefixes of a token: only
+	// nodes and edges in scope (see InScope, EdgeInScope) are returned or
+	// followed. Empty = everything.
+	KeyPrefixes []string
+}
+
+// DeleteOptions controls DeleteNode and DeleteEdge.
+type DeleteOptions struct {
+	// Cascade lets DeleteNode remove the node's incident edges too. Without it
+	// a node with edges is not deleted (ErrEdgesExist).
+	Cascade bool
+	// KeyPrefixes confines the delete to the key_prefixes of a token:
+	// DeleteEdge leaves an edge outside them alone (existed = false), and
+	// DeleteNode refuses a node with an incident edge outside them
+	// (ErrEdgesOutOfScope). Empty = everything.
+	KeyPrefixes []string
 }
 
 // Subgraph is a Traverse result: the reached nodes and the edges among them.
@@ -125,7 +155,28 @@ type Driver interface {
 	// opts.Ref, in ascending byte order of id.
 	DerivedNodes(ctx context.Context, namespace string, opts DerivedOptions) ([]Node, error)
 	DerivedEdges(ctx context.Context, namespace string, opts DerivedOptions) ([]Edge, error)
-	DeleteNode(ctx context.Context, namespace, id string, cascade bool) (existed bool, err error)
-	DeleteEdge(ctx context.Context, namespace, id string) (existed bool, err error)
+	DeleteNode(ctx context.Context, namespace, id string, opts DeleteOptions) (existed bool, err error)
+	DeleteEdge(ctx context.Context, namespace, id string, opts DeleteOptions) (existed bool, err error)
 	Close() error
+}
+
+// InScope reports whether a node id (or any key) starts with one of prefixes,
+// or prefixes is empty.
+func InScope(id string, prefixes []string) bool {
+	if len(prefixes) == 0 {
+		return true
+	}
+	for _, p := range prefixes {
+		if strings.HasPrefix(id, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// EdgeInScope reports whether an edge is in scope: its id and both endpoints
+// start with one of prefixes. An edge to a node outside them would reveal
+// that node's id.
+func EdgeInScope(e Edge, prefixes []string) bool {
+	return InScope(e.ID, prefixes) && InScope(e.From, prefixes) && InScope(e.To, prefixes)
 }

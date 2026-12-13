@@ -75,8 +75,7 @@ func denied(t *testing.T, err error) {
 }
 
 // A token confined to run 42 cannot read, list, overwrite or delete anything
-// of run 43 in kv, lease, artifact, episodic or semantic; a token without the
-// claim sees all.
+// of run 43 in any block; a token without the claim sees all.
 func TestKeyPrefixes_ConfineARun(t *testing.T) {
 	f := newBufFixture(t)
 	admin := withToken(context.Background(), f.mintToken(fullScope()))
@@ -85,7 +84,7 @@ func TestKeyPrefixes_ConfineARun(t *testing.T) {
 		KeyPrefixes: auth.KeyPrefixes{
 			"kv/*": {"run/42/"}, "lease/*": {"run/42/"},
 			"artifact/*": {"run-42."}, // artifact ids allow no "/"
-			"episodic/*": {"run/42/"}, "semantic/*": {"run/42/"},
+			"episodic/*": {"run/42/"}, "semantic/*": {"run/42/"}, "graph/*": {"run/42/"},
 		},
 	}))
 
@@ -304,16 +303,47 @@ func TestKeyPrefixes_ConfineARun(t *testing.T) {
 		denied(t, err)
 	})
 
-	t.Run("graph refuses a confined token", func(t *testing.T) {
-		everywhere := withToken(context.Background(), f.mintToken(auth.Scope{
-			Tenant: "acme", NamespacePattern: []string{"*"}, AllowedOps: []string{"*"},
-			KeyPrefixes: auth.KeyPrefixes{"*": {"run/42/"}},
-		}))
-		_, err := f.Graph.GetNode(everywhere, &graphv1.GetNodeRequest{Namespace: "knowledge", Id: "run/42/n"})
+	t.Run("graph", func(t *testing.T) {
+		g := f.Graph
+		_, err := g.UpsertNodes(admin, &graphv1.UpsertNodesRequest{Namespace: "knowledge", Nodes: []*graphv1.Node{
+			{Id: "run/42/a"}, {Id: "run/42/b"}, {Id: "run/43/x"},
+		}})
+		require.NoError(t, err)
+		_, err = g.UpsertEdges(admin, &graphv1.UpsertEdgesRequest{Namespace: "knowledge", Edges: []*graphv1.Edge{
+			{Id: "run/42/e1", Type: "LINK", From: "run/42/a", To: "run/42/b"},
+			{Id: "run/42/e2", Type: "LINK", From: "run/42/a", To: "run/43/x"},
+		}})
+		require.NoError(t, err)
+
+		_, err = g.UpsertNodes(run42, &graphv1.UpsertNodesRequest{Namespace: "knowledge", Nodes: []*graphv1.Node{{Id: "run/43/y"}}})
 		denied(t, err)
-		assert.Contains(t, status.Convert(err).Message(), "does not support key_prefixes yet")
-		// run42 is not confined in graph namespaces: graph is open to it.
-		_, err = f.Graph.GetNode(run42, &graphv1.GetNodeRequest{Namespace: "knowledge", Id: "n"})
-		assert.NotEqual(t, codes.PermissionDenied, status.Code(err))
+		_, err = g.UpsertEdges(run42, &graphv1.UpsertEdgesRequest{Namespace: "knowledge", Edges: []*graphv1.Edge{
+			{Id: "run/42/e3", Type: "LINK", From: "run/42/b", To: "run/43/x"},
+		}})
+		denied(t, err)
+		_, err = g.GetNode(run42, &graphv1.GetNodeRequest{Namespace: "knowledge", Id: "run/43/x"})
+		denied(t, err)
+		_, err = g.Neighbors(run42, &graphv1.NeighborsRequest{Namespace: "knowledge", NodeId: "run/43/x"})
+		denied(t, err)
+		_, err = g.DeleteNode(run42, &graphv1.DeleteNodeRequest{Namespace: "knowledge", Id: "run/43/x", Cascade: true})
+		denied(t, err)
+
+		nb, err := g.Neighbors(run42, &graphv1.NeighborsRequest{Namespace: "knowledge", NodeId: "run/42/a"})
+		require.NoError(t, err)
+		require.Len(t, nb.GetNodes(), 1, "x is not a neighbour for this token")
+		assert.Equal(t, "run/42/b", nb.GetNodes()[0].GetId())
+		sub, err := g.Traverse(run42, &graphv1.TraverseRequest{Namespace: "knowledge", StartId: "run/42/a", Depth: 3})
+		require.NoError(t, err)
+		assert.Len(t, sub.GetNodes(), 2)
+		all, err := g.Traverse(admin, &graphv1.TraverseRequest{Namespace: "knowledge", StartId: "run/42/a", Depth: 3})
+		require.NoError(t, err)
+		assert.Len(t, all.GetNodes(), 3, "the unconfined token is unchanged")
+
+		del, err := g.DeleteEdge(run42, &graphv1.DeleteEdgeRequest{Namespace: "knowledge", Id: "run/42/e2"})
+		require.NoError(t, err)
+		assert.False(t, del.GetExisted(), "an edge to run 43 is not there for this token")
+		_, err = g.DeleteNode(run42, &graphv1.DeleteNodeRequest{Namespace: "knowledge", Id: "run/42/a", Cascade: true})
+		denied(t, err)
+		assert.Contains(t, status.Convert(err).Message(), "edges outside")
 	})
 }

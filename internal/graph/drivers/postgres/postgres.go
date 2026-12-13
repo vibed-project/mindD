@@ -206,7 +206,7 @@ func (d *Driver) Neighbors(ctx context.Context, namespace string, opts graph.Nei
 				continue
 			}
 		}
-		if !e.ValidAt(asOf) {
+		if !e.ValidAt(asOf) || !graph.EdgeInScope(e, opts.KeyPrefixes) {
 			continue
 		}
 		neighborID := otherEndpoint(e, opts.NodeID)
@@ -277,7 +277,7 @@ func (d *Driver) Traverse(ctx context.Context, namespace string, opts graph.Trav
 						continue
 					}
 				}
-				if !e.ValidAt(asOf) {
+				if !e.ValidAt(asOf) || !graph.EdgeInScope(e, opts.KeyPrefixes) {
 					continue
 				}
 				neighborID := otherEndpoint(e, nodeID)
@@ -310,7 +310,7 @@ func (d *Driver) Traverse(ctx context.Context, namespace string, opts graph.Trav
 	return sub, tx.Commit(ctx)
 }
 
-func (d *Driver) DeleteNode(ctx context.Context, namespace, id string, cascade bool) (bool, error) {
+func (d *Driver) DeleteNode(ctx context.Context, namespace, id string, opts graph.DeleteOptions) (bool, error) {
 	tx, err := d.pool.Begin(ctx)
 	if err != nil {
 		return false, fmt.Errorf("graph/postgres: begin: %w", err)
@@ -325,13 +325,22 @@ func (d *Driver) DeleteNode(ctx context.Context, namespace, id string, cascade b
 		return false, nil
 	}
 
-	var incident int
-	if err := tx.QueryRow(ctx,
-		`SELECT count(*) FROM graph_edges WHERE namespace = $1 AND (from_id = $2 OR to_id = $2)`,
-		namespace, id).Scan(&incident); err != nil {
+	var incident, outside int
+	countQ := `SELECT count(*), 0 FROM graph_edges WHERE namespace = $1 AND (from_id = $2 OR to_id = $2)`
+	countArgs := []any{namespace, id}
+	if len(opts.KeyPrefixes) > 0 {
+		countArgs = append(countArgs, opts.KeyPrefixes)
+		countQ = fmt.Sprintf(`SELECT count(*), count(*) FILTER (WHERE NOT (%s AND %s AND %s))
+			FROM graph_edges WHERE namespace = $1 AND (from_id = $2 OR to_id = $2)`,
+			prefixCond("id", 3), prefixCond("from_id", 3), prefixCond("to_id", 3))
+	}
+	if err := tx.QueryRow(ctx, countQ, countArgs...).Scan(&incident, &outside); err != nil {
 		return false, fmt.Errorf("graph/postgres: count edges: %w", err)
 	}
-	if incident > 0 && !cascade {
+	if outside > 0 {
+		return false, graph.ErrEdgesOutOfScope
+	}
+	if incident > 0 && !opts.Cascade {
 		return false, graph.ErrEdgesExist
 	}
 	if incident > 0 {
@@ -347,8 +356,14 @@ func (d *Driver) DeleteNode(ctx context.Context, namespace, id string, cascade b
 	return true, tx.Commit(ctx)
 }
 
-func (d *Driver) DeleteEdge(ctx context.Context, namespace, id string) (bool, error) {
-	tag, err := d.pool.Exec(ctx, `DELETE FROM graph_edges WHERE namespace = $1 AND id = $2`, namespace, id)
+func (d *Driver) DeleteEdge(ctx context.Context, namespace, id string, opts graph.DeleteOptions) (bool, error) {
+	q := `DELETE FROM graph_edges WHERE namespace = $1 AND id = $2`
+	args := []any{namespace, id}
+	if len(opts.KeyPrefixes) > 0 {
+		args = append(args, opts.KeyPrefixes)
+		q += fmt.Sprintf(" AND %s AND %s AND %s", prefixCond("id", 3), prefixCond("from_id", 3), prefixCond("to_id", 3))
+	}
+	tag, err := d.pool.Exec(ctx, q, args...)
 	if err != nil {
 		return false, fmt.Errorf("graph/postgres: delete edge: %w", err)
 	}
@@ -449,15 +464,18 @@ func getNodes(ctx context.Context, q rowQuerier, namespace string, ids []string)
 // first, as a materialized set, and paged afterwards: with the cursor, order or
 // limit in the same step, the planner may walk the primary key and test every
 // record for the reference.
-func derivedQuery(table, columns, namespace string, opts graph.DerivedOptions, extra func([]any) (string, []any)) (string, []any) {
+func derivedQuery(table, columns, namespace string, opts graph.DerivedOptions, extra ...func([]any) (string, []any)) (string, []any) {
 	// Containment on the identifying fields only, so any version or fragment of
 	// the source matches. The GIN index on derived_from can answer it.
 	target := lineage.Ref{Block: opts.Ref.Block, Namespace: opts.Ref.Namespace, ID: opts.Ref.ID}
 	conds := []string{"namespace = $1", "derived_from @> $2::jsonb"}
 	args := []any{namespace, refsJSON([]lineage.Ref{target})}
-	if extra != nil {
+	for _, x := range extra {
+		if x == nil {
+			continue
+		}
 		var cond string
-		cond, args = extra(args)
+		cond, args = x(args)
 		conds = append(conds, cond)
 	}
 	after := ""
@@ -479,7 +497,7 @@ func derivedQuery(table, columns, namespace string, opts graph.DerivedOptions, e
 
 // DerivedNodes returns the nodes derived from opts.Ref, in id order.
 func (d *Driver) DerivedNodes(ctx context.Context, namespace string, opts graph.DerivedOptions) ([]graph.Node, error) {
-	q, args := derivedQuery("graph_nodes", nodeColumns, namespace, opts, nil)
+	q, args := derivedQuery("graph_nodes", nodeColumns, namespace, opts, scopeConds(opts.KeyPrefixes, "id"))
 	rows, err := d.pool.Query(ctx, q, args...)
 	if err != nil {
 		return nil, fmt.Errorf("graph/postgres: derived nodes: %w", err)
@@ -511,7 +529,8 @@ func (d *Driver) DerivedEdges(ctx context.Context, namespace string, opts graph.
 				len(args)), args
 		}
 	}
-	q, args := derivedQuery("graph_edges", edgeColumns, namespace, opts, valid)
+	q, args := derivedQuery("graph_edges", edgeColumns, namespace, opts, valid,
+		scopeConds(opts.KeyPrefixes, "id", "from_id", "to_id"))
 	rows, err := d.pool.Query(ctx, q, args...)
 	if err != nil {
 		return nil, fmt.Errorf("graph/postgres: derived edges: %w", err)
@@ -526,6 +545,28 @@ func (d *Driver) DerivedEdges(ctx context.Context, namespace string, opts graph.
 		out = append(out, e)
 	}
 	return out, rows.Err()
+}
+
+// prefixCond matches rows whose col starts with one of the prefixes in the
+// text[] parameter n (KeyPrefixes).
+func prefixCond(col string, n int) string {
+	return fmt.Sprintf("EXISTS (SELECT 1 FROM unnest($%d::text[]) AS p(prefix) WHERE starts_with(%s, p.prefix))", n, col)
+}
+
+// scopeConds is a derivedQuery condition putting every one of cols inside
+// prefixes; nil when prefixes is empty.
+func scopeConds(prefixes []string, cols ...string) func([]any) (string, []any) {
+	if len(prefixes) == 0 {
+		return nil
+	}
+	return func(args []any) (string, []any) {
+		args = append(args, prefixes)
+		conds := make([]string, len(cols))
+		for i, c := range cols {
+			conds[i] = prefixCond(c, len(args))
+		}
+		return strings.Join(conds, " AND "), args
+	}
 }
 
 func refsJSON(refs []lineage.Ref) []byte {
