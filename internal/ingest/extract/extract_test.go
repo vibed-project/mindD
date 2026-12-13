@@ -28,7 +28,7 @@ func blocks(d ingest.Document) []blk {
 }
 
 func TestByType(t *testing.T) {
-	_, err := run(t, "application/pdf", "a.pdf", "%PDF")
+	_, err := run(t, "application/zip", "a.zip", "PK")
 	require.Error(t, err)
 	assert.True(t, ingest.IsPermanent(err), "an unknown type can never succeed")
 

@@ -10,6 +10,7 @@ package shape
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -54,8 +55,11 @@ func (c Chunker) sizes() (maxChars, overlapChars int) {
 
 // piece is a part of a block that fits in a passage.
 type piece struct {
-	text  string
-	first int // line range; 0 when the block's locator is not a line range
+	text string
+	// unit, first and last are the piece's place as a range ("lines",
+	// "page", "slide", ...); first is 0 when the locator is not a range.
+	unit  string
+	first int
 	last  int
 	loc   string // the block's own locator, used when there are no lines
 	// sep joins the piece to the one before it when both come from the same
@@ -154,10 +158,13 @@ func pack(pieces []piece, maxChars, overlapChars int) []chunk {
 			if tail := overlap(out[len(out)-1].text, overlapChars); tail != "" && len(tail)+len(joiner(p))+len(p.text) <= maxChars {
 				// The overlap belongs to the last piece of the passage before.
 				first := 0
-				if prev.first > 0 {
+				switch {
+				case prev.first > 0 && prev.unit == "lines":
 					first = max(prev.first, prev.last-strings.Count(tail, "\n"))
+				case prev.first > 0:
+					first = prev.last // the overlap is the end of the last page, slide, ...
 				}
-				parts = append(parts, piece{text: tail, first: first, last: prev.last, loc: prev.loc})
+				parts = append(parts, piece{text: tail, unit: prev.unit, first: first, last: prev.last, loc: prev.loc})
 				size = len(tail)
 			}
 		}
@@ -178,11 +185,13 @@ func joiner(p piece) string {
 	return "\n\n"
 }
 
-// locate merges the line ranges of a passage's pieces.
+// locate merges the ranges of a passage's pieces ("lines=3-9", "page=2-3").
+// Pieces whose locators are not ranges of one unit keep the first locator.
 func locate(parts []piece) string {
 	first, last := 0, 0
+	unit := parts[0].unit
 	for _, p := range parts {
-		if p.first == 0 {
+		if p.first == 0 || p.unit != unit {
 			return parts[0].loc
 		}
 		if first == 0 || p.first < first {
@@ -193,9 +202,9 @@ func locate(parts []piece) string {
 		}
 	}
 	if first == last {
-		return fmt.Sprintf("lines=%d", first)
+		return fmt.Sprintf("%s=%d", unit, first)
 	}
-	return fmt.Sprintf("lines=%d-%d", first, last)
+	return fmt.Sprintf("%s=%d-%d", unit, first, last)
 }
 
 // overlap returns about the last n bytes of s, starting at a word.
@@ -219,34 +228,37 @@ func overlap(s string, n int) string {
 	return strings.Trim(s[i:], "\n ")
 }
 
-// parseLines reads a "lines=a" or "lines=a-b" locator.
-func parseLines(loc string) (int, int, bool) {
-	rest, ok := strings.CutPrefix(loc, "lines=")
-	if !ok {
-		return 0, 0, false
+// parseRange reads a "<unit>=a" or "<unit>=a-b" locator, such as
+// "lines=3-9" or "page=2".
+func parseRange(loc string) (string, int, int, bool) {
+	unit, rest, ok := strings.Cut(loc, "=")
+	if !ok || unit == "" || strings.ContainsAny(unit, " ,;") {
+		return "", 0, 0, false
 	}
-	var a, b int
-	if strings.Contains(rest, "-") {
-		if _, err := fmt.Sscanf(rest, "%d-%d", &a, &b); err != nil {
-			return 0, 0, false
-		}
-	} else {
-		if _, err := fmt.Sscanf(rest, "%d", &a); err != nil {
-			return 0, 0, false
-		}
-		b = a
+	as, bs, isRange := strings.Cut(rest, "-")
+	if !isRange {
+		bs = as
 	}
-	return a, b, a > 0 && b >= a
+	a, errA := strconv.Atoi(as)
+	b, errB := strconv.Atoi(bs)
+	if errA != nil || errB != nil || a <= 0 || b < a {
+		return "", 0, 0, false
+	}
+	return unit, a, b, true
 }
 
 // split cuts a block into pieces of at most limit bytes.
 func split(b ingest.Block, limit int) []piece {
-	first, _, hasLines := parseLines(b.Locator)
+	unit, first, last, isRange := parseRange(b.Locator)
 	mk := func(text string, off int) piece {
-		p := piece{text: text, loc: b.Locator}
-		if hasLines {
+		p := piece{text: text, loc: b.Locator, unit: unit}
+		switch {
+		case isRange && unit == "lines":
+			// A part of a block knows its own lines.
 			p.first = first + strings.Count(b.Text[:off], "\n")
 			p.last = p.first + strings.Count(text, "\n")
+		case isRange:
+			p.first, p.last = first, last
 		}
 		return p
 	}

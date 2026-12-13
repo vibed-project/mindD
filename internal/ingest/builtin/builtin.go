@@ -4,11 +4,12 @@
 //	import _ "github.com/vibed-project/mindD/internal/ingest/builtin"
 //
 // Connectors: fs (a directory tree) and s3 (a bucket). Pipelines: text (plain
-// text and Markdown, cut into passages).
+// text, Markdown, HTML, PDF, DOCX and PPTX, cut into passages).
 package builtin
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/vibed-project/mindD/internal/ingest"
 	_ "github.com/vibed-project/mindD/internal/ingest/connectors/fs" // registers "fs"
@@ -32,6 +33,9 @@ type TextOptions struct {
 	// OverlapTokens is repeated from one passage to the next (default 40;
 	// at most half of max_tokens).
 	OverlapTokens *int `json:"overlap_tokens"`
+	// PDFTimeout bounds the reading of one PDF, as a Go duration (default
+	// 2m). A PDF that takes longer is parked as failed.
+	PDFTimeout string `json:"pdf_timeout"`
 }
 
 func init() {
@@ -59,5 +63,13 @@ func Text(o TextOptions) (ingest.Pipeline, error) {
 	if c.OverlapTokens < 0 || c.OverlapTokens*2 > c.MaxTokens {
 		return ingest.Pipeline{}, fmt.Errorf("overlap_tokens must be between 0 and half of max_tokens (%d), got %d", c.MaxTokens/2, c.OverlapTokens)
 	}
-	return ingest.Pipeline{Extractor: extract.Text(), Shaper: c, Version: TextVersion}, nil
+	pdf := extract.PDF{}
+	if o.PDFTimeout != "" {
+		d, err := time.ParseDuration(o.PDFTimeout)
+		if err != nil || d < time.Second || d > time.Hour {
+			return ingest.Pipeline{}, fmt.Errorf("pdf_timeout must be a duration between 1s and 1h, got %q", o.PDFTimeout)
+		}
+		pdf.Timeout = d
+	}
+	return ingest.Pipeline{Extractor: extract.Documents(pdf), Shaper: c, Version: TextVersion}, nil
 }

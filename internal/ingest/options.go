@@ -30,7 +30,7 @@ func DecodeOptions(options map[string]any, dst any) error {
 
 // DefaultInclude is what a file or object connector takes when its options
 // name no include patterns: the formats the built-in text pipeline reads.
-var DefaultInclude = []string{"*.md", "*.markdown", "*.txt"}
+var DefaultInclude = []string{"*.md", "*.markdown", "*.txt", "*.html", "*.htm", "*.pdf", "*.docx", "*.pptx"}
 
 // Filter decides which paths a file or object connector lists. Paths are
 // relative and use "/".

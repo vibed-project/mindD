@@ -29,6 +29,14 @@ minor versions.
   The Helm chart takes `ingest.extraEnv`, `ingest.extraVolumes` and
   `ingest.extraVolumeMounts` for connector credentials and mounted files.
 
+- The `mindd-ingest` `text` pipeline reads HTML, PDF, DOCX and PPTX as well,
+  each passage with a locator into its document (`block=`, `page=`,
+  `paragraph=`, `slide=`). HTML is read without navigation and other
+  boilerplate; PDF through PDFium compiled to WebAssembly (no cgo), with
+  running headers and footers dropped and a `pdf_timeout` per document. A PDF
+  without a text layer is parked as failed. The fs and s3 connectors take these
+  formats by default.
+
 - Releases are signed with Sigstore cosign (keyless): the container image (the
   multi-arch index and every platform image, by digest) and `checksums.txt`,
   which covers every archive, with a `checksums.txt.sigstore.json` bundle.

@@ -1,6 +1,7 @@
-// Package extract holds the ingest extractors for text formats: plain text and
-// Markdown. Each one turns an item's bytes into blocks that keep their place
-// in the source (a line range) and, for Markdown, the headings above them.
+// Package extract holds the ingest extractors for document formats: plain
+// text, Markdown, HTML, PDF, DOCX and PPTX. Each one turns an item's bytes into
+// blocks that keep their place in the source (a line, block, page, paragraph
+// or slide locator) and the headings above them where the format has any.
 //
 // Extraction is deterministic: the same bytes always give the same document.
 package extract
@@ -32,9 +33,27 @@ const (
 // has no extractor for fails for good (ingest.Permanent): retrying cannot help.
 type ByType map[string]ingest.Extractor
 
+// Content types of the formats this package reads.
+const (
+	TypePlain    = "text/plain"
+	TypeMarkdown = "text/markdown"
+	TypeHTML     = "text/html"
+	TypePDF      = "application/pdf"
+	TypeDOCX     = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+	TypePPTX     = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+)
+
 // Text returns the extractors this package provides, by content type.
 func Text() ByType {
-	return ByType{"text/plain": PlainText{}, "text/markdown": Markdown{}}
+	return Documents(PDF{})
+}
+
+// Documents is Text with the PDF extractor given.
+func Documents(pdf PDF) ByType {
+	return ByType{
+		TypePlain: PlainText{}, TypeMarkdown: Markdown{}, TypeHTML: HTML{},
+		TypePDF: pdf, TypeDOCX: DOCX{}, TypePPTX: PPTX{},
+	}
 }
 
 // Extract implements ingest.Extractor.

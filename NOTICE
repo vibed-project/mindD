@@ -30,7 +30,21 @@ Go ecosystem (Apache-2.0, BSD-3-Clause, MIT — per go.sum):
   - github.com/grpc-ecosystem/grpc-gateway/v2
   - aidanwoods.dev/go-paseto, github.com/golang-jwt/jwt/v5
   - github.com/prometheus/client_golang
-  - golang.org/x/time
+  - golang.org/x/time, golang.org/x/net
+  - github.com/yuin/goldmark (MIT)
+
+Document extraction in mindd-ingest:
+  - github.com/klippa-app/go-pdfium (MIT), which embeds a WebAssembly build of
+    PDFium (https://pdfium.googlesource.com/pdfium/; BSD-3-Clause and
+    Apache-2.0) and the third-party libraries PDFium bundles, among them
+    FreeType (FreeType License), libjpeg-turbo (IJG and BSD-3-Clause),
+    OpenJPEG (BSD-2-Clause), libpng (libpng License), Little CMS (MIT),
+    zlib (zlib License), Abseil (Apache-2.0) and ICU (Unicode License).
+    Portions of this software are copyright (C) The FreeType Project
+    (www.freetype.org). All rights reserved.
+    This software is based in part on the work of the Independent JPEG Group.
+  - github.com/tetratelabs/wazero (Apache-2.0)
+  - github.com/jolestar/go-commons-pool/v2 (Apache-2.0)
 
 Python SDK runtime (Apache-2.0):
   - grpcio, protobuf
