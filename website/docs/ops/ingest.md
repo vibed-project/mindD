@@ -12,9 +12,9 @@ calls the same gRPC API as any agent, with a token of its own.
 
 :::note Preview
 Two connectors ship, [`fs`](#fs-a-directory-tree) and [`s3`](#s3-a-bucket), and
-one pipeline, [`text`](#the-text-pipeline), for plain text and Markdown. HTML,
-PDF, DOCX and PPTX come next. The binary ships in the release archives and in
-the container image, and the Helm chart can run it (see below).
+one pipeline, [`text`](#the-text-pipeline), for plain text, Markdown, HTML, PDF,
+DOCX and PPTX. The binary ships in the release archives and in the container
+image, and the Helm chart can run it (see below).
 :::
 
 ## What it does to a document
@@ -116,7 +116,7 @@ Both take the same filters, matched on the path below the root or prefix:
 
 | Option | Default | Meaning |
 |---|---|---|
-| `include` | `["*.md", "*.markdown", "*.txt"]` | files to take |
+| `include` | `["*.md", "*.markdown", "*.txt", "*.html", "*.htm", "*.pdf", "*.docx", "*.pptx"]` | files to take |
 | `exclude` | `[]` | files or directories to skip, whatever `include` says |
 | `hidden` | `false` | also take names starting with `.` |
 
@@ -176,18 +176,48 @@ pipeline:
   options:
     max_tokens: 400       # passage size, 50 to 8000
     overlap_tokens: 40    # repeated from one passage to the next, at most half of max_tokens
+    pdf_timeout: 2m       # longest time to read one PDF, 1s to 1h
 ```
 
-Tokens are estimated as characters divided by four. Plain text (`.txt`) is cut
-into paragraphs at blank lines. Markdown (`.md`, `.markdown`; CommonMark with
-GitHub tables) is cut into its blocks, and each block keeps the headings above
-it. YAML front matter is skipped; its `title` names the document, otherwise the
-first level-one heading does, otherwise the file name.
+Tokens are estimated as characters divided by four. Each format is cut into
+blocks that keep their place in the document, as a locator:
+
+| Format | Extensions | Blocks | Locator | Title |
+|---|---|---|---|---|
+| Plain text | `.txt`, `.text` | paragraphs, at blank lines | `lines=3-9` | file name |
+| Markdown | `.md`, `.markdown` | CommonMark blocks with GitHub tables; YAML front matter skipped | `lines=3-9` | front matter `title`, first level-one heading, file name |
+| HTML | `.html`, `.htm` | headings, paragraphs, lists, tables, code, quotes | `block=4-7`, counting blocks | `<title>`, first `<h1>`, file name |
+| PDF | `.pdf` | paragraphs of the text layer | `page=2-3` | document info title, file name |
+| Word | `.docx` | headings, paragraphs, lists, tables | `paragraph=5-8`, counting paragraphs and tables | core properties title, first heading, file name |
+| PowerPoint | `.pptx` | one section per slide: title, text boxes, tables, speaker notes | `slide=4` | core properties title, first slide title, file name |
+
+Headings name the passages below them in every format that has any. **HTML**
+pages are read without their boilerplate, by structure rather than by scoring:
+`<main>` (or the page's only `<article>`) when there is one, and never
+navigation, headers, footers, asides, forms, scripts or hidden elements. The
+charset comes from the content type, a `<meta>` tag or the bytes. **Word**
+headings are recognised by their style's outline level or its "heading N" name,
+so documents written in any language are read alike; deleted text and field
+codes are not read, and neither are headers, footers, footnotes or comments.
+**PowerPoint** decks are read in presentation order, without footers, dates and
+slide numbers.
+
+**PDF** text is read by [PDFium](https://pdfium.googlesource.com/pdfium/), the
+PDF engine of Chrome, compiled to WebAssembly and run inside the process: no
+cgo and no native library to install. It is started on the first PDF (about a
+second) and reads one document at a time; plan for about 400 MB of memory
+when a source holds PDFs. Running headers and footers, the lines at the top or
+bottom of the pages that recur on at least half of them, page numbers aside,
+are dropped. A PDF that takes longer than `pdf_timeout` to read is stopped and
+parked as failed. A PDF with no text layer, a scan, is parked as failed: it
+needs OCR or a document-parsing model, which the `text` pipeline does not run.
+Neither does it read password-protected PDFs.
 
 Passages are cut structure first: a heading starts a new passage, blocks are
 packed whole while they fit, and only a block too large for one passage is
-split, code and tables at line ends, prose at sentence ends. A passage keeps its
-Markdown as written. Each record carries:
+split, code and tables at line ends, prose at sentence ends. A Markdown passage
+keeps its Markdown as written; other formats are written as Markdown-like text
+(`#` headings, `-` lists, `|` tables). Each record carries:
 
 | Field | Value |
 |---|---|
@@ -195,11 +225,13 @@ Markdown as written. Each record carries:
 | `modality` | `TEXT` |
 | `metadata.title` | the document's title |
 | `metadata.heading_path` | the headings above the passage, joined by ` > ` |
-| `metadata.locator` | the lines it came from, e.g. `lines=12-30` |
-| `derived_from` | the raw artifact, its SHA-256, and the same `lines=` locator as fragment |
+| `metadata.locator` | where it came from, e.g. `lines=12-30` or `page=4-5` |
+| `derived_from` | the raw artifact, its SHA-256, and the same locator as fragment |
 
-A file that is not valid text (a NUL byte near its start) or whose type has no
-extractor is parked as `failed` at once instead of retried.
+A file that cannot be read (a text file with a NUL byte near its start, a
+broken or encrypted PDF, an Office file that is not a valid package or whose
+parts decompress to more than 256 MB) or whose type has no extractor is parked
+as `failed` at once instead of retried.
 
 ## The token
 

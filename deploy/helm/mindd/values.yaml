@@ -152,6 +152,8 @@ ingest:
   token:
     existingSecret: ""
     key: token
+  # Reading PDFs takes about 400Mi more (the PDF engine, started on the first
+  # one); keep the limit at 1Gi or above for sources that hold PDFs.
   resources:
     requests:
       cpu: "100m"

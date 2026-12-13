@@ -93,3 +93,28 @@ func TestMetadata(t *testing.T) {
 	assert.Empty(t, r.GetId(), "the engine assigns ids")
 	assert.Empty(t, r.GetDerivedFrom()[0].GetBlock(), "the engine fills in the artifact")
 }
+
+// Pages, slides and other places merge like line ranges; a cut block keeps
+// its whole range, and the overlap sits on the place it came from.
+func TestOtherLocatorUnits(t *testing.T) {
+	c := shape.Chunker{MaxTokens: 20, OverlapTokens: 5} // 80 characters, 20 of overlap
+	got := chunks(t, c,
+		ingest.Block{Kind: "paragraph", Text: "One.", Locator: "page=1"},
+		ingest.Block{Kind: "paragraph", Text: "Two.", Locator: "page=2"},
+		ingest.Block{Kind: "paragraph", Text: "Three is a sentence. Four is another sentence. Five is one more. Six ends it.", Locator: "page=3"},
+	)
+	require.Len(t, got, 2)
+	assert.Equal(t, "page=1-3|One.\n\nTwo.\n\nThree is a sentence. Four is another sentence.", got[0])
+	loc, text, _ := strings.Cut(got[1], "|")
+	assert.Equal(t, "page=3", loc, "the overlap and the rest are both on page 3")
+	assert.True(t, strings.HasSuffix(text, "Five is one more. Six ends it."), text)
+	assert.True(t, strings.HasPrefix(text, "another sentence."), "starts with the end of the passage before: %q", text)
+
+	// Mixed units cannot merge: the passage keeps its first locator.
+	got = chunks(t, c,
+		ingest.Block{Kind: "paragraph", Text: "a", Locator: "slide=1"},
+		ingest.Block{Kind: "paragraph", Text: "b", Locator: "page=2"},
+		ingest.Block{Kind: "paragraph", Text: "c", Locator: "custom"},
+	)
+	assert.Equal(t, []string{"slide=1|a\n\nb\n\nc"}, got)
+}

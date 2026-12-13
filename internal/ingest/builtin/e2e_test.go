@@ -13,6 +13,8 @@ import (
 
 	semanticv1 "github.com/vibed-project/mindD/gen/mindd/semantic/v1"
 	"github.com/vibed-project/mindD/internal/ingest"
+	"github.com/vibed-project/mindD/internal/ingest/extract"
+	"github.com/vibed-project/mindD/internal/ingest/extract/extracttest"
 	"github.com/vibed-project/mindD/internal/testenv"
 	"github.com/vibed-project/mindD/pkg/client"
 )
@@ -184,4 +186,37 @@ func TestEndToEnd_Deterministic(t *testing.T) {
 	first := run()
 	require.NotEmpty(t, first)
 	assert.Equal(t, first, run())
+}
+
+// HTML, PDF, DOCX and PPTX go through the same pipeline: each hit names its
+// format and where in the document it is.
+func TestEndToEnd_Formats(t *testing.T) {
+	root := t.TempDir()
+	write := func(name string, b []byte) {
+		require.NoError(t, os.WriteFile(filepath.Join(root, name), b, 0o600))
+	}
+	write("page.html", []byte(`<html><head><title>Web page</title></head><body><nav>menu</nav><main><h1>Hello</h1><p>From the web.</p></main></body></html>`))
+	write("paper.pdf", extracttest.PDF(t, "A paper", []string{"Page one text."}, []string{"Page two text."}))
+	write("manual.docx", extracttest.DOCX(t, "Manual", extracttest.Para("Heading1", "Setup")+extracttest.Para("", "Install it.")))
+	write("deck.pptx", extracttest.PPTX(t, "", []string{extracttest.Slide(extracttest.Shape("title", "Roadmap"), extracttest.Shape("body", "Ship it."))}, nil))
+	write("scan.pdf", extracttest.PDF(t, "", nil))
+	p := newPlane(t, root)
+
+	res := p.sync()
+	assert.Equal(t, 4, res.Indexed)
+	assert.Equal(t, 1, res.Failed, "the PDF without text is parked")
+
+	for _, c := range []struct{ text, ct, title, loc string }{
+		{"# Hello\n\nFrom the web.", "text/html", "Web page", "block=1-2"},
+		{"Page one text.\n\nPage two text.", "application/pdf", "A paper", "page=1-2"},
+		{"# Setup\n\nInstall it.", extract.TypeDOCX, "Manual", "paragraph=1-2"},
+		{"## Roadmap\n\nShip it.", extract.TypePPTX, "Roadmap", "slide=1"},
+	} {
+		hit := p.search(c.text)
+		require.NotNil(t, hit, "%s is found", c.ct)
+		assert.Equal(t, c.ct, hit.GetContentType())
+		assert.Equal(t, c.title, hit.GetMetadata()["title"])
+		assert.Equal(t, c.loc, hit.GetMetadata()["locator"])
+		assert.Equal(t, c.loc, hit.GetDerivedFrom()[0].GetFragment())
+	}
 }

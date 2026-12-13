@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("%PDF\n1 0 obj <</Pages<<0/Type /Pages endobj trailer<</Root 1 0 R >>0")
