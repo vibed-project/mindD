@@ -114,7 +114,14 @@ type GRPCConfig struct {
 	TCP string     `koanf:"tcp"`
 	UDS string     `koanf:"uds"`
 	TLS *TLSConfig `koanf:"tls"`
+	// Reflection registers the gRPC reflection service, which lists every
+	// service and message without a token. Default true; switch it off on a
+	// shared deployment.
+	Reflection *bool `koanf:"reflection"`
 }
+
+// ReflectionOn reports whether the reflection service is registered.
+func (g GRPCConfig) ReflectionOn() bool { return g.Reflection == nil || *g.Reflection }
 
 // TLSConfig enables TLS on the gRPC TCP listener. UDS is always plaintext
 // since access is gated by filesystem permissions.
@@ -178,9 +185,12 @@ type LoggingConfig struct {
 }
 
 type AuthConfig struct {
-	Verifier string       `koanf:"verifier"` // "paseto" | "jwt"
-	PASETO   PASETOConfig `koanf:"paseto"`
-	JWT      JWTConfig    `koanf:"jwt"`
+	Verifier string `koanf:"verifier"` // "paseto" | "jwt"
+	// StrictOps rejects every token that grants a bare verb ("get") instead
+	// of "<block>.<verb>", "<block>.*" or "*". Off by default until 1.0.
+	StrictOps bool         `koanf:"strict_ops"`
+	PASETO    PASETOConfig `koanf:"paseto"`
+	JWT       JWTConfig    `koanf:"jwt"`
 }
 
 type PASETOConfig struct {

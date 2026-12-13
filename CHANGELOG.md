@@ -11,6 +11,13 @@ minor versions.
 
 ### Added
 
+- `auth.strict_ops` (default `false`, reloaded on SIGHUP) rejects every token
+  that grants a bare verb (`get`) instead of `<block>.<verb>`, `<block>.*` or
+  `*`. The default turns on at 1.0. See
+  [Capability tokens](website/docs/concepts/capabilities.md#strict-op-matching).
+- `server.grpc.reflection` (default `true`) lets a shared deployment switch
+  off the gRPC reflection service, which serves the schema without a token.
+
 - `mindd-ingest` (preview), the intake half of the context plane: a client of
   mindD that reads documents from sources, stores the raw bytes and what it
   makes of them, with `derived_from` lineage, and repairs itself after a crash.
@@ -94,6 +101,9 @@ minor versions.
 
 ### Changed
 
+- `mindctl token issue` mints `kv.get,kv.put,kv.delete,kv.scan` when `--ops`
+  is not given, instead of the verb-only `get,put,delete,scan`, and warns when
+  `--ops` holds a bare verb.
 - `mindctl mcp`: every tool now returns structured content, a JSON object
   matching a declared output schema, with the same JSON as text. `kv_get`
   returns `{found, value, version}` instead of the raw value or
@@ -119,6 +129,10 @@ minor versions.
 
 ### Security
 
+- A bare `inspect` grant no longer reaches `admin.inspect`: the Admin service's
+  cross-namespace introspection now needs `admin.inspect`, `admin.*` or `*`.
+  Up to 0.3.0 a token minted with `--ops inspect` for leases also gained it.
+  A token that relied on that must be reissued with `admin.inspect`.
 - `golang.org/x/net` 0.62.0 → 0.64.0 (GO-2026-7051, in IDNA host name
   handling), reachable from the OpenAI-compatible embedder's HTTP client.
   OpenTelemetry 1.47 → 1.48 alongside, with the resource's semantic

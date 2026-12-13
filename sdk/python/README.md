@@ -89,8 +89,8 @@ Install the extra (pulls in `langgraph-checkpoint`):
 pip install "mindd[langgraph]"
 ```
 
-The kv namespace must exist on the server and the token must grant kv
-`get,put,delete,scan` on it:
+The kv namespace must exist on the server and the token must grant
+`kv.get,kv.put,kv.delete,kv.scan` (or `kv.*`) on it:
 
 ```python
 from mindd import MindD

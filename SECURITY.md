@@ -69,12 +69,14 @@ refuses to render if it is given the published development key.
 
 ### Scope tokens narrowly
 
-Mint tokens with fully-qualified ops (`kv.get`, `kv.put`) rather than bare
-verbs. Capability matching currently also accepts the bare verb, so a token
-minted with `--ops inspect` for leases additionally satisfies `admin.inspect`,
-which is not namespace-scoped and exposes cross-namespace introspection. This
-is tracked as a known limitation for v0.3.0. Ops added in v0.2.0
-(`semantic.get`, `semantic.scan`) need a qualified grant.
+Mint tokens with fully-qualified ops (`kv.get`, `kv.put`) or block wildcards
+(`kv.*`) rather than bare verbs. For the ops that predate v0.2.0, capability
+matching also accepts the bare verb, which then applies in every block that
+has it. Up to v0.3.0 that included `admin.inspect`, so a token minted with
+`--ops inspect` for leases also gained cross-namespace introspection; from the
+next release `admin.inspect`, like `semantic.get` and `semantic.scan`, needs a
+qualified grant. Set `auth.strict_ops: true` to reject every token that grants
+a bare verb.
 
 ### Namespace deny rules and streaming RPCs
 

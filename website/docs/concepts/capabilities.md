@@ -37,7 +37,7 @@ mindctl token issue \
 | `--tenant` | none, **required** | tenant the token acts as |
 | `--ns` | none, **required** | comma-separated namespace glob patterns |
 | `--agent` | empty | informational agent id |
-| `--ops` | `get,put,delete,scan` | comma-separated ops |
+| `--ops` | `kv.get,kv.put,kv.delete,kv.scan` | comma-separated ops |
 | `--ttl` | `1h` | token lifetime |
 | `--format` | `paseto` | `paseto` or `jwt` |
 | `--secret-key-hex` | `$MINDD_PASETO_SECRET_HEX` | PASETO signing key |
@@ -52,20 +52,29 @@ mindctl token issue \
   wildcards so the shell does not expand them. These forms apply to tokens;
   [policy rules](./policy.md) do not accept block wildcards.
 
-Note that the default `--ops get,put,delete,scan` is verb-only, and that
-`mindctl` itself has no `kv delete` or `kv scan` command. The default exists for
-convenience with the SDKs; it is not a scope you should ship.
+The default `--ops` is the four kv ops, which is what the SDK quickstarts need.
+Up to v0.3.0 it was the verb-only `get,put,delete,scan`, which reaches those
+verbs in every block. `mindctl` prints a warning whenever `--ops` holds a bare
+verb.
 
-:::warning Verb-only ops match across every block
-Op matching accepts the bare verb as well as the dotted form, so a token minted
-with `--ops inspect` for the lease block **also** satisfies `admin.inspect`.
-`admin.inspect` is not namespace scoped, so that token gains cross-namespace
-introspection of every namespace the server serves.
-
-Mint fully-qualified ops (`lease.inspect`, not `inspect`) until this is
-tightened. Tracked as a known limitation for v0.3.0; see
-[Security](../security.md).
+:::warning Verb-only ops match across blocks
+A bare verb such as `get` matches that verb in every block that has it,
+including blocks added later. Mint fully-qualified ops (`kv.get`) or block
+wildcards (`kv.*`) instead, and see [strict op matching](#strict-op-matching).
 :::
+
+## Strict op matching
+
+```yaml
+auth:
+  strict_ops: true    # default false; reloaded on SIGHUP
+```
+
+With `strict_ops` on, the server rejects every token whose `--ops` holds a bare
+verb, with `Unauthenticated`, whatever the call. Tokens that grant only dotted
+ops, block wildcards or `*` are not affected. It is off by default so that
+tokens minted with the old `mindctl` default keep working; the default turns on
+at 1.0. Turn it on once your tokens are reissued.
 
 ## Ops that need a qualified grant
 
@@ -77,6 +86,7 @@ block wildcard or `*`.
 |---|---|
 | `semantic.get` | `Semantic/Get` and `MultiGet`: reading records by id |
 | `semantic.scan` | `Semantic/Scan`: enumerating a namespace |
+| `admin.inspect` | the `Admin` service: introspection of every namespace (up to v0.3.0 a bare `inspect` reached it) |
 
 Ops added in later releases follow the same rule.
 

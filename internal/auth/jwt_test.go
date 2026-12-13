@@ -617,6 +617,39 @@ func TestNewVerifier_Dispatch(t *testing.T) {
 	require.Error(t, err)
 }
 
+func TestNewVerifier_StrictOps(t *testing.T) {
+	sec, pub, err := GeneratePASETOKeyPair()
+	require.NoError(t, err)
+	mint := func(ops ...string) string {
+		tok, err := IssuePASETO(sec, Scope{Tenant: "acme", NamespacePattern: []string{"kv/*"}, AllowedOps: ops}, time.Minute, "")
+		require.NoError(t, err)
+		return tok
+	}
+	cfg := config.AuthConfig{Verifier: "paseto", PASETO: config.PASETOConfig{PublicKeyHex: pub}}
+	loose, err := NewVerifier(cfg)
+	require.NoError(t, err)
+	cfg.StrictOps = true
+	strict, err := NewVerifier(cfg)
+	require.NoError(t, err)
+
+	for _, ok := range [][]string{{"kv.get", "kv.put"}, {"kv.*"}, {"*"}, {"admin.inspect", "lease.*"}} {
+		_, err := strict.Verify(context.Background(), mint(ok...))
+		assert.NoErrorf(t, err, "%q", ok)
+	}
+	bare := mint("kv.get", "put", "scan")
+	_, err = strict.Verify(context.Background(), bare)
+	require.ErrorIs(t, err, ErrBareOp)
+	assert.ErrorContains(t, err, "put, scan", "names the offending grants")
+
+	c, err := loose.Verify(context.Background(), bare)
+	require.NoError(t, err, "without strict_ops a bare verb is accepted, as before")
+	assert.True(t, c.PermitsOp(OpKVPut))
+
+	_, err = strict.Verify(context.Background(), "v4.public.garbage")
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, ErrBareOp, "the wrapped verifier's own errors come through")
+}
+
 func TestIssueJWT_RequiresTenant(t *testing.T) {
 	_, err := IssueJWT([]byte(testHMACSecret), Scope{}, time.Minute, "")
 	require.Error(t, err)

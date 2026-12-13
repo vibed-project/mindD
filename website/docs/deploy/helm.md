@@ -290,8 +290,9 @@ namespaces, exporters and encryption keys. See
 - **Configure the gateway with TLS.** The HTTP gateway has no TLS option in
   this release. Terminate at your ingress.
 - **Restrict network reach.** The gRPC reflection service is unauthenticated
-  (see [Security](../security.md)); keep the Service `ClusterIP` and add a
-  NetworkPolicy.
+  (see [Security](../security.md)); keep the Service `ClusterIP`, add a
+  NetworkPolicy, and set `config.server.grpc.reflection: false` on a shared
+  cluster.
 
 See
 [`deploy/helm/mindd/README.md`](https://github.com/vibed-project/mindD/blob/main/deploy/helm/mindd/README.md)

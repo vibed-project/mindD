@@ -13,6 +13,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
+	reflectionpb "google.golang.org/grpc/reflection/grpc_reflection_v1"
 	"google.golang.org/grpc/status"
 
 	kvv1 "github.com/vibed-project/mindD/gen/mindd/kv/v1"
@@ -137,4 +138,93 @@ func TestE2E_ReadOnlyTokenCannotPut(t *testing.T) {
 	// signer — covered by the bufconn service tests already.
 	_, err = c.Put(ctx, &kvv1.PutRequest{Namespace: "scratchpad", Key: "k", Value: []byte("v")})
 	require.Error(t, err)
+}
+
+// server.grpc.reflection: false leaves the reflection service out; it is on
+// by default.
+func TestReflectionSwitch(t *testing.T) {
+	_, pub, err := auth.GeneratePASETOKeyPair()
+	require.NoError(t, err)
+	v, err := auth.NewPASETOVerifier(config.PASETOConfig{PublicKeyHex: pub})
+	require.NoError(t, err)
+	logSetup, err := obs.NewLogger(config.LoggingConfig{Level: "error", Format: "json"})
+	require.NoError(t, err)
+
+	list := func(reflection *bool) error {
+		addr := freePort(t)
+		srv, err := server.New(config.ServerConfig{
+			GRPC:            config.GRPCConfig{TCP: addr, Reflection: reflection},
+			ShutdownTimeout: 2 * time.Second,
+		}, server.Deps{Logger: logSetup.Logger, Verifier: v, KV: kv.NewRegistry()})
+		require.NoError(t, err)
+		_, err = srv.Start()
+		require.NoError(t, err)
+		defer func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			_ = srv.Shutdown(ctx)
+		}()
+		conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+		require.NoError(t, err)
+		defer func() { _ = conn.Close() }()
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		stream, err := reflectionpb.NewServerReflectionClient(conn).ServerReflectionInfo(ctx)
+		require.NoError(t, err)
+		if err := stream.Send(&reflectionpb.ServerReflectionRequest{
+			MessageRequest: &reflectionpb.ServerReflectionRequest_ListServices{},
+		}); err != nil {
+			return err
+		}
+		_, err = stream.Recv()
+		return err
+	}
+
+	assert.NoError(t, list(nil), "on by default")
+	on := true
+	assert.NoError(t, list(&on))
+	off := false
+	assert.Equal(t, codes.Unimplemented, status.Code(list(&off)))
+}
+
+// With auth.strict_ops, a token that grants a bare verb is refused as a whole
+// at the interceptor, even for an op its dotted grants cover.
+func TestStrictOps_RejectsBareToken(t *testing.T) {
+	sec, pub, err := auth.GeneratePASETOKeyPair()
+	require.NoError(t, err)
+	v, err := auth.NewVerifier(config.AuthConfig{Verifier: "paseto", StrictOps: true, PASETO: config.PASETOConfig{PublicKeyHex: pub}})
+	require.NoError(t, err)
+	logSetup, err := obs.NewLogger(config.LoggingConfig{Level: "error", Format: "json"})
+	require.NoError(t, err)
+	reg := kv.NewRegistry()
+	require.NoError(t, reg.Bind("scratchpad", memdrv.New(memdrv.Options{SweeperInterval: -1})))
+	addr := freePort(t)
+	srv, err := server.New(config.ServerConfig{GRPC: config.GRPCConfig{TCP: addr}, ShutdownTimeout: 2 * time.Second},
+		server.Deps{Logger: logSetup.Logger, Verifier: v, KV: reg})
+	require.NoError(t, err)
+	_, err = srv.Start()
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(ctx)
+		_ = reg.Close()
+	})
+	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = conn.Close() })
+	c := kvv1.NewKVClient(conn)
+
+	put := func(ops ...string) error {
+		tok, err := auth.IssuePASETO(sec, auth.Scope{Tenant: "acme", NamespacePattern: []string{"kv/scratchpad"}, AllowedOps: ops}, time.Minute, "")
+		require.NoError(t, err)
+		ctx := withToken(context.Background(), tok)
+		_, err = c.Put(ctx, &kvv1.PutRequest{Namespace: "scratchpad", Key: "k", Value: []byte("v")})
+		return err
+	}
+	require.NoError(t, put("kv.put"))
+	require.NoError(t, put("kv.*"))
+	err = put("kv.put", "get")
+	assert.Equal(t, codes.Unauthenticated, status.Code(err))
+	assert.Contains(t, status.Convert(err).Message(), "auth.strict_ops")
 }

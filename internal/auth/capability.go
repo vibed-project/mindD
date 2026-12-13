@@ -101,6 +101,21 @@ func matchNamespace(pattern, target string) bool {
 var qualifiedOnly = map[Op]bool{
 	OpSemanticGet:  true,
 	OpSemanticScan: true,
+	// Cross-namespace introspection: a bare "inspect" grant was meant for
+	// lease.inspect, never for the whole server.
+	OpAdminInspect: true,
+}
+
+// BareOps returns the grants in ops that name a verb alone ("get"), without
+// its block. "*" and "<block>.*" are not bare.
+func BareOps(ops []string) []string {
+	var bare []string
+	for _, op := range ops {
+		if op != "*" && !strings.Contains(op, ".") {
+			bare = append(bare, op)
+		}
+	}
+	return bare
 }
 
 // PermitsOp reports whether the capability is allowed to perform op. A token

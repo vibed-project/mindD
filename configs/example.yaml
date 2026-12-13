@@ -3,7 +3,7 @@
 # DEV KEYPAIR — DO NOT USE IN PRODUCTION.
 # Mint tokens with:
 #   export MINDD_PASETO_SECRET_HEX=38fb82e74985d41969ce39904d7cbe01dd31ea0b573dc8fc35c5689b8212ccc961a2d0067233cf8d6570c76f37573cbc31d33032ab256fe0c8032c0987d0fbf9
-#   mindctl token issue --tenant acme --agent agent-1 --ns 'kv/scratchpad' --ops get,put,delete,scan --ttl 1h
+#   mindctl token issue --tenant acme --agent agent-1 --ns 'kv/scratchpad' --ops kv.get,kv.put,kv.delete,kv.scan --ttl 1h
 
 server:
   grpc:
