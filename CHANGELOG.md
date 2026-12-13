@@ -48,6 +48,9 @@ minor versions.
   handling), reachable from the OpenAI-compatible embedder's HTTP client.
   OpenTelemetry 1.47 → 1.48 alongside, with the resource's semantic
   conventions moved to schema 1.45 to match the SDK.
+- `github.com/klauspost/compress` 1.20.1 → 1.20.2 (GO-2026-6865, a panic on
+  two-block frames). No mindD code calls the affected function; updated so
+  govulncheck stays clean.
 
 ## [0.3.0] - 2026-12-06
 
