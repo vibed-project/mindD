@@ -49,16 +49,22 @@ func callerToken(ctx context.Context) (string, error) {
 	md, _ := metadata.FromIncomingContext(ctx)
 	for _, key := range []string{wire.CapabilityHeader, "authorization"} {
 		for _, v := range md.Get(key) {
-			v = strings.TrimSpace(v)
-			if len(v) >= 6 && strings.EqualFold(v[:6], "bearer") && (len(v) == 6 || v[6] == ' ') {
-				v = strings.TrimSpace(v[6:])
-			}
-			if v != "" {
+			if v = Bearer(v); v != "" {
 				return v, nil
 			}
 		}
 	}
 	return "", status.Errorf(codes.Unauthenticated, "recall needs the caller's token in %s or Authorization", wire.CapabilityHeader)
+}
+
+// Bearer strips an optional "Bearer" scheme, in any case, from a header value
+// and returns the token, or "" when there is none.
+func Bearer(v string) string {
+	v = strings.TrimSpace(v)
+	if len(v) >= 6 && strings.EqualFold(v[:6], "bearer") && (len(v) == 6 || v[6] == ' ') {
+		v = strings.TrimSpace(v[6:])
+	}
+	return v
 }
 
 func codeName(err error) string {
@@ -71,10 +77,20 @@ func codeName(err error) string {
 
 // Recall implements contextv1.ContextServer.
 func (s *Service) Recall(ctx context.Context, req *contextv1.RecallRequest) (*contextv1.RecallResponse, error) {
-	start := time.Now()
 	token, err := callerToken(ctx)
 	if err != nil {
 		return nil, err
+	}
+	return s.RecallAs(ctx, token, req)
+}
+
+// RecallAs recalls on behalf of the caller whose token is given, for a
+// surface other than gRPC (MCP) that reads the token itself. An empty token is
+// Unauthenticated.
+func (s *Service) RecallAs(ctx context.Context, token string, req *contextv1.RecallRequest) (*contextv1.RecallResponse, error) {
+	start := time.Now()
+	if token == "" {
+		return nil, status.Error(codes.Unauthenticated, "recall needs the caller's token")
 	}
 	p, err := s.plan(req)
 	if err != nil {

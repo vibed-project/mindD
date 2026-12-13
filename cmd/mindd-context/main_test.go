@@ -122,8 +122,9 @@ recall:
     graph: [%s]
     episodic: [%s]
     kv: [{ namespace: %s, keys: [lang] }]
+mcp: { memory_namespace: %s, allowed_origins: ["https://app.example.com"] }
 observability: { logging: { level: error } }
-`, env.Addr, testenv.Semantic, testenv.Memory, testenv.Graph, testenv.Sessions, testenv.Profile)
+`, env.Addr, testenv.Semantic, testenv.Memory, testenv.Graph, testenv.Sessions, testenv.Profile, testenv.Memory)
 	path := filepath.Join(t.TempDir(), "context.yaml")
 	require.NoError(t, os.WriteFile(path, []byte(cfg), 0o600))
 

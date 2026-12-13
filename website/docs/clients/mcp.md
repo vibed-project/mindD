@@ -15,6 +15,10 @@ under a single capability token, so the **capability check and policy engine
 run server-side unchanged**. The LLM's judgement stays client-side; the sidecar
 still just does CRUD.
 
+For a remote host, or one token per user instead of one per process, use
+[`mindd-context`](../ops/context.md#mcp), which serves the same tools, and
+`context_recall`, over HTTP at `/mcp` with each request's own token.
+
 This is a **secondary** surface. Code that runs alongside an agent should use
 the [Python](./python.md) or [TypeScript](./typescript.md) SDK, or gRPC
 directly. MCP is for LLM-driven, no-code hosts.

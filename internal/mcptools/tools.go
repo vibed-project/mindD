@@ -55,7 +55,7 @@ var Names = []string{
 func Register(s *mcp.Server, c *client.Client, o Options) {
 	kv, sem, ep, gr := c.KV(), c.Semantic(), c.Episodic(), c.Graph()
 
-	add(s, o, &mcp.Tool{Name: "kv_get", Description: "Fetch a value from the key-value store."},
+	add(s, o, &mcp.Tool{Name: "kv_get", Description: "Fetch a value from the key-value store.", Annotations: readOnly()},
 		func(ctx context.Context, in KVGetInput) (KVGetOutput, error) {
 			resp, err := kv.Get(ctx, &kvv1.GetRequest{Namespace: in.Namespace, Key: in.Key})
 			if err != nil || !resp.GetFound() {
@@ -64,7 +64,7 @@ func Register(s *mcp.Server, c *client.Client, o Options) {
 			return KVGetOutput{Found: true, Value: string(resp.GetValue()), Version: resp.GetVersion()}, nil
 		})
 
-	add(s, o, &mcp.Tool{Name: "kv_put", Description: "Store a value in the key-value store, optionally with a TTL."},
+	add(s, o, &mcp.Tool{Name: "kv_put", Description: "Store a value in the key-value store, optionally with a TTL.", Annotations: writes(true, true)},
 		func(ctx context.Context, in KVPutInput) (KVPutOutput, error) {
 			req := &kvv1.PutRequest{Namespace: in.Namespace, Key: in.Key, Value: []byte(in.Value)}
 			if in.TTLSeconds > 0 {
@@ -77,7 +77,7 @@ func Register(s *mcp.Server, c *client.Client, o Options) {
 			return KVPutOutput{Version: resp.GetVersion()}, nil
 		})
 
-	add(s, o, &mcp.Tool{Name: "semantic_search", Description: "Semantic (vector) search over stored records; returns matching ids, scores and content."},
+	add(s, o, &mcp.Tool{Name: "semantic_search", Description: "Semantic (vector) search over stored records; returns matching ids, scores and content.", Annotations: readOnly()},
 		func(ctx context.Context, in SemanticSearchInput) (SemanticSearchOutput, error) {
 			resp, err := sem.Search(ctx, &semanticv1.SearchRequest{
 				Namespace: in.Namespace, QueryText: in.Query, TopK: uint32(in.TopK), IncludePayload: true, //nolint:gosec // the server caps top_k
@@ -92,7 +92,7 @@ func Register(s *mcp.Server, c *client.Client, o Options) {
 			return out, nil
 		})
 
-	add(s, o, &mcp.Tool{Name: "semantic_upsert", Description: "Store (embed) a text record for later semantic recall."},
+	add(s, o, &mcp.Tool{Name: "semantic_upsert", Description: "Store (embed) a text record for later semantic recall.", Annotations: writes(true, true)},
 		func(ctx context.Context, in SemanticUpsertInput) (SemanticUpsertOutput, error) {
 			resp, err := sem.Upsert(ctx, &semanticv1.UpsertRequest{
 				Namespace: in.Namespace,
@@ -104,7 +104,7 @@ func Register(s *mcp.Server, c *client.Client, o Options) {
 			return SemanticUpsertOutput{IDs: append([]string{}, resp.GetIds()...)}, nil
 		})
 
-	add(s, o, &mcp.Tool{Name: "episodic_append", Description: "Append an event to the episodic log."},
+	add(s, o, &mcp.Tool{Name: "episodic_append", Description: "Append an event to the episodic log.", Annotations: writes(false, false)},
 		func(ctx context.Context, in EpisodicAppendInput) (EpisodicAppendOutput, error) {
 			resp, err := ep.Append(ctx, &episodicv1.AppendRequest{
 				Namespace: in.Namespace, Type: in.Type, Payload: []byte(in.Payload),
@@ -116,7 +116,7 @@ func Register(s *mcp.Server, c *client.Client, o Options) {
 			return EpisodicAppendOutput{Cursor: resp.GetEvent().GetCursor()}, nil
 		})
 
-	add(s, o, &mcp.Tool{Name: "episodic_range", Description: "Replay episodic events by cursor, optionally filtered by session/role/type."},
+	add(s, o, &mcp.Tool{Name: "episodic_range", Description: "Replay episodic events by cursor, optionally filtered by session/role/type.", Annotations: readOnly()},
 		func(ctx context.Context, in EpisodicRangeInput) (EpisodicRangeOutput, error) {
 			stream, err := ep.Range(ctx, &episodicv1.RangeRequest{
 				Namespace: in.Namespace, AfterCursor: in.AfterCursor, Limit: uint32(in.Limit), //nolint:gosec // the server caps limit
@@ -132,7 +132,7 @@ func Register(s *mcp.Server, c *client.Client, o Options) {
 			return EpisodicRangeOutput{Events: events}, nil
 		})
 
-	add(s, o, &mcp.Tool{Name: "graph_neighbors", Description: "One-hop neighbors of a graph node."},
+	add(s, o, &mcp.Tool{Name: "graph_neighbors", Description: "One-hop neighbors of a graph node.", Annotations: readOnly()},
 		func(ctx context.Context, in GraphNeighborsInput) (Subgraph, error) {
 			resp, err := gr.Neighbors(ctx, &graphv1.NeighborsRequest{
 				Namespace: in.Namespace, NodeId: in.NodeID, EdgeTypes: in.EdgeTypes, Limit: uint32(in.Limit), //nolint:gosec // the server caps limit
@@ -143,7 +143,7 @@ func Register(s *mcp.Server, c *client.Client, o Options) {
 			return subgraph(resp.GetNodes(), resp.GetEdges()), nil
 		})
 
-	add(s, o, &mcp.Tool{Name: "graph_traverse", Description: "Bounded multi-hop traversal from a graph node."},
+	add(s, o, &mcp.Tool{Name: "graph_traverse", Description: "Bounded multi-hop traversal from a graph node.", Annotations: readOnly()},
 		func(ctx context.Context, in GraphTraverseInput) (Subgraph, error) {
 			resp, err := gr.Traverse(ctx, &graphv1.TraverseRequest{
 				Namespace: in.Namespace, StartId: in.StartID, Depth: uint32(in.Depth), MaxNodes: uint32(in.MaxNodes), //nolint:gosec // the server caps both
@@ -155,12 +155,26 @@ func Register(s *mcp.Server, c *client.Client, o Options) {
 		})
 }
 
+// readOnly marks a tool that changes nothing.
+func readOnly() *mcp.ToolAnnotations {
+	return &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: ptr(false)}
+}
+
+// writes marks a tool that changes memory: destructive when it may overwrite
+// or remove what is there, idempotent when repeating it changes nothing more.
+func writes(destructive, idempotent bool) *mcp.ToolAnnotations {
+	return &mcp.ToolAnnotations{DestructiveHint: ptr(destructive), IdempotentHint: idempotent, OpenWorldHint: ptr(false)}
+}
+
+func ptr[T any](v T) *T { return &v }
+
 // add registers one typed tool. The call runs under the request's context, so
 // a cancelled request cancels the proxied call, bounded by the call timeout and
 // carrying the per-call token. The output becomes the result's structured
-// content, and the SDK adds the same JSON as text for clients that read only
-// text. An error becomes a tool error the model can see.
-func add[In, Out any](s *mcp.Server, o Options, t *mcp.Tool, call func(context.Context, In) (Out, error)) {
+// content; the text content is render's, or else the same JSON, which the SDK
+// adds for clients that read only text. An error becomes a tool error the
+// model can see.
+func add[In, Out any](s *mcp.Server, o Options, t *mcp.Tool, call func(context.Context, In) (Out, error), render ...func(Out) string) {
 	timeout := o.CallTimeout
 	if timeout <= 0 {
 		timeout = DefaultCallTimeout
@@ -174,6 +188,7 @@ func add[In, Out any](s *mcp.Server, o Options, t *mcp.Tool, call func(context.C
 			}
 			if tok != "" {
 				ctx = client.WithCallToken(ctx, tok)
+				ctx = context.WithValue(ctx, tokenKey{}, tok)
 			}
 		}
 		ctx, cancel := context.WithTimeout(ctx, timeout)
@@ -182,8 +197,20 @@ func add[In, Out any](s *mcp.Server, o Options, t *mcp.Tool, call func(context.C
 		if err != nil {
 			return nil, zero, err
 		}
-		return nil, out, nil
+		var res *mcp.CallToolResult
+		for _, r := range render {
+			res = &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: r(out)}}}
+		}
+		return res, out, nil
 	})
+}
+
+type tokenKey struct{}
+
+// callToken is the per-call token add resolved, or "".
+func callToken(ctx context.Context) string {
+	tok, _ := ctx.Value(tokenKey{}).(string)
+	return tok
 }
 
 // drain reads a Range stream to its end. An error part-way fails the whole

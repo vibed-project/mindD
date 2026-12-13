@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"strings"
 )
@@ -14,6 +15,7 @@ type Context struct {
 	Mindd         Mindd         `yaml:"mindd"`
 	Listen        Listen        `yaml:"listen"`
 	Recall        Recall        `yaml:"recall"`
+	MCP           MCP           `yaml:"mcp"`
 	Observability Observability `yaml:"observability"`
 }
 
@@ -35,6 +37,24 @@ type ServerTLS struct {
 	CertFile string `yaml:"cert_file"`
 	KeyFile  string `yaml:"key_file"`
 }
+
+// MCP is the Model Context Protocol endpoint, POST /mcp on the HTTP listener
+// (streamable HTTP, stateless). Each request carries its caller's token in
+// Authorization.
+type MCP struct {
+	// Enabled serves /mcp. Default true; it needs the HTTP listener.
+	Enabled *bool `yaml:"enabled"`
+	// AllowedOrigins are the browser origins (scheme://host[:port]) that may
+	// call /mcp from another site. Requests without an Origin, such as those
+	// of desktop hosts and servers, are not affected.
+	AllowedOrigins []string `yaml:"allowed_origins"`
+	// MemoryNamespace is the semantic namespace memory_remember writes to and
+	// memory_forget removes from. Empty leaves those two tools out.
+	MemoryNamespace string `yaml:"memory_namespace"`
+}
+
+// On reports whether /mcp is served.
+func (m MCP) On() bool { return m.Enabled == nil || *m.Enabled }
 
 // Recall is how recall behaves when a request does not say.
 type Recall struct {
@@ -128,6 +148,19 @@ func (c *Context) Validate() error {
 	}
 	if (c.Listen.TLS.CertFile == "") != (c.Listen.TLS.KeyFile == "") {
 		errs = append(errs, errors.New("listen.tls: cert_file and key_file go together"))
+	}
+
+	if c.MCP.On() && !c.Listen.HTTPEnabled() && c.MCP.Enabled != nil {
+		errs = append(errs, errors.New("mcp.enabled needs the HTTP listener; listen.http is off"))
+	}
+	for _, o := range c.MCP.AllowedOrigins {
+		u, err := url.Parse(o)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || (u.Path != "" && u.Path != "/") || u.RawQuery != "" {
+			errs = append(errs, fmt.Errorf("mcp.allowed_origins: %q is not an origin like https://app.example.com", o))
+		}
+	}
+	if strings.TrimSpace(c.MCP.MemoryNamespace) != c.MCP.MemoryNamespace {
+		errs = append(errs, errors.New("mcp.memory_namespace has surrounding spaces"))
 	}
 
 	r := c.Recall

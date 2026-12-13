@@ -1,0 +1,28 @@
+{{- if .Values.context.enabled }}
+{{- $cfg := deepCopy .Values.context.config }}
+{{- if or $cfg.mindd.token_env $cfg.mindd.token_file }}
+{{- fail "context.config.mindd must not name a token: mindd-context sends each caller's own token and holds none." }}
+{{- end }}
+{{- if not $cfg.mindd.addr }}
+{{- $_ := set $cfg.mindd "addr" (printf "dns:///%s:%v" (include "mindd.fullname" .) .Values.service.grpcPort) }}
+{{- if and (not .Values.tls.enabled) (not $cfg.mindd.tls) }}
+{{- $_ := set $cfg.mindd "tls" (dict "insecure" true) }}
+{{- end }}
+{{- end }}
+{{- $listen := dict "grpc" (printf "0.0.0.0:%v" .Values.context.service.grpcPort) "http" (printf "0.0.0.0:%v" .Values.context.service.httpPort) }}
+{{- if .Values.context.tls.existingSecret }}
+{{- $_ := set $listen "tls" (dict "cert_file" "/etc/mindd-context/tls/tls.crt" "key_file" "/etc/mindd-context/tls/tls.key") }}
+{{- end }}
+{{- $_ := set $cfg "listen" $listen }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "mindd.contextName" . }}-config
+  labels:
+    {{- include "mindd.labels" . | nindent 4 }}
+    app.kubernetes.io/component: context
+data:
+  # No secret in here: mindd-context holds no token.
+  context.yaml: |
+    {{- toYaml $cfg | nindent 4 }}
+{{- end }}

@@ -66,3 +66,14 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 app.kubernetes.io/name: {{ printf "%s-ingest" (include "mindd.name" .) | trunc 63 | trimSuffix "-" }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
+
+{{- define "mindd.contextName" -}}
+{{- printf "%s-context" (include "mindd.fullname" .) | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
+{{/* Like the ingest pods, the context pods have selector labels of their own,
+     so neither Service routes to the other's pods. */}}
+{{- define "mindd.contextSelectorLabels" -}}
+app.kubernetes.io/name: {{ printf "%s-context" (include "mindd.name" .) | trunc 63 | trimSuffix "-" }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end -}}

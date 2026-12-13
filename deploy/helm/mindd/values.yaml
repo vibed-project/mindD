@@ -187,3 +187,52 @@ ingest:
       logging: { level: info, format: json }
       metrics: { addr: ":9092" }
     sources: []
+
+# The context plane's serving half (mindd-context): Recall over gRPC and HTTP,
+# and MCP at /mcp. Off by default. It holds no token: every caller sends its
+# own. See website/docs/ops/context.md for the config.
+context:
+  enabled: false
+  # Stateless: any replica serves any request.
+  replicaCount: 1
+  service:
+    type: ClusterIP
+    grpcPort: 7780
+    httpPort: 7781
+    annotations: {}
+  # The certificate both listeners serve, from a kubernetes.io/tls Secret you
+  # create (cert-manager works). Without it they serve plaintext, which
+  # carries callers' tokens in the clear: keep it on for anything but a
+  # trusted network.
+  tls:
+    existingSecret: ""
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "64Mi"
+    limits:
+      cpu: "1"
+      memory: "256Mi"
+  extraEnv: []
+  extraVolumes: []
+  extraVolumeMounts: []
+  # Rendered into context.yaml. listen and listen.tls are set by the chart.
+  config:
+    mindd:
+      # Empty = this release's mindd Service, in plaintext unless tls.enabled
+      # (then set tls.ca_file to the CA that signed mindd's certificate).
+      addr: ""
+      tls: {}
+    recall:
+      scopes: {}
+      # semantic: [docs, memory]
+      # graph: [knowledge]
+      # episodic: [sessions]
+      # kv: [{ namespace: profile, keys: [language] }]
+    mcp:
+      enabled: true
+      allowed_origins: []
+      memory_namespace: ""
+    observability:
+      logging: { level: info, format: json }
+      metrics: { addr: ":9093" }
