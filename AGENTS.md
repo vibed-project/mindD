@@ -27,8 +27,9 @@ nothing is released and proto shapes may still change.
 Out of scope by design: the `mindd` sidecar is **not** an agent framework, an
 inference cache, a context-window compiler, or a vector DB; extraction, ranking
 judgment and prompt assembly never run inside it. Don't add those. That work
-belongs to the context plane (`mindd-ingest`, `mindd-context`; planned, not yet
-built), a client of the public API. See `docs/adr/0004-context-plane.md`.
+belongs to the context plane, a client of the public API: `mindd-ingest`
+(`cmd/mindd-ingest`, preview, unreleased) and `mindd-context` (planned, not yet
+built). See `docs/adr/0004-context-plane.md`.
 
 ## Layout
 
@@ -159,9 +160,15 @@ Implement the block's `Driver` interface under
 `config.BackendConfig.Options` via the `stringOpt`/`intOpt`/`durationOpt`
 helpers in `main.go`.
 
-## Docs
+## Documentation
 
 User-facing docs are the Docusaurus site under `website/` (`make docs-dev` →
-http://localhost:3000). Architecture notes are in `docs/architecture.md`. When
-a change alters behavior an operator would see (config keys, ports, security
-posture), update the relevant `website/docs/` page too.
+http://localhost:3000), published from `main`. Architecture notes and ADRs are
+in `docs/`, which is not the website.
+
+Every PR that adds or changes user-visible behaviour (a `feat`, or a `fix` that
+changes how something is used, configured, deployed or what it outputs)
+updates the website docs in `website/docs/` in the same PR, and the
+`[Unreleased]` section of `CHANGELOG.md`. If no docs change is needed, say why
+in the PR description. The site is built from `main`, so a page for something
+not yet released says so.
