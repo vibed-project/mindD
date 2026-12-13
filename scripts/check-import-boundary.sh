@@ -30,6 +30,7 @@ shared=(
   internal/version
   internal/lineage
   internal/predicate
+  internal/s3compat
 )
 
 # existing prints the go list pattern of each directory that has Go files.
