@@ -18,6 +18,7 @@ import (
 
 	artifactv1 "github.com/vibed-project/mindD/gen/mindd/artifact/v1"
 	episodicv1 "github.com/vibed-project/mindD/gen/mindd/episodic/v1"
+	graphv1 "github.com/vibed-project/mindD/gen/mindd/graph/v1"
 	kvv1 "github.com/vibed-project/mindD/gen/mindd/kv/v1"
 	leasev1 "github.com/vibed-project/mindD/gen/mindd/lease/v1"
 	semanticv1 "github.com/vibed-project/mindD/gen/mindd/semantic/v1"
@@ -27,6 +28,8 @@ import (
 	"github.com/vibed-project/mindD/internal/config"
 	"github.com/vibed-project/mindD/internal/episodic"
 	episodicmem "github.com/vibed-project/mindD/internal/episodic/drivers/memory"
+	"github.com/vibed-project/mindD/internal/graph"
+	graphmem "github.com/vibed-project/mindD/internal/graph/drivers/memory"
 	"github.com/vibed-project/mindD/internal/kv"
 	kvmem "github.com/vibed-project/mindD/internal/kv/drivers/memory"
 	"github.com/vibed-project/mindD/internal/lease"
@@ -51,6 +54,7 @@ type bufFixture struct {
 	Semantic semanticv1.SemanticClient
 	Artifact artifactv1.ArtifactClient
 	Lease    leasev1.LeaseClient
+	Graph    graphv1.GraphClient
 
 	// trustedSigner is the PASETO secret-key hex that the server's verifier
 	// trusts. mintToken uses it. Tests that need to forge a bad-signer token
@@ -92,6 +96,9 @@ func newBufFixture(t *testing.T) *bufFixture {
 	leaseReg := lease.NewRegistry()
 	require.NoError(t, leaseReg.Bind("locks", leasemem.New(leasemem.Options{PollInterval: 10 * time.Millisecond})))
 
+	graphReg := graph.NewRegistry()
+	require.NoError(t, graphReg.Bind("knowledge", graphmem.New(graphmem.Options{})))
+
 	srv, err := server.New(config.ServerConfig{
 		ShutdownTimeout: 2 * time.Second,
 	}, server.Deps{
@@ -102,6 +109,7 @@ func newBufFixture(t *testing.T) *bufFixture {
 		Semantic: semReg,
 		Artifact: artReg,
 		Lease:    leaseReg,
+		Graph:    graphReg,
 	})
 	require.NoError(t, err)
 
@@ -117,6 +125,7 @@ func newBufFixture(t *testing.T) *bufFixture {
 		_ = semReg.Close()
 		_ = artReg.Close()
 		_ = leaseReg.Close()
+		_ = graphReg.Close()
 	})
 
 	conn, err := grpc.NewClient("passthrough:bufnet",
@@ -139,6 +148,7 @@ func newBufFixture(t *testing.T) *bufFixture {
 		Semantic:      semanticv1.NewSemanticClient(conn),
 		Artifact:      artifactv1.NewArtifactClient(conn),
 		Lease:         leasev1.NewLeaseClient(conn),
+		Graph:         graphv1.NewGraphClient(conn),
 		trustedSigner: sec,
 	}
 }
