@@ -47,5 +47,19 @@ Document extraction in mindd-ingest:
   - github.com/tetratelabs/wazero (Apache-2.0)
   - github.com/jolestar/go-commons-pool/v2 (Apache-2.0)
 
+Git repositories in mindd-ingest:
+  - github.com/go-git/go-git/v5, github.com/go-git/go-billy/v5,
+    github.com/pjbgf/sha1cd, github.com/xanzy/ssh-agent,
+    github.com/golang/groupcache (Apache-2.0)
+  - github.com/skeema/knownhosts (Apache-2.0). Copyright 2025 Skeema LLC
+    and the Skeema Knownhosts authors.
+  - github.com/go-git/gcfg, gopkg.in/warnings.v0, github.com/ProtonMail/go-crypto,
+    github.com/cloudflare/circl, github.com/kevinburke/ssh_config,
+    github.com/emirpasic/gods (BSD-2-Clause or BSD-3-Clause; gods also
+    includes ISC-licensed parts)
+  - github.com/cyphar/filepath-securejoin: only its BSD-3-Clause files are
+    linked; its MPL-2.0 pathrs-lite package is not used
+  - github.com/sergi/go-diff, github.com/jbenet/go-context (MIT)
+
 Python SDK runtime (Apache-2.0):
   - grpcio, protobuf

@@ -161,6 +161,15 @@ type Engine struct {
 	Logger *slog.Logger
 }
 
+// Close releases what the connector holds (a git connector's temporary
+// clone, a directory handle), if it holds anything.
+func (e *Engine) Close() error {
+	if c, ok := e.Connector.(io.Closer); ok {
+		return c.Close()
+	}
+	return nil
+}
+
 func (e *Engine) recorder() Recorder {
 	if e.Recorder == nil {
 		return nopRecorder{}

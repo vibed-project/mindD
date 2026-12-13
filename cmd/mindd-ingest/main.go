@@ -184,6 +184,7 @@ func cmdValidate(ctx context.Context, cfgPath string, args []string, stdout, std
 			problems++
 			continue
 		}
+		defer func() { _ = e.Close() }()
 		bad := e.Probe(ctx)
 		for _, p := range bad {
 			_, _ = fmt.Fprintf(stdout, "%s: FAIL %v\n", name, p)
@@ -253,6 +254,7 @@ func cmdSync(ctx context.Context, cfgPath string, args []string, stdout, stderr 
 	if err != nil {
 		return err
 	}
+	defer func() { _ = e.Close() }()
 	res, err := e.Sync(ctx, ingest.SyncOptions{RetryFailed: *retry})
 	if errors.Is(err, ingest.ErrSourceBusy) {
 		return fmt.Errorf("source %q is being synced by another process", name)

@@ -21,6 +21,14 @@ minor versions.
   `mindd` in plaintext unless `tls.enabled`. See
   [Ingest](website/docs/ops/ingest.md).
 
+- `mindd-ingest` connector `git`: a branch or tag of a repository, over
+  HTTPS (token from the environment), SSH (key and `known_hosts`, always
+  checked) or `file://`, in pure Go with no git binary. Each pass makes a
+  shallow fetch and lists the commit's tree; a file's revision is its blob
+  hash, so an unchanged file is not reprocessed and removed or renamed files
+  are retired. Engines now close their connector, so a temporary clone is
+  removed when a command ends. See [Ingest](website/docs/ops/ingest.md#git-a-repository).
+
 - `mindd-ingest` connectors `fs` (a directory tree, confined to its root,
   symbolic links skipped) and `s3` (a bucket of any S3-compatible store), and
   the `text` pipeline: plain text and Markdown cut into passages of about 400

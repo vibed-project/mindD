@@ -29,6 +29,12 @@ type plane struct {
 // in-process mindd, the way mindd-ingest does from its config.
 func newPlane(t *testing.T, root string) *plane {
 	t.Helper()
+	return newPlaneWith(t, "fs", map[string]any{"root": root})
+}
+
+// newPlaneWith is newPlane for any registered connector.
+func newPlaneWith(t *testing.T, connector string, options map[string]any) *plane {
+	t.Helper()
 	srv := testenv.New(t)
 	svc := &ingest.Service{Client: srv.Client(testenv.IngestScope())}
 	eng, err := svc.Engine(context.Background(), ingest.Spec{
@@ -36,10 +42,11 @@ func newPlane(t *testing.T, root string) *plane {
 			Source: "docs", Artifact: testenv.Artifact, Semantic: testenv.Semantic,
 			State: testenv.State, Lease: testenv.Lease, Audit: testenv.Audit, LeaseTTL: time.Second,
 		},
-		Connector: "fs", ConnectorOptions: map[string]any{"root": root},
+		Connector: connector, ConnectorOptions: options,
 		Pipeline: "text",
 	})
 	require.NoError(t, err)
+	t.Cleanup(func() { _ = eng.Close() })
 	return &plane{t: t, eng: eng, reader: srv.Client(testenv.AdminScope())}
 }
 
