@@ -1,0 +1,17 @@
+# mindd-context in docker compose (`--profile context`). It holds no token:
+# every caller sends its own. MCP is at http://localhost:7781/mcp.
+mindd:
+  addr: mindd:7777
+  tls: { insecure: true }   # compose's mindd serves plaintext
+listen:
+  grpc: 0.0.0.0:7780        # all interfaces inside the container; compose
+  http: 0.0.0.0:7781        # publishes them on the host
+recall:
+  scopes:
+    semantic: [docs, memory]
+    episodic: [sessions]
+mcp:
+  memory_namespace: memory
+observability:
+  logging: { level: info, format: json }
+  metrics: { addr: ":9093" }

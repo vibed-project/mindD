@@ -1,0 +1,24 @@
+# mindd-ingest in docker compose (`--profile context`): reads the bucket
+# `docs` in SeaweedFS and stores what it finds in mindd. Its token comes from
+# MINDD_INGEST_TOKEN; see docker-compose.yml.
+mindd:
+  addr: mindd:7777
+  tls: { insecure: true }   # compose's mindd serves plaintext
+  token_env: MINDD_INGEST_TOKEN
+state:
+  kv: ingest-state
+  lease: ingest-locks
+  audit: ingest-audit
+observability:
+  logging: { level: info, format: json }
+  metrics: { addr: ":9092" }
+sources:
+  - name: docs
+    connector: s3
+    options:
+      endpoint: seaweedfs:8333
+      bucket: docs
+      secure: false          # SeaweedFS here takes anonymous, plain-http requests
+    interval: 5s             # short, for a demo; the default is 5m
+    pipeline: { name: text }
+    targets: { artifact: raw, semantic: docs }
