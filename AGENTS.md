@@ -28,8 +28,8 @@ Out of scope by design: the `mindd` sidecar is **not** an agent framework, an
 inference cache, a context-window compiler, or a vector DB; extraction, ranking
 judgment and prompt assembly never run inside it. Don't add those. That work
 belongs to the context plane, a client of the public API: `mindd-ingest`
-(`cmd/mindd-ingest`, preview, unreleased) and `mindd-context` (planned, not yet
-built). See `docs/adr/0004-context-plane.md`.
+(`cmd/mindd-ingest`) and `mindd-context` (`cmd/mindd-context`, `internal/recall`),
+both preview and unreleased. See `docs/adr/0004-context-plane.md`.
 
 ## Layout
 

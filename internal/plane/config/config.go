@@ -60,12 +60,17 @@ type TLS struct {
 }
 
 // Validate reports a connection that cannot work.
-func (m Mindd) Validate() error {
+func (m Mindd) Validate() error { return m.validate(true) }
+
+// validate checks the connection; a token source is required only when the
+// binary calls mindd with a token of its own.
+func (m Mindd) validate(ownToken bool) error {
 	var errs []error
 	if m.Addr == "" {
 		errs = append(errs, errors.New("mindd.addr is required"))
 	}
 	switch {
+	case !ownToken:
 	case m.TokenEnv == "" && m.TokenFile == "":
 		errs = append(errs, errors.New("mindd needs token_env or token_file"))
 	case m.TokenEnv != "" && m.TokenFile != "":
@@ -81,7 +86,8 @@ func (m Mindd) Validate() error {
 }
 
 // Options turns the connection into client options. It reads the CA file but
-// not the token, which is read on use.
+// not the token, which is read on use. Without token_env and token_file the
+// client has no token source: every call must carry its own.
 func (m Mindd) Options() ([]client.Option, error) {
 	var opts []client.Option
 	switch {
@@ -100,9 +106,10 @@ func (m Mindd) Options() ([]client.Option, error) {
 	default:
 		opts = append(opts, client.WithTLS(nil))
 	}
-	if m.TokenEnv != "" {
+	switch {
+	case m.TokenEnv != "":
 		opts = append(opts, client.WithTokenSource(client.EnvToken(m.TokenEnv)))
-	} else {
+	case m.TokenFile != "":
 		opts = append(opts, client.WithTokenSource(client.FileToken(m.TokenFile)))
 	}
 	if m.Timeout > 0 {
