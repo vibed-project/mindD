@@ -20,11 +20,14 @@ import (
 
 // session serves the tools over an in-memory transport and returns a client
 // session connected to it.
-func session(t *testing.T, c *client.Client, o mcptools.Options) *mcp.ClientSession {
+func session(t *testing.T, c *client.Client, o mcptools.Options, more ...func(*mcp.Server)) *mcp.ClientSession {
 	t.Helper()
 	ctx := context.Background()
 	srv := mcp.NewServer(&mcp.Implementation{Name: "mindd", Version: "test"}, nil)
 	mcptools.Register(srv, c, o)
+	for _, f := range more {
+		f(srv)
+	}
 	st, ct := mcp.NewInMemoryTransports()
 	ss, err := srv.Connect(ctx, st, nil)
 	require.NoError(t, err)

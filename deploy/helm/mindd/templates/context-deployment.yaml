@@ -1,0 +1,113 @@
+{{- if .Values.context.enabled }}
+{{- $metrics := .Values.context.config.observability.metrics }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "mindd.contextName" . }}
+  labels:
+    {{- include "mindd.labels" . | nindent 4 }}
+    app.kubernetes.io/component: context
+spec:
+  # Stateless (MCP included): replicas need no session affinity.
+  replicas: {{ .Values.context.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "mindd.contextSelectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "mindd.contextSelectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: context
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/context-configmap.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "mindd.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: mindd-context
+          image: {{ include "mindd.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [/usr/local/bin/mindd-context]
+          args:
+            - --config
+            - /etc/mindd-context/context.yaml
+            - serve
+          ports:
+            - name: grpc
+              containerPort: {{ .Values.context.service.grpcPort }}
+              protocol: TCP
+            - name: http
+              containerPort: {{ .Values.context.service.httpPort }}
+              protocol: TCP
+            {{- if $metrics.addr }}
+            - name: metrics
+              containerPort: {{ regexFind "[0-9]+$" $metrics.addr | int }}
+              protocol: TCP
+            {{- end }}
+          {{- with .Values.context.extraEnv }}
+          env:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          readinessProbe:
+            grpc:
+              port: {{ .Values.context.service.grpcPort }}
+            initialDelaySeconds: {{ .Values.probes.initialDelaySeconds }}
+            periodSeconds: {{ .Values.probes.periodSeconds }}
+          livenessProbe:
+            grpc:
+              port: {{ .Values.context.service.grpcPort }}
+            initialDelaySeconds: {{ .Values.probes.initialDelaySeconds }}
+            periodSeconds: {{ .Values.probes.periodSeconds }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.context.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/mindd-context
+              readOnly: true
+            {{- if .Values.context.tls.existingSecret }}
+            - name: tls
+              mountPath: /etc/mindd-context/tls
+              readOnly: true
+            {{- end }}
+            {{- with .Values.context.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "mindd.contextName" . }}-config
+        {{- if .Values.context.tls.existingSecret }}
+        - name: tls
+          secret:
+            secretName: {{ .Values.context.tls.existingSecret }}
+        {{- end }}
+        {{- with .Values.context.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

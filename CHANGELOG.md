@@ -44,8 +44,21 @@ minor versions.
   into an item and token budget, each item with its reference, origin and
   lineage. It holds no credential: every read carries the caller's own token,
   so a narrower token gets the part of the bundle it may read, with warnings
-  for the rest. In the release archives and the container image; no Helm
-  deployment yet.
+  for the rest. In the release archives and the container image.
+
+- `mindd-context` serves MCP at `/mcp` on its HTTP listener: streamable HTTP,
+  stateless, every protocol revision from 2024-11-05 to 2026-07-28, each
+  request with its caller's own token (`Authorization: Bearer`, `401` with a
+  `WWW-Authenticate` challenge without one). Tools: `context_recall`,
+  `memory_remember` and `memory_forget` in a configured memory namespace, and
+  the eight tools of `mindctl mcp`. Every tool declares output schemas and
+  read-only, destructive and idempotent hints. Browser origins must be in
+  `mcp.allowed_origins`; bodies are limited to 1 MiB. See
+  [Context](website/docs/ops/context.md#mcp).
+
+- Helm: `context.enabled` runs `mindd-context` as a Deployment and Service from
+  the same image, with `context.config` rendered into `context.yaml` and an
+  optional serving certificate. See [Helm](website/docs/deploy/helm.md).
   See [Context](website/docs/ops/context.md).
 
 - Releases are signed with Sigstore cosign (keyless): the container image (the

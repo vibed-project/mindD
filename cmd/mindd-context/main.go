@@ -186,12 +186,16 @@ func cmdServe(ctx context.Context, cfgPath string, ready func(string, string)) e
 	svc := &recall.Service{
 		Backend: recall.ClientBackend{Client: c}, Config: recallConfig(cfg.Recall), Recorder: rec, Logger: log,
 	}
-	return serve(ctx, cfg.Listen, svc, log, ready)
+	var mcpH http.Handler
+	if cfg.MCP.On() && cfg.Listen.HTTPEnabled() {
+		mcpH = mcpHandler(cfg.MCP, mcpServer(cfg.MCP, c, svc), log)
+	}
+	return serve(ctx, cfg.Listen, svc, mcpH, log, ready)
 }
 
-// serve runs the gRPC server and, unless it is off, the HTTP mirror, until
-// ctx ends.
-func serve(ctx context.Context, l planecfg.Listen, svc contextv1.ContextServer, log *slog.Logger, ready func(string, string)) error {
+// serve runs the gRPC server and, unless it is off, the HTTP listener with the
+// JSON mirror and, when mcpH is set, /mcp, until ctx ends.
+func serve(ctx context.Context, l planecfg.Listen, svc contextv1.ContextServer, mcpH http.Handler, log *slog.Logger, ready func(string, string)) error {
 	var tlsCfg *tls.Config
 	if l.TLS.CertFile != "" {
 		cert, err := tls.LoadX509KeyPair(l.TLS.CertFile, l.TLS.KeyFile)
@@ -237,6 +241,9 @@ func serve(ctx context.Context, l planecfg.Listen, svc contextv1.ContextServer, 
 		}
 		mux := http.NewServeMux()
 		mux.Handle("/", http.MaxBytesHandler(gw, maxHTTPBody))
+		if mcpH != nil {
+			mux.Handle("/mcp", mcpH)
+		}
 		mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = io.WriteString(w, "ok\n")
 		})
@@ -268,7 +275,7 @@ func serve(ctx context.Context, l planecfg.Listen, svc contextv1.ContextServer, 
 	if tlsCfg == nil {
 		log.Warn("serving without TLS: callers' tokens cross the network in the clear; set listen.tls outside loopback")
 	}
-	log.Info("mindd-context serving", "version", version.String(), "grpc", glis.Addr().String(), "http", httpAddr)
+	log.Info("mindd-context serving", "version", version.String(), "grpc", glis.Addr().String(), "http", httpAddr, "mcp", mcpH != nil)
 	if ready != nil {
 		ready(glis.Addr().String(), httpAddr)
 	}

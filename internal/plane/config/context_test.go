@@ -27,6 +27,9 @@ recall:
   lane_timeout: 1500ms
   weights: { episodic: 0.5 }
   semantic_mode: dense
+mcp:
+  allowed_origins: ["https://app.example.com"]
+  memory_namespace: memory
 observability:
   metrics: { addr: ":9093" }
 `
@@ -42,6 +45,9 @@ func TestLoadContext(t *testing.T) {
 	assert.Equal(t, 30, c.Recall.Budget.MaxItems)
 	assert.Equal(t, 1500*time.Millisecond, time.Duration(c.Recall.LaneTimeout))
 	assert.InDelta(t, 0.5, c.Recall.Weights["episodic"], 1e-9)
+	assert.True(t, c.MCP.On(), "default")
+	assert.Equal(t, []string{"https://app.example.com"}, c.MCP.AllowedOrigins)
+	assert.Equal(t, "memory", c.MCP.MemoryNamespace)
 
 	opts, err := c.Mindd.Options()
 	require.NoError(t, err)
@@ -51,6 +57,12 @@ func TestLoadContext(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, DefaultContextGRPC, c.Listen.GRPC)
 	assert.False(t, c.Listen.HTTPEnabled())
+
+	// Turning MCP on explicitly without the HTTP listener is a mistake; left
+	// at its default it is simply not served.
+	_, err = LoadContext(write(t, strings.Replace(strings.Replace(validContext, `grpc: "0.0.0.0:7780"`, `http: "off"`, 1),
+		"memory_namespace: memory", "memory_namespace: memory\n  enabled: true", 1)))
+	require.ErrorContains(t, err, "mcp.enabled needs the HTTP listener")
 }
 
 func TestLoadContext_Rejects(t *testing.T) {
@@ -64,6 +76,7 @@ func TestLoadContext_Rejects(t *testing.T) {
 		"negative":      {"episodic: 0.5", "episodic: -1", "must not be negative"},
 		"mode":          {"semantic_mode: dense", "semantic_mode: fuzzy", "semantic_mode"},
 		"kv no keys":    {"keys: [lang, style]", "keys: []", "needs a namespace and keys"},
+		"bad origin":    {`"https://app.example.com"`, `"app.example.com/x"`, "is not an origin"},
 		"unknown field": {"lane_timeout: 1500ms", "lane_timeout: 1500ms\n  fusion: rrf", "field fusion not found"},
 	} {
 		t.Run(name, func(t *testing.T) {

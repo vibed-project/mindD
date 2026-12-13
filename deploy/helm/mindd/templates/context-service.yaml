@@ -1,0 +1,28 @@
+{{- if .Values.context.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "mindd.contextName" . }}
+  labels:
+    {{- include "mindd.labels" . | nindent 4 }}
+    app.kubernetes.io/component: context
+  {{- with .Values.context.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.context.service.type }}
+  selector:
+    {{- include "mindd.contextSelectorLabels" . | nindent 4 }}
+  ports:
+    - name: grpc
+      port: {{ .Values.context.service.grpcPort }}
+      targetPort: grpc
+      protocol: TCP
+      appProtocol: grpc
+    - name: http
+      port: {{ .Values.context.service.httpPort }}
+      targetPort: http
+      protocol: TCP
+      appProtocol: http
+{{- end }}
