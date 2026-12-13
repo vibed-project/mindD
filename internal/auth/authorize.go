@@ -1,0 +1,47 @@
+package auth
+
+import (
+	"context"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+)
+
+// View is what a request may see of one namespace: where its data lives in
+// storage, and the capability that was checked. Key and label filters join it
+// when tokens can carry them.
+type View struct {
+	// Namespace is the storage namespace: tenant-qualified when tenant
+	// isolation is on, the requested name otherwise (see QualifyNamespace).
+	Namespace string
+	// Tenant is the storage tenant, for blocks that keep the tenant in its own
+	// column: the token's tenant when isolation is on, "" otherwise (see
+	// StorageTenant).
+	Tenant string
+	// Capability is the verified token the decision was made on.
+	Capability *Capability
+}
+
+// Authorize is the check every block service makes before it touches a driver:
+// the request carries a verified capability (else Unauthenticated), the
+// capability covers <block>/<namespace> and permits op (else
+// PermissionDenied). Whether the namespace is configured is the service's own
+// question, asked after this one, so that an unauthorized caller cannot probe
+// which namespaces exist. isolate is the server's tenant_isolation setting.
+func Authorize(ctx context.Context, block, namespace string, op Op, isolate bool) (View, error) {
+	c, ok := FromContext(ctx)
+	if !ok {
+		return View{}, status.Error(codes.Unauthenticated, "missing capability")
+	}
+	if !c.PermitsNamespace(block, namespace) {
+		return View{}, status.Errorf(codes.PermissionDenied, "namespace %s/%s not in capability scope", block, namespace)
+	}
+	if !c.PermitsOp(op) {
+		return View{}, status.Errorf(codes.PermissionDenied, "op %s not in capability scope", op)
+	}
+	return View{
+		Namespace:  QualifyNamespace(c.Scope.Tenant, namespace, isolate),
+		Tenant:     StorageTenant(c.Scope.Tenant, isolate),
+		Capability: c,
+	}, nil
+}

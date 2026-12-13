@@ -32,22 +32,15 @@ func NewService(reg *Registry, tenantIsolation bool) *Service {
 // is enabled, so drivers never see cross-tenant data. Resolution and the
 // capability scope check both use the config namespace.
 func (s *Service) driverFor(ctx context.Context, requested string, op auth.Op) (Driver, string, error) {
-	cap, ok := auth.FromContext(ctx)
-	if !ok {
-		return nil, "", status.Error(codes.Unauthenticated, "missing capability")
-	}
-	if !cap.PermitsNamespace(Block, requested) {
-		return nil, "", status.Errorf(codes.PermissionDenied, "namespace %s/%s not in capability scope", Block, requested)
-	}
-	if !cap.PermitsOp(op) {
-		return nil, "", status.Errorf(codes.PermissionDenied, "op %s not in capability scope", op)
+	v, err := auth.Authorize(ctx, Block, requested, op, s.tenantIsolation)
+	if err != nil {
+		return nil, "", err
 	}
 	d, ok := s.reg.Resolve(requested)
 	if !ok {
 		return nil, "", status.Errorf(codes.NotFound, "namespace %q not configured", requested)
 	}
-	storageNS := auth.QualifyNamespace(cap.Scope.Tenant, requested, s.tenantIsolation)
-	return d, storageNS, nil
+	return d, v.Namespace, nil
 }
 
 func (s *Service) Acquire(ctx context.Context, req *leasev1.AcquireRequest) (*leasev1.AcquireResponse, error) {

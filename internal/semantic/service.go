@@ -43,21 +43,15 @@ func NewService(reg *Registry, tenantIsolation bool) *Service {
 // storage tenant to scope its records by (the caller's tenant when isolation is
 // enabled, else ""). The semantic driver stores/searches by (tenant, id).
 func (s *Service) resolve(ctx context.Context, namespace string, op auth.Op) (BoundNamespace, string, error) {
-	cap, ok := auth.FromContext(ctx)
-	if !ok {
-		return BoundNamespace{}, "", status.Error(codes.Unauthenticated, "missing capability")
-	}
-	if !cap.PermitsNamespace(Block, namespace) {
-		return BoundNamespace{}, "", status.Errorf(codes.PermissionDenied, "namespace %s/%s not in capability scope", Block, namespace)
-	}
-	if !cap.PermitsOp(op) {
-		return BoundNamespace{}, "", status.Errorf(codes.PermissionDenied, "op %s not in capability scope", op)
+	v, err := auth.Authorize(ctx, Block, namespace, op, s.tenantIsolation)
+	if err != nil {
+		return BoundNamespace{}, "", err
 	}
 	b, ok := s.reg.Resolve(namespace)
 	if !ok {
 		return BoundNamespace{}, "", status.Errorf(codes.NotFound, "namespace %q not configured", namespace)
 	}
-	return b, auth.StorageTenant(cap.Scope.Tenant, s.tenantIsolation), nil
+	return b, v.Tenant, nil
 }
 
 func (s *Service) Upsert(ctx context.Context, req *semanticv1.UpsertRequest) (*semanticv1.UpsertResponse, error) {

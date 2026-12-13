@@ -109,10 +109,11 @@ driver.
   `RunConformance(t, h)`. A new backend gets coverage by implementing `Harness`
   and calling `RunConformance` — add behavior there, not as ad-hoc per-driver
   tests.
-- **Auth is enforced in the service layer, not just the interceptor.** Services
-  pull the `*auth.Capability` from context and check
-  `PermitsNamespace(block, ns)` and `PermitsOp(op)` before touching a driver.
-  Keep that gate when adding RPCs.
+- **Auth is enforced in the service layer, not just the interceptor.** Every
+  block service calls `auth.Authorize(ctx, Block, ns, op, tenantIsolation)`
+  before touching a driver: it checks the capability's namespace and op and
+  returns a `View` with the storage namespace and tenant. Keep that call when
+  adding RPCs, and use the `View` rather than reading the capability yourself.
 - **gRPC errors use `codes`/`status`** — `InvalidArgument` for bad input,
   `PermissionDenied` for scope failures, `NotFound` for missing
   namespace/record. Don't return bare errors from RPC handlers.
