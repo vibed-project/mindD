@@ -11,6 +11,15 @@
   --ifm-color-primary-lightest: #b8cffa;
   --ifm-code-font-size: 95%;
   --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.08);
+
+  /* Stack palette shared with vibed.run, used by the architecture diagram. */
+  --stack-vibed: #d0580a;
+  --stack-vibed-wash: rgba(232, 98, 10, 0.06);
+  --stack-hived: #a8790a;
+  --stack-mindd: #3f74e0;
+  --stack-mindd-wash: rgba(63, 116, 224, 0.06);
+  --stack-routed: #1a8a67;
+  --stack-steward: #2f5d50;
 }
 
 [data-theme='dark'] {
@@ -22,4 +31,27 @@
   --ifm-color-primary-lighter: #b8cffa;
   --ifm-color-primary-lightest: #d4e1fc;
   --docusaurus-highlighted-code-line-bg: rgba(255, 255, 255, 0.1);
+
+  --stack-vibed: #f27828;
+  --stack-vibed-wash: rgba(242, 120, 40, 0.08);
+  --stack-hived: #e0ab2c;
+  --stack-mindd: #80a8f4;
+  --stack-mindd-wash: rgba(128, 168, 244, 0.08);
+  --stack-routed: #3ad0a1;
+  --stack-steward: #7fb8a6;
+}
+
+/* Inline SVG diagrams: they need ~720px to stay legible, narrower screens scroll. */
+.stack-diagram-scroll {
+  overflow-x: auto;
+  margin: 1rem 0;
+}
+
+.stack-diagram {
+  display: block;
+  width: 100%;
+  min-width: 720px;
+  max-width: 1000px;
+  height: auto;
+  margin: 0 auto;
 }
