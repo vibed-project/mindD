@@ -274,12 +274,20 @@ func sha(s string) string {
 func TestPushWaitsForAWorker(t *testing.T) {
 	p := newPlane(t, nil, func(c *ingest.Config) { c.Workers = 1 })
 	pr, pw := io.Pipe()
+	t.Cleanup(func() { _ = pw.Close() }) // runs before the server closes, so a failure cannot hang it
 	req, err := http.NewRequestWithContext(context.Background(), http.MethodPut, p.url+"/v1/sources/docs/items/slow.md", pr)
 	require.NoError(t, err)
 	req.Header.Set("Authorization", "Bearer "+secret)
+	// With Expect: 100-continue the client sends no body until the handler
+	// starts reading it, which it does only once it holds the worker slot.
+	// So the write below returns only after the first push holds the slot.
+	req.Header.Set("Expect", "100-continue")
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.ExpectContinueTimeout = time.Minute
+	t.Cleanup(tr.CloseIdleConnections)
 	first := make(chan int, 1)
 	go func() {
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := (&http.Client{Transport: tr}).Do(req)
 		if err != nil {
 			first <- 0
 			return
