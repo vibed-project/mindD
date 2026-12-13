@@ -3,6 +3,7 @@ package episodic
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/vibed-project/mindD/internal/lineage"
@@ -56,6 +57,10 @@ type AppendOptions struct {
 	// DerivedFrom is validated by the service (at most lineage.MaxRefs).
 	// A deduplicated Append keeps the stored event's references.
 	DerivedFrom []lineage.Ref
+	// SessionPrefixes, when set, restricts Supersedes to events whose session
+	// id starts with one of these prefixes (the key_prefixes of a confined
+	// token); any other id is ignored like a missing one. Empty = any.
+	SessionPrefixes []string
 }
 
 // RangeOptions narrows a Range scan.
@@ -78,6 +83,10 @@ type RangeOptions struct {
 	SessionID string
 	Role      string
 	Type      string
+	// SessionPrefixes restricts the scan to events whose session id starts
+	// with one of these prefixes (the key_prefixes of a confined token).
+	// Empty = any.
+	SessionPrefixes []string
 }
 
 // ExpireAction selects what Expire does to each matched event.
@@ -125,3 +134,17 @@ type Driver interface {
 // ErrExpireWindowRequired is returned when an Expire has neither a cursor nor a
 // time upper bound, which would match an entire namespace unbounded.
 var ErrExpireWindowRequired = errors.New("episodic: expire requires before_cursor or before_time")
+
+// HasSessionPrefix reports whether session starts with one of prefixes, or
+// prefixes is empty: the SessionPrefixes test for drivers that filter in Go.
+func HasSessionPrefix(session string, prefixes []string) bool {
+	if len(prefixes) == 0 {
+		return true
+	}
+	for _, p := range prefixes {
+		if strings.HasPrefix(session, p) {
+			return true
+		}
+	}
+	return false
+}

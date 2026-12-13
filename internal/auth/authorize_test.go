@@ -46,7 +46,7 @@ func TestAuthorize(t *testing.T) {
 func TestAuthorize_KeyPrefixes(t *testing.T) {
 	c := &Capability{Scope: Scope{
 		Tenant: "acme", NamespacePattern: []string{"*"}, AllowedOps: []string{"*"},
-		KeyPrefixes: KeyPrefixes{"kv/run-state": {"run/42/"}, "episodic/transcripts": {"run/42/"}},
+		KeyPrefixes: KeyPrefixes{"kv/run-state": {"run/42/"}, "graph/facts": {"run/42/"}},
 	}}
 	ctx := WithCapability(context.Background(), c)
 
@@ -60,20 +60,20 @@ func TestAuthorize_KeyPrefixes(t *testing.T) {
 
 	// A block that does not enforce key prefixes yet refuses a token confined
 	// there, rather than let it reach every key.
-	_, err = Authorize(ctx, "episodic", "transcripts", OpEpisodicRange, false)
+	_, err = Authorize(ctx, "graph", "facts", OpGraphGet, false)
 	assert.Equal(t, codes.PermissionDenied, status.Code(err))
 	assert.Contains(t, status.Convert(err).Message(), "does not support key_prefixes yet")
-	_, err = Authorize(ctx, "episodic", "other", OpEpisodicRange, false)
+	_, err = Authorize(ctx, "graph", "other", OpGraphGet, false)
 	assert.NoError(t, err, "but not a namespace the token is not confined in")
 
-	for _, block := range []string{"semantic", "graph", "episodic"} {
+	for _, block := range []string{"graph"} {
 		all := WithCapability(context.Background(), &Capability{Scope: Scope{
 			Tenant: "acme", NamespacePattern: []string{"*"}, AllowedOps: []string{"*"}, KeyPrefixes: KeyPrefixes{"*": {"run/42/"}},
 		}})
 		_, err := Authorize(all, block, "x", Op(block+".get"), false)
 		assert.Equalf(t, codes.PermissionDenied, status.Code(err), "%s", block)
 	}
-	for _, block := range []string{"kv", "lease", "artifact"} {
+	for _, block := range []string{"kv", "lease", "artifact", "episodic", "semantic"} {
 		all := WithCapability(context.Background(), &Capability{Scope: Scope{
 			Tenant: "acme", NamespacePattern: []string{"*"}, AllowedOps: []string{"*"}, KeyPrefixes: KeyPrefixes{"*": {"run/42/"}},
 		}})

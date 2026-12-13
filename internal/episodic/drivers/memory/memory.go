@@ -175,7 +175,8 @@ func (d *Driver) Append(_ context.Context, namespace string, opts episodic.Appen
 		if sid == ev.ID {
 			continue
 		}
-		if ti, ok := s.byID[sid]; ok && s.events[ti].DeletedAt.IsZero() {
+		if ti, ok := s.byID[sid]; ok && s.events[ti].DeletedAt.IsZero() &&
+			episodic.HasSessionPrefix(s.events[ti].SessionID, opts.SessionPrefixes) {
 			s.events[ti].DeletedAt = now
 		}
 	}
@@ -214,6 +215,9 @@ func (d *Driver) Range(_ context.Context, namespace string, opts episodic.RangeO
 			continue
 		}
 		if opts.SessionID != "" && ev.SessionID != opts.SessionID {
+			continue
+		}
+		if !episodic.HasSessionPrefix(ev.SessionID, opts.SessionPrefixes) {
 			continue
 		}
 		if opts.Role != "" && ev.Role != opts.Role {

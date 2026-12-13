@@ -39,27 +39,71 @@ func NewService(reg *Registry, tenantIsolation bool) *Service {
 	return &Service{reg: reg, instr: newInstruments(), tenantIsolation: tenantIsolation}
 }
 
-// resolve authorizes the request and returns the bound namespace plus the
-// storage tenant to scope its records by (the caller's tenant when isolation is
-// enabled, else ""). The semantic driver stores/searches by (tenant, id).
+// resolve authorizes a call that does not address records by id (Expire) and
+// returns the bound namespace plus the storage tenant to scope its records by
+// (the caller's tenant when isolation is enabled, else ""). The semantic
+// driver stores/searches by (tenant, id). A token confined to key prefixes is
+// refused here.
 func (s *Service) resolve(ctx context.Context, namespace string, op auth.Op) (BoundNamespace, string, error) {
-	v, err := auth.Authorize(ctx, Block, namespace, op, s.tenantIsolation)
+	b, v, err := s.resolveView(ctx, namespace, op)
 	if err != nil {
 		return BoundNamespace{}, "", err
 	}
-	b, ok := s.reg.Resolve(namespace)
-	if !ok {
-		return BoundNamespace{}, "", status.Errorf(codes.NotFound, "namespace %q not configured", namespace)
+	if !v.Keys.All {
+		// Expire selects by filter and doc_id, not by id: a token confined to
+		// key prefixes could reach records outside them.
+		return BoundNamespace{}, "", status.Errorf(codes.PermissionDenied,
+			"%s is not available to a token confined to key prefixes in %s/%s", op, Block, namespace)
 	}
 	return b, v.Tenant, nil
 }
 
+// resolveView is resolve for the calls that honour key_prefixes: it returns
+// the whole View, whose Keys the caller applies.
+func (s *Service) resolveView(ctx context.Context, namespace string, op auth.Op) (BoundNamespace, auth.View, error) {
+	v, err := auth.Authorize(ctx, Block, namespace, op, s.tenantIsolation)
+	if err != nil {
+		return BoundNamespace{}, auth.View{}, err
+	}
+	b, ok := s.reg.Resolve(namespace)
+	if !ok {
+		return BoundNamespace{}, auth.View{}, status.Errorf(codes.NotFound, "namespace %q not configured", namespace)
+	}
+	return b, v, nil
+}
+
+// checkIDs refuses ids outside a confined token's key prefixes.
+func checkIDs(keys auth.KeyFilter, ids ...string) error {
+	for _, id := range ids {
+		if !keys.Permits(id) {
+			return auth.KeyDenied(id)
+		}
+	}
+	return nil
+}
+
 func (s *Service) Upsert(ctx context.Context, req *semanticv1.UpsertRequest) (*semanticv1.UpsertResponse, error) {
-	b, tenant, err := s.resolve(ctx, req.GetNamespace(), auth.OpSemanticUpsert)
+	b, view, err := s.resolveView(ctx, req.GetNamespace(), auth.OpSemanticUpsert)
 	if err != nil {
 		return nil, err
 	}
+	tenant := view.Tenant
 	pbRecs := req.GetRecords()
+	if !view.Keys.All {
+		for i, r := range pbRecs {
+			if r.GetId() == "" {
+				// A generated id would fall outside the prefixes.
+				return nil, status.Errorf(codes.PermissionDenied,
+					"records[%d]: a token confined to key prefixes must name the id", i)
+			}
+			if err := checkIDs(view.Keys, r.GetId()); err != nil {
+				return nil, err
+			}
+			if err := checkIDs(view.Keys, r.GetSupersedes()...); err != nil {
+				return nil, err
+			}
+		}
+	}
 	derivedFrom := make([][]lineage.Ref, len(pbRecs))
 	for i, r := range pbRecs {
 		if derivedFrom[i], err = lineage.ListFromProto(r.GetDerivedFrom()); err != nil {
@@ -163,7 +207,7 @@ func (s *Service) Upsert(ctx context.Context, req *semanticv1.UpsertRequest) (*s
 }
 
 func (s *Service) Search(ctx context.Context, req *semanticv1.SearchRequest) (*semanticv1.SearchResponse, error) {
-	b, tenant, err := s.resolve(ctx, req.GetNamespace(), auth.OpSemanticSearch)
+	b, view, err := s.resolveView(ctx, req.GetNamespace(), auth.OpSemanticSearch)
 	if err != nil {
 		return nil, err
 	}
@@ -231,7 +275,8 @@ func (s *Service) Search(ctx context.Context, req *semanticv1.SearchRequest) (*s
 
 	searchStart := time.Now()
 	hits, err := b.Driver.Search(ctx, SearchOptions{
-		Tenant:             tenant,
+		Tenant:             view.Tenant,
+		IDPrefixes:         view.Keys.Prefixes,
 		QueryVector:        queryVec,
 		QueryText:          queryText,
 		Mode:               mode,
@@ -272,10 +317,14 @@ func (s *Service) Delete(ctx context.Context, req *semanticv1.DeleteRequest) (*s
 	if req.GetId() == "" {
 		return nil, status.Error(codes.InvalidArgument, "id required")
 	}
-	b, tenant, err := s.resolve(ctx, req.GetNamespace(), auth.OpSemanticDelete)
+	b, view, err := s.resolveView(ctx, req.GetNamespace(), auth.OpSemanticDelete)
 	if err != nil {
 		return nil, err
 	}
+	if err := checkIDs(view.Keys, req.GetId()); err != nil {
+		return nil, err
+	}
+	tenant := view.Tenant
 	delStart := time.Now()
 	existed, err := b.Driver.Delete(ctx, req.GetId(), DeleteOptions{Tenant: tenant, Hard: req.GetHard()})
 	s.instr.backend(ctx, auth.OpSemanticDelete, req.GetNamespace(), time.Since(delStart))
@@ -317,10 +366,14 @@ func (s *Service) Get(ctx context.Context, req *semanticv1.GetRequest) (*semanti
 	if req.GetId() == "" {
 		return nil, status.Error(codes.InvalidArgument, "id required")
 	}
-	b, tenant, err := s.resolve(ctx, req.GetNamespace(), auth.OpSemanticGet)
+	b, view, err := s.resolveView(ctx, req.GetNamespace(), auth.OpSemanticGet)
 	if err != nil {
 		return nil, err
 	}
+	if err := checkIDs(view.Keys, req.GetId()); err != nil {
+		return nil, err
+	}
+	tenant := view.Tenant
 	recs, err := s.get(ctx, b, req.GetNamespace(), []string{req.GetId()}, GetOptions{
 		Tenant:             tenant,
 		IncludePayload:     req.GetIncludePayload(),
@@ -347,10 +400,14 @@ func (s *Service) MultiGet(ctx context.Context, req *semanticv1.MultiGetRequest)
 			return nil, status.Errorf(codes.InvalidArgument, "ids[%d] is empty", i)
 		}
 	}
-	b, tenant, err := s.resolve(ctx, req.GetNamespace(), auth.OpSemanticGet)
+	b, view, err := s.resolveView(ctx, req.GetNamespace(), auth.OpSemanticGet)
 	if err != nil {
 		return nil, err
 	}
+	if err := checkIDs(view.Keys, ids...); err != nil {
+		return nil, err
+	}
+	tenant := view.Tenant
 	if len(ids) == 0 {
 		return &semanticv1.MultiGetResponse{}, nil
 	}
@@ -385,7 +442,7 @@ func (s *Service) get(ctx context.Context, b BoundNamespace, namespace string, i
 
 func (s *Service) Scan(req *semanticv1.ScanRequest, stream semanticv1.Semantic_ScanServer) error {
 	ctx := stream.Context()
-	b, tenant, err := s.resolve(ctx, req.GetNamespace(), auth.OpSemanticScan)
+	b, view, err := s.resolveView(ctx, req.GetNamespace(), auth.OpSemanticScan)
 	if err != nil {
 		return err
 	}
@@ -394,7 +451,8 @@ func (s *Service) Scan(req *semanticv1.ScanRequest, stream semanticv1.Semantic_S
 	var sent int
 	var sendErr error
 	err = b.Driver.Scan(ctx, ScanOptions{
-		Tenant:             tenant,
+		Tenant:             view.Tenant,
+		IDPrefixes:         view.Keys.Prefixes,
 		StartAfter:         req.GetStartAfter(),
 		Limit:              req.GetLimit(),
 		DocID:              req.GetDocId(),
@@ -437,14 +495,15 @@ func (s *Service) ListDerived(ctx context.Context, req *semanticv1.ListDerivedRe
 		}
 		startAfter = last
 	}
-	b, tenant, err := s.resolve(ctx, req.GetNamespace(), auth.OpSemanticSearch)
+	b, view, err := s.resolveView(ctx, req.GetNamespace(), auth.OpSemanticSearch)
 	if err != nil {
 		return nil, err
 	}
 	limit := lineage.PageSize(req.GetLimit())
 	start := time.Now()
 	recs, err := b.Driver.ListDerived(ctx, ListDerivedOptions{
-		Tenant:     tenant,
+		Tenant:     view.Tenant,
+		IDPrefixes: view.Keys.Prefixes,
 		Ref:        ref,
 		StartAfter: startAfter,
 		// One more than the page, to learn whether another page follows.

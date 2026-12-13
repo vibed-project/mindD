@@ -244,6 +244,9 @@ func (d *Driver) Search(_ context.Context, opts semantic.SearchOptions) ([]seman
 		if opts.DocID != "" && r.DocID != opts.DocID {
 			continue
 		}
+		if !semantic.HasIDPrefix(r.ID, opts.IDPrefixes) {
+			continue
+		}
 		if len(opts.Modalities) > 0 && !slices.Contains(opts.Modalities, r.Modality) {
 			continue
 		}
@@ -318,6 +321,7 @@ func (d *Driver) Scan(ctx context.Context, opts semantic.ScanOptions, yield func
 		if r.Tenant != opts.Tenant ||
 			(opts.StartAfter != "" && r.ID <= opts.StartAfter) ||
 			(opts.DocID != "" && r.DocID != opts.DocID) ||
+			!semantic.HasIDPrefix(r.ID, opts.IDPrefixes) ||
 			(!opts.IncludeInvalidated && !liveAt(r, asOf)) {
 			continue
 		}
@@ -358,6 +362,7 @@ func (d *Driver) ListDerived(_ context.Context, opts semantic.ListDerivedOptions
 		if r.Tenant != opts.Tenant ||
 			(opts.StartAfter != "" && r.ID <= opts.StartAfter) ||
 			!lineage.Names(r.DerivedFrom, opts.Ref) ||
+			!semantic.HasIDPrefix(r.ID, opts.IDPrefixes) ||
 			(!opts.IncludeInvalidated && !liveAt(r, asOf)) {
 			continue
 		}

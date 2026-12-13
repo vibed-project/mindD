@@ -65,6 +65,7 @@ func RunConformance(t *testing.T, h Harness) {
 		{"ListDerived_OrderAndPaging", testListDerivedPaging},
 		{"ListDerived_Lifecycle", testListDerivedLifecycle},
 		{"ListDerived_TenantIsolation", testListDerivedTenantIsolation},
+		{"IDPrefixes", testIDPrefixes},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) { tc.fn(t, h) })

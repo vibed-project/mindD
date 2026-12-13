@@ -52,6 +52,7 @@ func RunConformance(t *testing.T, h Harness) {
 		{"Expire_Validation", testExpireValidation},
 		{"Range_SessionRoleTypeFilter", testRangeSessionRoleTypeFilter},
 		{"DerivedFrom_RoundTrip", testDerivedFromRoundTrip},
+		{"SessionPrefixes", testSessionPrefixes},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) { tc.fn(t, h) })
@@ -549,4 +550,37 @@ func testDerivedFromRoundTrip(t *testing.T, h Harness) {
 		return nil
 	}))
 	assert.Equal(t, "report.pdf", after[0].DerivedFrom[0].ID)
+}
+
+// testSessionPrefixes checks the key_prefixes filters: Range sees only the
+// sessions under the prefixes (with limit counting only those), and Append's
+// Supersedes cannot tombstone an event of another session.
+func testSessionPrefixes(t *testing.T, h Harness) {
+	d := h.New(t)
+	ctx := context.Background()
+
+	// cursor: 1         2         3         4          5
+	// sess:   run/42/a  run/43/a  run/42/b  run/420/x  ""
+	var evs []episodic.Event
+	for _, sess := range []string{"run/42/a", "run/43/a", "run/42/b", "run/420/x", ""} {
+		ev, err := d.Append(ctx, "ns", episodic.AppendOptions{Type: "msg", SessionID: sess})
+		require.NoError(t, err)
+		evs = append(evs, ev)
+	}
+	only42 := []string{"run/42/"}
+	assert.Equal(t, []uint64{1, 3}, cursorsOf(t, d, episodic.RangeOptions{SessionPrefixes: only42}))
+	assert.Equal(t, []uint64{1, 3, 4}, cursorsOf(t, d, episodic.RangeOptions{SessionPrefixes: []string{"run/42"}}), "a plain string prefix")
+	assert.Equal(t, []uint64{1, 2, 3}, cursorsOf(t, d, episodic.RangeOptions{SessionPrefixes: []string{"run/42/", "run/43/"}}))
+	assert.Equal(t, []uint64{3}, cursorsOf(t, d, episodic.RangeOptions{SessionPrefixes: only42, Reverse: true, Limit: 1}), "limit counts only matching events")
+	assert.Equal(t, []uint64{3}, cursorsOf(t, d, episodic.RangeOptions{SessionPrefixes: only42, AfterCursor: 1}))
+	assert.Empty(t, cursorsOf(t, d, episodic.RangeOptions{SessionPrefixes: only42, SessionID: "run/43/a"}))
+	assert.Equal(t, []uint64{1, 2, 3, 4, 5}, cursorsOf(t, d, episodic.RangeOptions{}), "no prefixes: every session")
+
+	// Supersedes under prefixes: run/43/a's event is ignored like a missing id,
+	// run/42/a's is tombstoned.
+	_, err := d.Append(ctx, "ns", episodic.AppendOptions{
+		Type: "msg", SessionID: "run/42/c", Supersedes: []string{evs[0].ID, evs[1].ID}, SessionPrefixes: only42,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, []uint64{2, 3, 4, 5, 6}, cursorsOf(t, d, episodic.RangeOptions{}))
 }
