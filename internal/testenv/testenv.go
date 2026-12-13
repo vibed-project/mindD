@@ -41,6 +41,11 @@ const (
 	State    = "state"
 	Lease    = "locks"
 	Audit    = "audit"
+	// Namespaces an agent writes to, beside the pipeline's: remembered facts,
+	// conversation events and a profile.
+	Memory   = "memory"
+	Sessions = "sessions"
+	Profile  = "profile"
 )
 
 // Env is a running server on a loopback TCP port.
@@ -63,14 +68,19 @@ func New(t *testing.T) *Env {
 
 	kvReg := kv.NewRegistry()
 	require.NoError(t, kvReg.Bind(State, kvmem.New(kvmem.Options{SweeperInterval: -1})))
+	require.NoError(t, kvReg.Bind(Profile, kvmem.New(kvmem.Options{SweeperInterval: -1})))
 	epReg := episodic.NewRegistry()
 	require.NoError(t, epReg.Bind(Audit, episodicmem.New(episodicmem.Options{})))
+	require.NoError(t, epReg.Bind(Sessions, episodicmem.New(episodicmem.Options{})))
 	emb, err := embedder.NewFake(embedder.FakeOptions{Dimensions: 16})
 	require.NoError(t, err)
 	sem, err := semanticmem.New(semanticmem.Options{Dimensions: 16})
 	require.NoError(t, err)
 	semReg := semantic.NewRegistry()
 	require.NoError(t, semReg.Bind(Semantic, semantic.BoundNamespace{Driver: sem, Embedder: emb}))
+	mem, err := semanticmem.New(semanticmem.Options{Dimensions: 16})
+	require.NoError(t, err)
+	require.NoError(t, semReg.Bind(Memory, semantic.BoundNamespace{Driver: mem, Embedder: emb}))
 	artReg := artifact.NewRegistry()
 	require.NoError(t, artReg.Bind(Artifact, artifactmem.New(artifactmem.Options{})))
 	leaseReg := lease.NewRegistry()
@@ -123,10 +133,14 @@ func (e *Env) Client(scope auth.Scope) *client.Client {
 // IngestScope is what an ingest deployment is given: its namespaces and the ops
 // it needs, and nothing administrative.
 func IngestScope() auth.Scope {
-	return auth.Scope{Tenant: "acme", Agent: "ingest",
-		NamespacePattern: []string{"artifact/" + Artifact, "semantic/" + Semantic, "graph/" + Graph,
-			"kv/" + State, "lease/" + Lease, "episodic/" + Audit},
-		AllowedOps: []string{"artifact.*", "semantic.*", "graph.*", "kv.*", "lease.*", "episodic.append"}}
+	return auth.Scope{
+		Tenant: "acme", Agent: "ingest",
+		NamespacePattern: []string{
+			"artifact/" + Artifact, "semantic/" + Semantic, "graph/" + Graph,
+			"kv/" + State, "lease/" + Lease, "episodic/" + Audit,
+		},
+		AllowedOps: []string{"artifact.*", "semantic.*", "graph.*", "kv.*", "lease.*", "episodic.append"},
+	}
 }
 
 // AdminScope may do anything, for the test to look at what a client wrote.

@@ -37,6 +37,16 @@ minor versions.
   without a text layer is parked as failed. The fs and s3 connectors take these
   formats by default.
 
+- `mindd-context` (preview), the serving half of the context plane: one
+  `mindd.context.v1.Context/Recall` call over gRPC or HTTP/JSON reads the
+  semantic, graph, episodic and kv lanes at once, fuses them by reciprocal
+  rank, keeps only the newest revision of each document and packs the result
+  into an item and token budget, each item with its reference, origin and
+  lineage. It holds no credential: every read carries the caller's own token,
+  so a narrower token gets the part of the bundle it may read, with warnings
+  for the rest. Not yet in the release archives, the image or the Helm chart.
+  See [Context](website/docs/ops/context.md).
+
 - Releases are signed with Sigstore cosign (keyless): the container image (the
   multi-arch index and every platform image, by digest) and `checksums.txt`,
   which covers every archive, with a `checksums.txt.sigstore.json` bundle.

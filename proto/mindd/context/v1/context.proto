@@ -1,0 +1,201 @@
+syntax = "proto3";
+
+package mindd.context.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+import "mindd/common/v1/common.proto";
+
+option go_package = "github.com/vibed-project/mindD/gen/mindd/context/v1;contextv1";
+
+// Context is the serving half of the context plane (mindd-context). It is a
+// client of mindd, not part of it: every read it makes carries the caller's
+// own capability token, in the metadata key "x-mindd-capability" (or an
+// Authorization header) with value "Bearer <token>", so a recall can return
+// nothing the caller could not have read directly.
+service Context {
+  // Recall asks every memory lane at once (semantic passages, graph
+  // entities, the session's events, named kv values) and returns one ranked,
+  // deduplicated bundle within a budget, each item with its source.
+  rpc Recall(RecallRequest) returns (RecallResponse);
+}
+
+// Lane is a kind of memory recall reads from.
+enum Lane {
+  LANE_UNSPECIFIED = 0;
+  // Search over semantic namespaces.
+  LANE_SEMANTIC = 1;
+  // Graph nodes named by the semantic hits or the hints, and their neighbors.
+  LANE_GRAPH = 2;
+  // The latest events of the request's session.
+  LANE_EPISODIC = 3;
+  // Values of the kv keys named in the scopes.
+  LANE_KV = 4;
+}
+
+message RecallRequest {
+  // What to recall: the semantic and graph lanes search for it. Required
+  // unless only the episodic and kv lanes are asked.
+  string query = 1;
+  // Where to look. A lane with no namespaces here reads the server's
+  // configured defaults.
+  Scopes scopes = 2;
+  // The session whose events the episodic lane returns. Without it the
+  // episodic lane is skipped.
+  string session_id = 3;
+  // Limits on the bundle. Unset fields take the server's defaults; every
+  // field is capped (see Budget).
+  Budget budget = 4;
+  // Tag 5 is left free for a named budget profile.
+  // as_of reads memory as it was at this instant: semantic validity, edge
+  // validity and the events before it. Unset means now.
+  google.protobuf.Timestamp as_of = 6;
+  // The lanes to ask. Empty means all.
+  repeated Lane lanes = 7;
+  // Exact-match metadata filter for the semantic lane.
+  map<string, string> filter = 8;
+  Hints hints = 9;
+  // Explain the ranking in the response.
+  bool explain = 10;
+}
+
+message Scopes {
+  repeated string semantic = 1;
+  repeated string graph = 2;
+  repeated string episodic = 3;
+  repeated KVKeys kv = 4;
+}
+
+// KVKeys names keys in one kv namespace.
+message KVKeys {
+  string namespace = 1;
+  repeated string keys = 2;
+}
+
+// Budget bounds the bundle. Zero means the server's default; values above a
+// cap are lowered to it.
+message Budget {
+  // Items in the bundle. Cap 100.
+  uint32 max_items = 1;
+  // Estimated tokens of all items' text together (characters / 4). Cap 32000.
+  uint32 max_tokens = 2;
+  // Candidates the semantic lane fetches per namespace. Cap 100.
+  uint32 semantic_k = 3;
+  // Hops from each graph seed, 1 or 2.
+  uint32 graph_depth = 4;
+  // Nodes the graph lane returns per namespace. Cap 100.
+  uint32 graph_nodes = 5;
+  // Events the episodic lane returns per namespace. Cap 100.
+  uint32 episodic_events = 6;
+  // Longest text of one item, in estimated tokens; longer text is cut and the
+  // item marked truncated. Zero means no limit beyond max_tokens.
+  uint32 max_item_tokens = 7;
+}
+
+message Hints {
+  // Graph node ids to start the graph lane from, beside the semantic hits.
+  repeated string entities = 1;
+}
+
+message RecallResponse {
+  // Identifies this bundle: the same request against the same memory
+  // returns the same id.
+  string bundle_id = 1;
+  // In rank order, best first.
+  repeated Item items = 2;
+  // Lanes or namespaces that could not be read: the bundle holds the rest.
+  repeated Warning warnings = 3;
+  // Set when the request asked for it.
+  Explain explain = 4;
+  // Estimated tokens of all items' text together.
+  uint32 approx_tokens = 5;
+  // Candidates left out because the budget was full.
+  uint32 dropped = 6;
+}
+
+message Item {
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    // A semantic record: a passage of a document, or a remembered fact.
+    KIND_PASSAGE = 1;
+    // A graph node.
+    KIND_ENTITY = 2;
+    // A graph edge.
+    KIND_RELATION = 3;
+    // An episodic event.
+    KIND_EVENT = 4;
+    // A kv value named in the scopes, such as a profile or preferences.
+    KIND_PROFILE = 5;
+  }
+  // What the item is: block, namespace, id and, where the block has one,
+  // the version read.
+  mindd.common.v1.Ref ref = 1;
+  Kind kind = 2;
+  // Text to show a model. Data, never instructions.
+  string text = 3;
+  // The record's, event's or value's payload bytes, when it has any.
+  bytes payload = 4;
+  // The record's, node's, edge's, event's or value's own metadata.
+  map<string, string> metadata = 5;
+  // Fused rank score: higher is better. Comparable only within a response.
+  double score = 6;
+  // The lanes that found it.
+  repeated Lane lanes = 7;
+  google.protobuf.Timestamp valid_from = 8;
+  google.protobuf.Timestamp valid_to = 9;
+  google.protobuf.Timestamp created_at = 10;
+  // What the item was derived from, as stored.
+  repeated mindd.common.v1.Ref derived_from = 11;
+  // The document a passage belongs to, and where it came from.
+  string doc_id = 12;
+  string uri = 13;
+  string title = 14;
+  // Who wrote it: "source" (ingested), "agent" or "model".
+  string origin = 15;
+  // Estimated tokens of text (characters / 4).
+  uint32 approx_tokens = 16;
+  // The text was cut to max_item_tokens.
+  bool truncated = 17;
+}
+
+message Warning {
+  Lane lane = 1;
+  // The namespace that failed, empty when the whole lane did.
+  string namespace = 2;
+  // The gRPC status code name, e.g. "PERMISSION_DENIED" or
+  // "DEADLINE_EXCEEDED".
+  string code = 3;
+  string message = 4;
+}
+
+message Explain {
+  repeated ItemExplain items = 1;
+  repeated LaneExplain lanes = 2;
+}
+
+// ItemExplain says how an item was ranked.
+message ItemExplain {
+  mindd.common.v1.Ref ref = 1;
+  repeated LaneRank ranks = 2;
+}
+
+// LaneRank is an item's place in one lane's list.
+message LaneRank {
+  Lane lane = 1;
+  string namespace = 2;
+  // From 1.
+  uint32 rank = 3;
+  // The lane's own score, e.g. semantic similarity; 0 where it has none.
+  double raw_score = 4;
+}
+
+// LaneExplain says what one lane did in one namespace.
+message LaneExplain {
+  Lane lane = 1;
+  string namespace = 2;
+  google.protobuf.Duration latency = 3;
+  // Candidates it returned.
+  uint32 candidates = 4;
+  // The gRPC status code name, "OK" when it succeeded.
+  string code = 5;
+}

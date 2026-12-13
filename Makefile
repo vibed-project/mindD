@@ -9,6 +9,7 @@ BIN_DIR        := bin
 SERVER_BIN     := $(BIN_DIR)/mindd
 CTL_BIN        := $(BIN_DIR)/mindctl
 INGEST_BIN     := $(BIN_DIR)/mindd-ingest
+CONTEXT_BIN    := $(BIN_DIR)/mindd-context
 
 VERSION        ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT         ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
@@ -22,12 +23,12 @@ DOCKER_IMAGE   ?= mindd
 DOCKER_TAG     ?= $(VERSION)
 HELM_CHART     := deploy/helm/mindd
 
-.PHONY: all build server mindctl ingest proto test lint boundary run-dev tidy clean \
+.PHONY: all build server mindctl ingest context proto test lint boundary run-dev tidy clean \
         docker docker-multiarch helm-lint helm-template docs-dev docs-build docs-clean
 
 all: build
 
-build: server mindctl ingest
+build: server mindctl ingest context
 
 server:
 	@mkdir -p $(BIN_DIR)
@@ -41,12 +42,16 @@ ingest:
 	@mkdir -p $(BIN_DIR)
 	go build $(LDFLAGS) -o $(INGEST_BIN) ./cmd/mindd-ingest
 
+context:
+	@mkdir -p $(BIN_DIR)
+	go build $(LDFLAGS) -o $(CONTEXT_BIN) ./cmd/mindd-context
+
 proto:
 	buf generate
 
 proto-python:
 	buf generate --template buf.gen.python.yaml
-	@for d in sdk/python/src/mindd/{,common,common/v1,kv,kv/v1,episodic,episodic/v1,semantic,semantic/v1,artifact,artifact/v1,lease,lease/v1,graph,graph/v1,admin,admin/v1}; do \
+	@for d in sdk/python/src/mindd/{,common,common/v1,kv,kv/v1,episodic,episodic/v1,semantic,semantic/v1,artifact,artifact/v1,lease,lease/v1,graph,graph/v1,admin,admin/v1,context,context/v1}; do \
 		touch "$$d/__init__.py"; \
 	done
 

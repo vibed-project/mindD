@@ -119,10 +119,11 @@ module's build info instead: `mindd --version` reports `v0.3.0` rather than
 ```bash
 git clone https://github.com/vibed-project/mindD.git
 cd mindD
-make build            # produces bin/mindd, bin/mindctl and bin/mindd-ingest
+make build            # produces bin/mindd, bin/mindctl, bin/mindd-ingest and bin/mindd-context
 ```
 
-`bin/mindd-ingest` is the [ingest](./ops/ingest.md) worker, which is on `main`
+`bin/mindd-ingest` is the [ingest](./ops/ingest.md) worker and
+`bin/mindd-context` the [context](./ops/context.md) service. Both are on `main`
 but not yet in a release.
 
 `make build` stamps the version, commit and build date from git. You only need
