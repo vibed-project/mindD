@@ -23,7 +23,7 @@ DOCKER_IMAGE   ?= mindd
 DOCKER_TAG     ?= $(VERSION)
 HELM_CHART     := deploy/helm/mindd
 
-.PHONY: all build server mindctl ingest context proto test lint boundary run-dev tidy clean \
+.PHONY: all build server mindctl ingest context proto test lint boundary e2e run-dev tidy clean \
         docker docker-multiarch helm-lint helm-template docs-dev docs-build docs-clean
 
 all: build
@@ -97,6 +97,10 @@ docker-multiarch:
 		--build-arg COMMIT=$(COMMIT) \
 		--build-arg BUILD_DATE=$(BUILD_DATE) \
 		-t $(DOCKER_IMAGE):$(DOCKER_TAG) .
+
+# The M1 exit criterion against the docker compose stack (needs docker).
+e2e:
+	scripts/e2e-m1.sh
 
 helm-lint:
 	helm lint $(HELM_CHART)

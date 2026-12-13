@@ -63,3 +63,20 @@ namespaces:
   - { block: artifact, name: blobs, backend: blob-s3 }
   - { block: lease, name: locks, backend: pg-main }
   - { block: graph, name: knowledge, backend: pg-main }
+
+  # The context plane (`docker compose --profile context up`): mindd-ingest
+  # writes the raw files to raw and their passages to docs, and keeps its
+  # state in ingest-*; mindd-context recalls from docs, memory and sessions.
+  - { block: artifact, name: raw, backend: blob-s3 }
+  - block: semantic
+    name: docs
+    backend: pg-main
+    embedder: { provider: fake, model: fake-64, dimensions: 64 }
+  - block: semantic
+    name: memory
+    backend: pg-main
+    embedder: { provider: fake, model: fake-64, dimensions: 64 }
+  - { block: episodic, name: sessions, backend: pg-main }
+  - { block: kv, name: ingest-state, backend: pg-main }
+  - { block: lease, name: ingest-locks, backend: pg-main }
+  - { block: episodic, name: ingest-audit, backend: pg-main }

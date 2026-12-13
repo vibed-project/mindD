@@ -57,6 +57,13 @@ minor versions.
   `mcp.allowed_origins`; bodies are limited to 1 MiB. See
   [Context](website/docs/ops/context.md#mcp).
 
+- docker compose: a `context` profile runs `mindd-ingest` on a SeaweedFS
+  bucket and `mindd-context` beside mindd, and `scripts/e2e-m1.sh` (`make
+  e2e`, and a CI job) checks the M1 exit criterion on it: a PDF and a Markdown
+  file dropped into the bucket are recalled over MCP with their source
+  documents, limited by the caller's token. See
+  [Quickstart](website/docs/quickstart.md).
+
 - Helm: `context.enabled` runs `mindd-context` as a Deployment and Service from
   the same image, with `context.config` rendered into `context.yaml` and an
   optional serving certificate. See [Helm](website/docs/deploy/helm.md).

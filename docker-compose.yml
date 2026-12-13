@@ -7,7 +7,19 @@
 #   docker compose run --rm mindctl ns ls --token "$TOKEN"
 #
 # The gRPC API is on localhost:7777, the HTTP/JSON gateway on :8080, and
-# Prometheus metrics on :9090. DEV CREDENTIALS ONLY — the PASETO keypair below
+# Prometheus metrics on :9090.
+#
+# The context plane runs under the `context` profile: mindd-ingest reads the
+# bucket `docs` (s3://docs on localhost:8333), and mindd-context serves Recall
+# on :7780 (gRPC) and :7781 (HTTP/JSON and MCP at /mcp):
+#
+#   export MINDD_INGEST_TOKEN=$(docker compose run --rm token token issue \
+#     --tenant dev --agent ingest --ttl 24h \
+#     --ns 'artifact/raw,semantic/docs,kv/ingest-state,lease/ingest-locks,episodic/ingest-audit' \
+#     --ops 'artifact.*,semantic.*,kv.*,lease.*,episodic.append')
+#   docker compose --profile context up --build -d
+#
+# scripts/e2e-m1.sh runs the whole scenario and checks it. DEV CREDENTIALS ONLY — the PASETO keypair below
 # is public in this repo; do not use it in production.
 
 x-paseto-secret: &paseto_secret 38fb82e74985d41969ce39904d7cbe01dd31ea0b573dc8fc35c5689b8212ccc961a2d0067233cf8d6570c76f37573cbc31d33032ab256fe0c8032c0987d0fbf9
@@ -50,7 +62,8 @@ services:
     entrypoint: >
       /bin/sh -c "
         echo 's3.bucket.create -name mindd' | weed shell -master=seaweedfs:9333 &&
-        echo 'bucket ready'
+        echo 's3.bucket.create -name docs' | weed shell -master=seaweedfs:9333 &&
+        echo 'buckets ready'
       "
 
   mindd:
@@ -100,3 +113,41 @@ services:
     environment:
       MINDD_ADDR: "mindd:7777"
     profiles: ["tools"]
+
+  # The context plane's intake: syncs the bucket `docs` every 5s.
+  mindd-ingest:
+    build:
+      context: .
+    entrypoint: ["/usr/local/bin/mindd-ingest"]
+    command: ["--config", "/etc/mindd-ingest/ingest.yaml", "run"]
+    depends_on:
+      mindd:
+        condition: service_healthy
+      seaweedfs-setup:
+        condition: service_completed_successfully
+    environment:
+      # Mint one as shown at the top of this file; empty fails at start.
+      MINDD_INGEST_TOKEN: ${MINDD_INGEST_TOKEN:-}
+    volumes:
+      - ./configs/compose-ingest.yaml:/etc/mindd-ingest/ingest.yaml:ro
+    ports:
+      - "9092:9092" # Prometheus metrics
+    restart: on-failure
+    profiles: ["context"]
+
+  # The context plane's serving half. No token: every caller sends its own.
+  mindd-context:
+    build:
+      context: .
+    entrypoint: ["/usr/local/bin/mindd-context"]
+    command: ["--config", "/etc/mindd-context/context.yaml", "serve"]
+    depends_on:
+      mindd:
+        condition: service_healthy
+    volumes:
+      - ./configs/compose-context.yaml:/etc/mindd-context/context.yaml:ro
+    ports:
+      - "7780:7780" # gRPC Recall
+      - "7781:7781" # HTTP/JSON Recall and MCP at /mcp
+      - "9093:9093" # Prometheus metrics
+    profiles: ["context"]

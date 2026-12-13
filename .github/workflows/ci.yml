@@ -56,6 +56,26 @@ jobs:
         # unit job; 25m leaves headroom without hanging a stuck run forever.
         run: go test -tags=integration -count=1 -timeout=25m ./...
 
+  e2e:
+    name: e2e (M1 exit criterion)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # The whole stack from docker-compose.yml with the context plane:
+    # Postgres, SeaweedFS, mindd, mindd-ingest and mindd-context, built from
+    # this commit. test/e2e drops a PDF and a Markdown file into the bucket
+    # and, as an MCP host over HTTP, recalls passages with their source
+    # documents, limited by its token. Latencies go to the job summary.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+          check-latest: true
+
+      - name: compose scenario
+        run: scripts/e2e-m1.sh
+
   lint:
     name: golangci-lint
     runs-on: ubuntu-latest
