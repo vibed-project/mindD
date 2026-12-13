@@ -61,9 +61,8 @@ the driver is touched, so the token's `--ns` pattern is the boundary you can
 rely on most. See [Capability tokens](./concepts/capabilities.md).
 
 Below the namespace, `key_prefixes` confines a token to one run's or one
-user's keys, so a leaked token cannot read a sibling's state. It is enforced on
-every block except `graph`, which refuses a token confined in its namespaces
-for now. See
+user's keys, so a leaked token cannot read a sibling's state. Every block
+enforces it. See
 [Key-prefix scope](./concepts/capabilities.md#key-prefix-scope).
 
 ## Turn on tenant isolation if you are multi-tenant

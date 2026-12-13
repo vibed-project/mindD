@@ -170,7 +170,7 @@ func (d *Driver) Neighbors(_ context.Context, namespace string, opts graph.Neigh
 				continue
 			}
 		}
-		if !e.ValidAt(asOf) {
+		if !e.ValidAt(asOf) || !graph.EdgeInScope(e, opts.KeyPrefixes) {
 			continue
 		}
 		neighborID := otherEndpoint(e, opts.NodeID)
@@ -236,7 +236,7 @@ func (d *Driver) Traverse(_ context.Context, namespace string, opts graph.Traver
 						continue
 					}
 				}
-				if !e.ValidAt(asOf) {
+				if !e.ValidAt(asOf) || !graph.EdgeInScope(e, opts.KeyPrefixes) {
 					continue
 				}
 				neighborID := otherEndpoint(e, nodeID)
@@ -276,7 +276,7 @@ func (d *Driver) DerivedNodes(_ context.Context, namespace string, opts graph.De
 	}
 	var ids []string
 	for id, n := range s.nodes {
-		if id > opts.StartAfter && lineage.Names(n.DerivedFrom, opts.Ref) {
+		if id > opts.StartAfter && lineage.Names(n.DerivedFrom, opts.Ref) && graph.InScope(id, opts.KeyPrefixes) {
 			ids = append(ids, id)
 		}
 	}
@@ -302,7 +302,7 @@ func (d *Driver) DerivedEdges(_ context.Context, namespace string, opts graph.De
 	var ids []string
 	for id, e := range s.edges {
 		if id > opts.StartAfter && lineage.Names(e.DerivedFrom, opts.Ref) &&
-			(opts.IncludeInvalidated || e.ValidAt(asOf)) {
+			(opts.IncludeInvalidated || e.ValidAt(asOf)) && graph.EdgeInScope(e, opts.KeyPrefixes) {
 			ids = append(ids, id)
 		}
 	}
@@ -322,7 +322,7 @@ func firstSorted(ids []string, limit uint32) []string {
 	return ids
 }
 
-func (d *Driver) DeleteNode(_ context.Context, namespace, id string, cascade bool) (bool, error) {
+func (d *Driver) DeleteNode(_ context.Context, namespace, id string, opts graph.DeleteOptions) (bool, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	s := d.ns[namespace]
@@ -339,7 +339,12 @@ func (d *Driver) DeleteNode(_ context.Context, namespace, id string, cascade boo
 	for eid := range s.in[id] {
 		incidentEdges[eid] = struct{}{}
 	}
-	if len(incidentEdges) > 0 && !cascade {
+	for eid := range incidentEdges {
+		if !graph.EdgeInScope(s.edges[eid], opts.KeyPrefixes) {
+			return false, graph.ErrEdgesOutOfScope
+		}
+	}
+	if len(incidentEdges) > 0 && !opts.Cascade {
 		return false, graph.ErrEdgesExist
 	}
 	for eid := range incidentEdges {
@@ -350,7 +355,7 @@ func (d *Driver) DeleteNode(_ context.Context, namespace, id string, cascade boo
 	return true, nil
 }
 
-func (d *Driver) DeleteEdge(_ context.Context, namespace, id string) (bool, error) {
+func (d *Driver) DeleteEdge(_ context.Context, namespace, id string, opts graph.DeleteOptions) (bool, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	s := d.ns[namespace]
@@ -358,7 +363,7 @@ func (d *Driver) DeleteEdge(_ context.Context, namespace, id string) (bool, erro
 		return false, nil
 	}
 	e, ok := s.edges[id]
-	if !ok {
+	if !ok || !graph.EdgeInScope(e, opts.KeyPrefixes) {
 		return false, nil
 	}
 	detach(s, e)

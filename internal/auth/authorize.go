@@ -25,9 +25,11 @@ type View struct {
 	Keys KeyFilter
 }
 
-// keyScoped lists the blocks that enforce a key filter. Authorize refuses a
-// key-confined token on any other block rather than let it reach every key.
-var keyScoped = map[string]bool{"kv": true, "lease": true, "artifact": true, "episodic": true, "semantic": true}
+// keyScoped lists the blocks that enforce a key filter: all six today. A
+// block added later stays off this list until its service applies View.Keys,
+// and Authorize refuses a key-confined token there rather than let it reach
+// every key.
+var keyScoped = map[string]bool{"kv": true, "lease": true, "artifact": true, "episodic": true, "semantic": true, "graph": true}
 
 // Authorize is the check every block service makes before it touches a driver:
 // the request carries a verified capability (else Unauthenticated), the

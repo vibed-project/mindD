@@ -49,20 +49,34 @@ func NewService(reg *Registry, tenantIsolation bool) *Service {
 // (config) namespace qualified with the caller's tenant when tenant isolation
 // is enabled, so drivers never see cross-tenant data. Resolution and the
 // capability scope check both use the config namespace.
-func (s *Service) resolve(ctx context.Context, requested string, op auth.Op) (Driver, string, error) {
+//
+// The View's Keys hold the token's key_prefixes for the namespace: in graph
+// they apply to node ids and edge ids, and an edge is in scope only when its
+// id and both endpoints are (see EdgeInScope).
+func (s *Service) resolve(ctx context.Context, requested string, op auth.Op) (Driver, auth.View, error) {
 	v, err := auth.Authorize(ctx, Block, requested, op, s.tenantIsolation)
 	if err != nil {
-		return nil, "", err
+		return nil, auth.View{}, err
 	}
 	d, ok := s.reg.Resolve(requested)
 	if !ok {
-		return nil, "", status.Errorf(codes.NotFound, "namespace %q not configured", requested)
+		return nil, auth.View{}, status.Errorf(codes.NotFound, "namespace %q not configured", requested)
 	}
-	return d, v.Namespace, nil
+	return d, v, nil
+}
+
+// checkKeys refuses keys outside a confined token's key prefixes.
+func checkKeys(keys auth.KeyFilter, ids ...string) error {
+	for _, id := range ids {
+		if !keys.Permits(id) {
+			return auth.KeyDenied(id)
+		}
+	}
+	return nil
 }
 
 func (s *Service) UpsertNodes(ctx context.Context, req *graphv1.UpsertNodesRequest) (*graphv1.UpsertNodesResponse, error) {
-	d, ns, err := s.resolve(ctx, req.GetNamespace(), auth.OpGraphUpsert)
+	d, view, err := s.resolve(ctx, req.GetNamespace(), auth.OpGraphUpsert)
 	if err != nil {
 		return nil, err
 	}
@@ -72,6 +86,9 @@ func (s *Service) UpsertNodes(ctx context.Context, req *graphv1.UpsertNodesReque
 	for i, n := range pn {
 		if n.GetId() == "" {
 			return nil, status.Errorf(codes.InvalidArgument, "nodes[%d]: id required", i)
+		}
+		if err := checkKeys(view.Keys, n.GetId()); err != nil {
+			return nil, err
 		}
 		derivedFrom, err := lineage.ListFromProto(n.GetDerivedFrom())
 		if err != nil {
@@ -86,14 +103,14 @@ func (s *Service) UpsertNodes(ctx context.Context, req *graphv1.UpsertNodesReque
 		}
 		ids[i] = n.GetId()
 	}
-	if err := d.UpsertNodes(ctx, ns, nodes); err != nil {
+	if err := d.UpsertNodes(ctx, view.Namespace, nodes); err != nil {
 		return nil, status.Errorf(codes.Internal, "upsert nodes: %v", err)
 	}
 	return &graphv1.UpsertNodesResponse{Ids: ids}, nil
 }
 
 func (s *Service) UpsertEdges(ctx context.Context, req *graphv1.UpsertEdgesRequest) (*graphv1.UpsertEdgesResponse, error) {
-	d, ns, err := s.resolve(ctx, req.GetNamespace(), auth.OpGraphUpsert)
+	d, view, err := s.resolve(ctx, req.GetNamespace(), auth.OpGraphUpsert)
 	if err != nil {
 		return nil, err
 	}
@@ -103,6 +120,9 @@ func (s *Service) UpsertEdges(ctx context.Context, req *graphv1.UpsertEdgesReque
 	for i, e := range pe {
 		if e.GetId() == "" || e.GetType() == "" || e.GetFrom() == "" || e.GetTo() == "" {
 			return nil, status.Errorf(codes.InvalidArgument, "edges[%d]: id, type, from, to are all required", i)
+		}
+		if err := checkKeys(view.Keys, e.GetId(), e.GetFrom(), e.GetTo()); err != nil {
+			return nil, err
 		}
 		derivedFrom, err := lineage.ListFromProto(e.GetDerivedFrom())
 		if err != nil {
@@ -122,7 +142,7 @@ func (s *Service) UpsertEdges(ctx context.Context, req *graphv1.UpsertEdgesReque
 		}
 		ids[i] = e.GetId()
 	}
-	if err := d.UpsertEdges(ctx, ns, edges); err != nil {
+	if err := d.UpsertEdges(ctx, view.Namespace, edges); err != nil {
 		return nil, status.Errorf(codes.Internal, "upsert edges: %v", err)
 	}
 	return &graphv1.UpsertEdgesResponse{Ids: ids}, nil
@@ -132,11 +152,14 @@ func (s *Service) GetNode(ctx context.Context, req *graphv1.GetNodeRequest) (*gr
 	if req.GetId() == "" {
 		return nil, status.Error(codes.InvalidArgument, "id required")
 	}
-	d, ns, err := s.resolve(ctx, req.GetNamespace(), auth.OpGraphGet)
+	d, view, err := s.resolve(ctx, req.GetNamespace(), auth.OpGraphGet)
 	if err != nil {
 		return nil, err
 	}
-	n, err := d.GetNode(ctx, ns, req.GetId())
+	if err := checkKeys(view.Keys, req.GetId()); err != nil {
+		return nil, err
+	}
+	n, err := d.GetNode(ctx, view.Namespace, req.GetId())
 	if errors.Is(err, ErrNotFound) {
 		return nil, status.Errorf(codes.NotFound, "node %q not found", req.GetId())
 	}
@@ -150,17 +173,22 @@ func (s *Service) Neighbors(ctx context.Context, req *graphv1.NeighborsRequest) 
 	if req.GetNodeId() == "" {
 		return nil, status.Error(codes.InvalidArgument, "node_id required")
 	}
-	d, ns, err := s.resolve(ctx, req.GetNamespace(), auth.OpGraphQuery)
+	d, view, err := s.resolve(ctx, req.GetNamespace(), auth.OpGraphQuery)
 	if err != nil {
 		return nil, err
 	}
-	nodes, edges, err := d.Neighbors(ctx, ns, NeighborOptions{
+	if err := checkKeys(view.Keys, req.GetNodeId()); err != nil {
+		return nil, err
+	}
+	nodes, edges, err := d.Neighbors(ctx, view.Namespace, NeighborOptions{
 		NodeID:     req.GetNodeId(),
 		EdgeTypes:  req.GetEdgeTypes(),
 		Direction:  directionFromProto(req.GetDirection()),
 		NodeLabels: req.GetNodeLabels(),
 		Limit:      clamp(req.GetLimit(), defaultNeighborLimit, maxNeighborLimit),
 		AsOf:       tsToTime(req.GetAsOf()),
+
+		KeyPrefixes: view.Keys.Prefixes,
 	})
 	if errors.Is(err, ErrNotFound) {
 		return nil, status.Errorf(codes.NotFound, "node %q not found", req.GetNodeId())
@@ -175,11 +203,14 @@ func (s *Service) Traverse(ctx context.Context, req *graphv1.TraverseRequest) (*
 	if req.GetStartId() == "" {
 		return nil, status.Error(codes.InvalidArgument, "start_id required")
 	}
-	d, ns, err := s.resolve(ctx, req.GetNamespace(), auth.OpGraphQuery)
+	d, view, err := s.resolve(ctx, req.GetNamespace(), auth.OpGraphQuery)
 	if err != nil {
 		return nil, err
 	}
-	sub, err := d.Traverse(ctx, ns, TraverseOptions{
+	if err := checkKeys(view.Keys, req.GetStartId()); err != nil {
+		return nil, err
+	}
+	sub, err := d.Traverse(ctx, view.Namespace, TraverseOptions{
 		StartID:   req.GetStartId(),
 		EdgeTypes: req.GetEdgeTypes(),
 		Direction: directionFromProto(req.GetDirection()),
@@ -188,6 +219,8 @@ func (s *Service) Traverse(ctx context.Context, req *graphv1.TraverseRequest) (*
 		MaxEdges:  maxTraverseEdges,
 		FanOut:    maxTraverseFanOut,
 		AsOf:      tsToTime(req.GetAsOf()),
+
+		KeyPrefixes: view.Keys.Prefixes,
 	})
 	if errors.Is(err, ErrNotFound) {
 		return nil, status.Errorf(codes.NotFound, "node %q not found", req.GetStartId())
@@ -218,10 +251,11 @@ func (s *Service) ListDerived(ctx context.Context, req *graphv1.ListDerivedReque
 		}
 		section, startAfter = kind, last
 	}
-	d, ns, err := s.resolve(ctx, req.GetNamespace(), auth.OpGraphQuery)
+	d, view, err := s.resolve(ctx, req.GetNamespace(), auth.OpGraphQuery)
 	if err != nil {
 		return nil, err
 	}
+	ns := view.Namespace
 
 	// limit bounds nodes and edges together. Each read asks for one more than
 	// there is room for, to learn whether another page follows.
@@ -231,6 +265,7 @@ func (s *Service) ListDerived(ctx context.Context, req *graphv1.ListDerivedReque
 		StartAfter:         startAfter,
 		AsOf:               tsToTime(req.GetAsOf()),
 		IncludeInvalidated: req.GetIncludeInvalidated(),
+		KeyPrefixes:        view.Keys.Prefixes,
 	}
 	var (
 		nodes []Node
@@ -281,11 +316,19 @@ func (s *Service) DeleteNode(ctx context.Context, req *graphv1.DeleteNodeRequest
 	if req.GetId() == "" {
 		return nil, status.Error(codes.InvalidArgument, "id required")
 	}
-	d, ns, err := s.resolve(ctx, req.GetNamespace(), auth.OpGraphDelete)
+	d, view, err := s.resolve(ctx, req.GetNamespace(), auth.OpGraphDelete)
 	if err != nil {
 		return nil, err
 	}
-	existed, err := d.DeleteNode(ctx, ns, req.GetId(), req.GetCascade())
+	if err := checkKeys(view.Keys, req.GetId()); err != nil {
+		return nil, err
+	}
+	existed, err := d.DeleteNode(ctx, view.Namespace, req.GetId(), DeleteOptions{
+		Cascade: req.GetCascade(), KeyPrefixes: view.Keys.Prefixes,
+	})
+	if errors.Is(err, ErrEdgesOutOfScope) {
+		return nil, status.Errorf(codes.PermissionDenied, "node %q has edges outside the token's key prefixes", req.GetId())
+	}
 	if errors.Is(err, ErrEdgesExist) {
 		return nil, status.Errorf(codes.FailedPrecondition, "node %q has incident edges; set cascade=true to remove them", req.GetId())
 	}
@@ -299,11 +342,14 @@ func (s *Service) DeleteEdge(ctx context.Context, req *graphv1.DeleteEdgeRequest
 	if req.GetId() == "" {
 		return nil, status.Error(codes.InvalidArgument, "id required")
 	}
-	d, ns, err := s.resolve(ctx, req.GetNamespace(), auth.OpGraphDelete)
+	d, view, err := s.resolve(ctx, req.GetNamespace(), auth.OpGraphDelete)
 	if err != nil {
 		return nil, err
 	}
-	existed, err := d.DeleteEdge(ctx, ns, req.GetId())
+	if err := checkKeys(view.Keys, req.GetId()); err != nil {
+		return nil, err
+	}
+	existed, err := d.DeleteEdge(ctx, view.Namespace, req.GetId(), DeleteOptions{KeyPrefixes: view.Keys.Prefixes})
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "delete edge: %v", err)
 	}
