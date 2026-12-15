@@ -13,6 +13,10 @@ import (
 
 const tokenIssuer = "mindd"
 
+// notBeforeLeeway is how far an issuer's clock may run ahead of this server's
+// before its fresh tokens, whose nbf is the time of issue, are refused.
+const notBeforeLeeway = time.Minute
+
 type pasetoVerifier struct {
 	pubs []paseto.V4AsymmetricPublicKey
 }
@@ -66,6 +70,15 @@ func tokenToCapability(tok *paseto.Token) (*Capability, error) {
 	}
 	if exp, err := tok.GetExpiration(); err == nil {
 		c.ExpiresAt = exp
+	}
+	if _, present := tok.Claims()["nbf"]; present {
+		nbf, err := tok.GetNotBefore()
+		if err != nil {
+			return nil, authErr("paseto: %v", err)
+		}
+		if nbf.After(time.Now().Add(notBeforeLeeway)) {
+			return nil, authErr("paseto: token is not valid before %s", nbf.Format(time.RFC3339))
+		}
 	}
 
 	// Custom claims
