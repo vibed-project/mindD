@@ -129,7 +129,7 @@ func (v *jwtVerifier) Verify(_ context.Context, token string) (*Capability, erro
 	}
 
 	c := &Capability{
-		Subject: claims.Subject,
+		Subject: subjectOr(claims.Subject, claims.Agent),
 		Issuer:  claims.Issuer,
 		TokenID: claims.ID,
 		Scope: Scope{
@@ -162,7 +162,7 @@ func (v *jwtVerifier) Verify(_ context.Context, token string) (*Capability, erro
 }
 
 // IssueJWT mints an HS256 JWT carrying the given scope. Dev-mode only.
-func IssueJWT(secret []byte, scope Scope, ttl time.Duration, tokenID string) (string, error) {
+func IssueJWT(secret []byte, scope Scope, ttl time.Duration, tokenID string, opts ...IssueOption) (string, error) {
 	if scope.Tenant == "" {
 		return "", fmt.Errorf("jwt: tenant required")
 	}
@@ -174,7 +174,7 @@ func IssueJWT(secret []byte, scope Scope, ttl time.Duration, tokenID string) (st
 		Ops:        scope.AllowedOps,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer:    tokenIssuer,
-			Subject:   scope.Agent,
+			Subject:   issueSubject(scope.Agent, opts),
 			ID:        tokenID,
 			IssuedAt:  jwt.NewNumericDate(now),
 			NotBefore: jwt.NewNumericDate(now),

@@ -2,16 +2,22 @@ syntax = "proto3";
 
 package mindd.admin.v1;
 
+import "google/protobuf/timestamp.proto";
+
 option go_package = "github.com/vibed-project/mindD/gen/mindd/admin/v1;adminv1";
 
 // Admin exposes read-only server introspection: which namespaces exist, how
-// they are configured, and their live item counts. It is cross-namespace and
-// requires the admin.inspect op (no per-namespace scope is checked).
+// they are configured, and their live item counts; and what the caller's own
+// token allows. It is cross-namespace: no per-namespace scope is checked.
 //
 // Every RPC requires a capability token in the gRPC metadata key
 // "x-mindd-capability" with value "Bearer <token>".
 service Admin {
+  // ListNamespaces requires the admin.inspect op.
   rpc ListNamespaces(ListNamespacesRequest) returns (ListNamespacesResponse);
+  // WhoAmI returns the verified claims of the token the call was made with.
+  // Any valid token may call it: it needs no op and policy rules do not apply.
+  rpc WhoAmI(WhoAmIRequest) returns (WhoAmIResponse);
 }
 
 message ListNamespacesRequest {}
@@ -46,4 +52,35 @@ message EmbedderInfo {
   string provider = 1;
   string model = 2;
   uint32 dimensions = 3;
+}
+
+message WhoAmIRequest {}
+
+message WhoAmIResponse {
+  string tenant = 1;
+  // The workload that calls.
+  string agent = 2;
+  // The principal the agent acts for; the agent when the token names none.
+  string subject = 3;
+  string issuer = 4;
+  string token_id = 5;
+  google.protobuf.Timestamp expires_at = 6;
+  // Namespace patterns the token reaches, as "<block>/<name>".
+  repeated string namespaces = 7;
+  repeated string ops = 8;
+  // Where the token is confined to key prefixes, ordered by pattern. Empty when
+  // it is not confined. A namespace no pattern matches is not confined.
+  repeated KeyPrefixRule key_prefixes = 9;
+  // Whether the server keeps each tenant's data apart.
+  bool tenant_isolation = 10;
+  // Token restrictions this server enforces at present: "key_prefixes", and
+  // "strict_ops" while auth.strict_ops is on. A server ignores a claim it does
+  // not know, so an issuer checks this list before it relies on one.
+  repeated string features = 11;
+}
+
+message KeyPrefixRule {
+  // "*" when the token confines every namespace alike.
+  string namespace_pattern = 1;
+  repeated string prefixes = 2;
 }

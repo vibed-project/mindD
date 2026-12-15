@@ -23,7 +23,9 @@ import (
 
 // policyExempt lists the methods that may run without a policy decision.
 // Adding to it is a security decision: the value says why.
-var policyExempt = map[string]string{}
+var policyExempt = map[string]string{
+	"/mindd.admin.v1.Admin/WhoAmI": "returns only the caller's own verified claims",
+}
 
 // policyExemptPrefixes covers the gRPC infrastructure services, which also
 // skip authentication.
@@ -42,7 +44,7 @@ func TestEveryRegisteredMethodHasAPolicyMapping(t *testing.T) {
 		Artifact: artifact.NewRegistry(),
 		Lease:    lease.NewRegistry(),
 		Graph:    graph.NewRegistry(),
-		Admin:    admin.NewService(&config.Config{}, nil, "", ""),
+		Admin:    admin.NewService(&config.Config{}, verifier, nil, "", ""),
 	}
 
 	// A service is registered only when its dependency is set, so a new one that

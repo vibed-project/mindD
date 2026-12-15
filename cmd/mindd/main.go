@@ -204,7 +204,7 @@ func run() error {
 		log.Warn("register namespace.items gauge", slog.String("error", err.Error()))
 	}
 
-	adminSvc := admin.NewService(cfg, nsItemSources, version.Version, version.Commit)
+	adminSvc := admin.NewService(cfg, verifierHolder, nsItemSources, version.Version, version.Commit)
 
 	polEngine, err := buildPolicyEngine(cfg.Policy)
 	if err != nil {

@@ -7,8 +7,8 @@ from mindd.admin.v1 import admin_pb2 as mindd_dot_admin_dot_v1_dot_admin__pb2
 
 class AdminStub:
     """Admin exposes read-only server introspection: which namespaces exist, how
-    they are configured, and their live item counts. It is cross-namespace and
-    requires the admin.inspect op (no per-namespace scope is checked).
+    they are configured, and their live item counts; and what the caller's own
+    token allows. It is cross-namespace: no per-namespace scope is checked.
 
     Every RPC requires a capability token in the gRPC metadata key
     "x-mindd-capability" with value "Bearer <token>".
@@ -25,19 +25,33 @@ class AdminStub:
                 request_serializer=mindd_dot_admin_dot_v1_dot_admin__pb2.ListNamespacesRequest.SerializeToString,
                 response_deserializer=mindd_dot_admin_dot_v1_dot_admin__pb2.ListNamespacesResponse.FromString,
                 _registered_method=True)
+        self.WhoAmI = channel.unary_unary(
+                '/mindd.admin.v1.Admin/WhoAmI',
+                request_serializer=mindd_dot_admin_dot_v1_dot_admin__pb2.WhoAmIRequest.SerializeToString,
+                response_deserializer=mindd_dot_admin_dot_v1_dot_admin__pb2.WhoAmIResponse.FromString,
+                _registered_method=True)
 
 
 class AdminServicer:
     """Admin exposes read-only server introspection: which namespaces exist, how
-    they are configured, and their live item counts. It is cross-namespace and
-    requires the admin.inspect op (no per-namespace scope is checked).
+    they are configured, and their live item counts; and what the caller's own
+    token allows. It is cross-namespace: no per-namespace scope is checked.
 
     Every RPC requires a capability token in the gRPC metadata key
     "x-mindd-capability" with value "Bearer <token>".
     """
 
     def ListNamespaces(self, request, context):
-        """Missing associated documentation comment in .proto file."""
+        """ListNamespaces requires the admin.inspect op.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def WhoAmI(self, request, context):
+        """WhoAmI returns the verified claims of the token the call was made with.
+        Any valid token may call it: it needs no op and policy rules do not apply.
+        """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
@@ -50,6 +64,11 @@ def add_AdminServicer_to_server(servicer, server):
                     request_deserializer=mindd_dot_admin_dot_v1_dot_admin__pb2.ListNamespacesRequest.FromString,
                     response_serializer=mindd_dot_admin_dot_v1_dot_admin__pb2.ListNamespacesResponse.SerializeToString,
             ),
+            'WhoAmI': grpc.unary_unary_rpc_method_handler(
+                    servicer.WhoAmI,
+                    request_deserializer=mindd_dot_admin_dot_v1_dot_admin__pb2.WhoAmIRequest.FromString,
+                    response_serializer=mindd_dot_admin_dot_v1_dot_admin__pb2.WhoAmIResponse.SerializeToString,
+            ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
             'mindd.admin.v1.Admin', rpc_method_handlers)
@@ -60,8 +79,8 @@ def add_AdminServicer_to_server(servicer, server):
  # This class is part of an EXPERIMENTAL API.
 class Admin:
     """Admin exposes read-only server introspection: which namespaces exist, how
-    they are configured, and their live item counts. It is cross-namespace and
-    requires the admin.inspect op (no per-namespace scope is checked).
+    they are configured, and their live item counts; and what the caller's own
+    token allows. It is cross-namespace: no per-namespace scope is checked.
 
     Every RPC requires a capability token in the gRPC metadata key
     "x-mindd-capability" with value "Bearer <token>".
@@ -84,6 +103,33 @@ class Admin:
             '/mindd.admin.v1.Admin/ListNamespaces',
             mindd_dot_admin_dot_v1_dot_admin__pb2.ListNamespacesRequest.SerializeToString,
             mindd_dot_admin_dot_v1_dot_admin__pb2.ListNamespacesResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def WhoAmI(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/mindd.admin.v1.Admin/WhoAmI',
+            mindd_dot_admin_dot_v1_dot_admin__pb2.WhoAmIRequest.SerializeToString,
+            mindd_dot_admin_dot_v1_dot_admin__pb2.WhoAmIResponse.FromString,
             options,
             channel_credentials,
             insecure,

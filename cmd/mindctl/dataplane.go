@@ -65,6 +65,8 @@ func dispatchData(block string, args []string) (bool, int) {
 		return true, cmdGraph(args)
 	case "ns":
 		return true, cmdNS(args)
+	case "whoami":
+		return true, cmdWhoAmI(args)
 	}
 	return false, 0
 }
@@ -331,4 +333,45 @@ func parseKV(s string) map[string]string {
 		}
 	}
 	return out
+}
+
+// cmdWhoAmI prints what the server says the token allows.
+func cmdWhoAmI(args []string) int {
+	fs := flag.NewFlagSet("whoami", flag.ContinueOnError)
+	dial := connFlags(fs)
+	if err := parseArgs(fs, args); err != nil {
+		return 2
+	}
+	c, err := dial()
+	if err != nil {
+		return fail(err)
+	}
+	defer func() { _ = c.Close() }()
+	ctx, cancel := ctxWithTimeout()
+	defer cancel()
+	me, err := c.Admin().WhoAmI(ctx, &adminv1.WhoAmIRequest{})
+	if err != nil {
+		return fail(err)
+	}
+	row := func(name, value string) {
+		if value != "" {
+			fmt.Printf("%-18s %s\n", name, value)
+		}
+	}
+	row("tenant", me.GetTenant())
+	row("agent", me.GetAgent())
+	row("subject", me.GetSubject())
+	row("issuer", me.GetIssuer())
+	row("token id", me.GetTokenId())
+	if me.GetExpiresAt() != nil {
+		row("expires", me.GetExpiresAt().AsTime().Format(time.RFC3339))
+	}
+	row("namespaces", strings.Join(me.GetNamespaces(), ", "))
+	row("ops", strings.Join(me.GetOps(), ", "))
+	for _, r := range me.GetKeyPrefixes() {
+		row("key prefixes", r.GetNamespacePattern()+" = "+strings.Join(r.GetPrefixes(), ", "))
+	}
+	row("tenant isolation", fmt.Sprint(me.GetTenantIsolation()))
+	row("server enforces", strings.Join(me.GetFeatures(), ", "))
+	return 0
 }

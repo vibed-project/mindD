@@ -22,9 +22,10 @@ _runtime_version.ValidateProtobufRuntimeVersion(
 _sym_db = _symbol_database.Default()
 
 
+from google.protobuf import timestamp_pb2 as google_dot_protobuf_dot_timestamp__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x1amindd/admin/v1/admin.proto\x12\x0emindd.admin.v1\"\x17\n\x15ListNamespacesRequest\"\x8b\x01\n\x16ListNamespacesResponse\x12\x32\n\x06server\x18\x01 \x01(\x0b\x32\x1a.mindd.admin.v1.ServerInfoR\x06server\x12=\n\nnamespaces\x18\x02 \x03(\x0b\x32\x1d.mindd.admin.v1.NamespaceInfoR\nnamespaces\">\n\nServerInfo\x12\x18\n\x07version\x18\x01 \x01(\tR\x07version\x12\x16\n\x06\x63ommit\x18\x02 \x01(\tR\x06\x63ommit\"\xe1\x01\n\rNamespaceInfo\x12\x14\n\x05\x62lock\x18\x01 \x01(\tR\x05\x62lock\x12\x12\n\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n\x07\x62\x61\x63kend\x18\x03 \x01(\tR\x07\x62\x61\x63kend\x12\x16\n\x06\x64river\x18\x04 \x01(\tR\x06\x64river\x12\x1d\n\nitem_count\x18\x05 \x01(\x03R\titemCount\x12\x1b\n\thas_count\x18\x06 \x01(\x08R\x08hasCount\x12\x38\n\x08\x65mbedder\x18\x07 \x01(\x0b\x32\x1c.mindd.admin.v1.EmbedderInfoR\x08\x65mbedder\"`\n\x0c\x45mbedderInfo\x12\x1a\n\x08provider\x18\x01 \x01(\tR\x08provider\x12\x14\n\x05model\x18\x02 \x01(\tR\x05model\x12\x1e\n\ndimensions\x18\x03 \x01(\rR\ndimensions2h\n\x05\x41\x64min\x12_\n\x0eListNamespaces\x12%.mindd.admin.v1.ListNamespacesRequest\x1a&.mindd.admin.v1.ListNamespacesResponseB;Z9github.com/vibed-project/mindD/gen/mindd/admin/v1;adminv1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x1amindd/admin/v1/admin.proto\x12\x0emindd.admin.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x17\n\x15ListNamespacesRequest\"\x8b\x01\n\x16ListNamespacesResponse\x12\x32\n\x06server\x18\x01 \x01(\x0b\x32\x1a.mindd.admin.v1.ServerInfoR\x06server\x12=\n\nnamespaces\x18\x02 \x03(\x0b\x32\x1d.mindd.admin.v1.NamespaceInfoR\nnamespaces\">\n\nServerInfo\x12\x18\n\x07version\x18\x01 \x01(\tR\x07version\x12\x16\n\x06\x63ommit\x18\x02 \x01(\tR\x06\x63ommit\"\xe1\x01\n\rNamespaceInfo\x12\x14\n\x05\x62lock\x18\x01 \x01(\tR\x05\x62lock\x12\x12\n\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n\x07\x62\x61\x63kend\x18\x03 \x01(\tR\x07\x62\x61\x63kend\x12\x16\n\x06\x64river\x18\x04 \x01(\tR\x06\x64river\x12\x1d\n\nitem_count\x18\x05 \x01(\x03R\titemCount\x12\x1b\n\thas_count\x18\x06 \x01(\x08R\x08hasCount\x12\x38\n\x08\x65mbedder\x18\x07 \x01(\x0b\x32\x1c.mindd.admin.v1.EmbedderInfoR\x08\x65mbedder\"`\n\x0c\x45mbedderInfo\x12\x1a\n\x08provider\x18\x01 \x01(\tR\x08provider\x12\x14\n\x05model\x18\x02 \x01(\tR\x05model\x12\x1e\n\ndimensions\x18\x03 \x01(\rR\ndimensions\"\x0f\n\rWhoAmIRequest\"\x81\x03\n\x0eWhoAmIResponse\x12\x16\n\x06tenant\x18\x01 \x01(\tR\x06tenant\x12\x14\n\x05\x61gent\x18\x02 \x01(\tR\x05\x61gent\x12\x18\n\x07subject\x18\x03 \x01(\tR\x07subject\x12\x16\n\x06issuer\x18\x04 \x01(\tR\x06issuer\x12\x19\n\x08token_id\x18\x05 \x01(\tR\x07tokenId\x12\x39\n\nexpires_at\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\texpiresAt\x12\x1e\n\nnamespaces\x18\x07 \x03(\tR\nnamespaces\x12\x10\n\x03ops\x18\x08 \x03(\tR\x03ops\x12@\n\x0ckey_prefixes\x18\t \x03(\x0b\x32\x1d.mindd.admin.v1.KeyPrefixRuleR\x0bkeyPrefixes\x12)\n\x10tenant_isolation\x18\n \x01(\x08R\x0ftenantIsolation\x12\x1a\n\x08\x66\x65\x61tures\x18\x0b \x03(\tR\x08\x66\x65\x61tures\"X\n\rKeyPrefixRule\x12+\n\x11namespace_pattern\x18\x01 \x01(\tR\x10namespacePattern\x12\x1a\n\x08prefixes\x18\x02 \x03(\tR\x08prefixes2\xb1\x01\n\x05\x41\x64min\x12_\n\x0eListNamespaces\x12%.mindd.admin.v1.ListNamespacesRequest\x1a&.mindd.admin.v1.ListNamespacesResponse\x12G\n\x06WhoAmI\x12\x1d.mindd.admin.v1.WhoAmIRequest\x1a\x1e.mindd.admin.v1.WhoAmIResponseB;Z9github.com/vibed-project/mindD/gen/mindd/admin/v1;adminv1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -32,16 +33,22 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'mindd.admin.v1.admin_pb2', 
 if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'Z9github.com/vibed-project/mindD/gen/mindd/admin/v1;adminv1'
-  _globals['_LISTNAMESPACESREQUEST']._serialized_start=46
-  _globals['_LISTNAMESPACESREQUEST']._serialized_end=69
-  _globals['_LISTNAMESPACESRESPONSE']._serialized_start=72
-  _globals['_LISTNAMESPACESRESPONSE']._serialized_end=211
-  _globals['_SERVERINFO']._serialized_start=213
-  _globals['_SERVERINFO']._serialized_end=275
-  _globals['_NAMESPACEINFO']._serialized_start=278
-  _globals['_NAMESPACEINFO']._serialized_end=503
-  _globals['_EMBEDDERINFO']._serialized_start=505
-  _globals['_EMBEDDERINFO']._serialized_end=601
-  _globals['_ADMIN']._serialized_start=603
-  _globals['_ADMIN']._serialized_end=707
+  _globals['_LISTNAMESPACESREQUEST']._serialized_start=79
+  _globals['_LISTNAMESPACESREQUEST']._serialized_end=102
+  _globals['_LISTNAMESPACESRESPONSE']._serialized_start=105
+  _globals['_LISTNAMESPACESRESPONSE']._serialized_end=244
+  _globals['_SERVERINFO']._serialized_start=246
+  _globals['_SERVERINFO']._serialized_end=308
+  _globals['_NAMESPACEINFO']._serialized_start=311
+  _globals['_NAMESPACEINFO']._serialized_end=536
+  _globals['_EMBEDDERINFO']._serialized_start=538
+  _globals['_EMBEDDERINFO']._serialized_end=634
+  _globals['_WHOAMIREQUEST']._serialized_start=636
+  _globals['_WHOAMIREQUEST']._serialized_end=651
+  _globals['_WHOAMIRESPONSE']._serialized_start=654
+  _globals['_WHOAMIRESPONSE']._serialized_end=1039
+  _globals['_KEYPREFIXRULE']._serialized_start=1041
+  _globals['_KEYPREFIXRULE']._serialized_end=1129
+  _globals['_ADMIN']._serialized_start=1132
+  _globals['_ADMIN']._serialized_end=1309
 # @@protoc_insertion_point(module_scope)

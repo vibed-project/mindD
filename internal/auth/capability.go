@@ -69,7 +69,9 @@ type Capability struct {
 	Scope     Scope
 	IssuedAt  time.Time
 	ExpiresAt time.Time
-	Subject   string // typically the agent id
+	// Subject is the principal the agent acts for, such as an end user or a
+	// run. It is the agent id when the token has no sub claim.
+	Subject string
 	Issuer    string
 	TokenID   string
 }

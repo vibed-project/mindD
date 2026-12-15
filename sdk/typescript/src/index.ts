@@ -72,6 +72,7 @@ export type {
 } from "./gen/mindd/graph/v1/graph_pb.js";
 export type {
   ListNamespacesResponse,
+  WhoAmIResponse,
   NamespaceInfo,
   ServerInfo,
   EmbedderInfo,

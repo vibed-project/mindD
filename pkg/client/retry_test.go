@@ -21,6 +21,9 @@ import (
 // The retry list is written by hand because the client cannot import the
 // sidecar. This keeps it equal to what the server classes as a read, so that a
 // new RPC has to be placed on one side or the other.
+// unmappedReads are reads the server runs without a policy mapping.
+var unmappedReads = map[string]bool{"/mindd.admin.v1.Admin/WhoAmI": true}
+
 func TestRetryListMatchesServerReads(t *testing.T) {
 	listed := map[string]bool{}
 	for service, methods := range readMethods {
@@ -28,7 +31,7 @@ func TestRetryListMatchesServerReads(t *testing.T) {
 			full := "/" + service + "/" + m
 			listed[full] = true
 			write, mapped := interceptor.MethodWrites(full)
-			assert.Truef(t, mapped, "%s is retried but the server does not know it", full)
+			assert.Truef(t, mapped || unmappedReads[full], "%s is retried but the server does not know it", full)
 			assert.Falsef(t, write, "%s writes, so the client must not retry it", full)
 		}
 	}

@@ -9,6 +9,7 @@ package adminv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -319,11 +320,233 @@ func (x *EmbedderInfo) GetDimensions() uint32 {
 	return 0
 }
 
+type WhoAmIRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WhoAmIRequest) Reset() {
+	*x = WhoAmIRequest{}
+	mi := &file_mindd_admin_v1_admin_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WhoAmIRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WhoAmIRequest) ProtoMessage() {}
+
+func (x *WhoAmIRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_mindd_admin_v1_admin_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WhoAmIRequest.ProtoReflect.Descriptor instead.
+func (*WhoAmIRequest) Descriptor() ([]byte, []int) {
+	return file_mindd_admin_v1_admin_proto_rawDescGZIP(), []int{5}
+}
+
+type WhoAmIResponse struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Tenant string                 `protobuf:"bytes,1,opt,name=tenant,proto3" json:"tenant,omitempty"`
+	// The workload that calls.
+	Agent string `protobuf:"bytes,2,opt,name=agent,proto3" json:"agent,omitempty"`
+	// The principal the agent acts for; the agent when the token names none.
+	Subject   string                 `protobuf:"bytes,3,opt,name=subject,proto3" json:"subject,omitempty"`
+	Issuer    string                 `protobuf:"bytes,4,opt,name=issuer,proto3" json:"issuer,omitempty"`
+	TokenId   string                 `protobuf:"bytes,5,opt,name=token_id,json=tokenId,proto3" json:"token_id,omitempty"`
+	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// Namespace patterns the token reaches, as "<block>/<name>".
+	Namespaces []string `protobuf:"bytes,7,rep,name=namespaces,proto3" json:"namespaces,omitempty"`
+	Ops        []string `protobuf:"bytes,8,rep,name=ops,proto3" json:"ops,omitempty"`
+	// Where the token is confined to key prefixes, ordered by pattern. Empty when
+	// it is not confined. A namespace no pattern matches is not confined.
+	KeyPrefixes []*KeyPrefixRule `protobuf:"bytes,9,rep,name=key_prefixes,json=keyPrefixes,proto3" json:"key_prefixes,omitempty"`
+	// Whether the server keeps each tenant's data apart.
+	TenantIsolation bool `protobuf:"varint,10,opt,name=tenant_isolation,json=tenantIsolation,proto3" json:"tenant_isolation,omitempty"`
+	// Token restrictions this server enforces at present: "key_prefixes", and
+	// "strict_ops" while auth.strict_ops is on. A server ignores a claim it does
+	// not know, so an issuer checks this list before it relies on one.
+	Features      []string `protobuf:"bytes,11,rep,name=features,proto3" json:"features,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WhoAmIResponse) Reset() {
+	*x = WhoAmIResponse{}
+	mi := &file_mindd_admin_v1_admin_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WhoAmIResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WhoAmIResponse) ProtoMessage() {}
+
+func (x *WhoAmIResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_mindd_admin_v1_admin_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WhoAmIResponse.ProtoReflect.Descriptor instead.
+func (*WhoAmIResponse) Descriptor() ([]byte, []int) {
+	return file_mindd_admin_v1_admin_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *WhoAmIResponse) GetTenant() string {
+	if x != nil {
+		return x.Tenant
+	}
+	return ""
+}
+
+func (x *WhoAmIResponse) GetAgent() string {
+	if x != nil {
+		return x.Agent
+	}
+	return ""
+}
+
+func (x *WhoAmIResponse) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+func (x *WhoAmIResponse) GetIssuer() string {
+	if x != nil {
+		return x.Issuer
+	}
+	return ""
+}
+
+func (x *WhoAmIResponse) GetTokenId() string {
+	if x != nil {
+		return x.TokenId
+	}
+	return ""
+}
+
+func (x *WhoAmIResponse) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+func (x *WhoAmIResponse) GetNamespaces() []string {
+	if x != nil {
+		return x.Namespaces
+	}
+	return nil
+}
+
+func (x *WhoAmIResponse) GetOps() []string {
+	if x != nil {
+		return x.Ops
+	}
+	return nil
+}
+
+func (x *WhoAmIResponse) GetKeyPrefixes() []*KeyPrefixRule {
+	if x != nil {
+		return x.KeyPrefixes
+	}
+	return nil
+}
+
+func (x *WhoAmIResponse) GetTenantIsolation() bool {
+	if x != nil {
+		return x.TenantIsolation
+	}
+	return false
+}
+
+func (x *WhoAmIResponse) GetFeatures() []string {
+	if x != nil {
+		return x.Features
+	}
+	return nil
+}
+
+type KeyPrefixRule struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// "*" when the token confines every namespace alike.
+	NamespacePattern string   `protobuf:"bytes,1,opt,name=namespace_pattern,json=namespacePattern,proto3" json:"namespace_pattern,omitempty"`
+	Prefixes         []string `protobuf:"bytes,2,rep,name=prefixes,proto3" json:"prefixes,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *KeyPrefixRule) Reset() {
+	*x = KeyPrefixRule{}
+	mi := &file_mindd_admin_v1_admin_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *KeyPrefixRule) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*KeyPrefixRule) ProtoMessage() {}
+
+func (x *KeyPrefixRule) ProtoReflect() protoreflect.Message {
+	mi := &file_mindd_admin_v1_admin_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use KeyPrefixRule.ProtoReflect.Descriptor instead.
+func (*KeyPrefixRule) Descriptor() ([]byte, []int) {
+	return file_mindd_admin_v1_admin_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *KeyPrefixRule) GetNamespacePattern() string {
+	if x != nil {
+		return x.NamespacePattern
+	}
+	return ""
+}
+
+func (x *KeyPrefixRule) GetPrefixes() []string {
+	if x != nil {
+		return x.Prefixes
+	}
+	return nil
+}
+
 var File_mindd_admin_v1_admin_proto protoreflect.FileDescriptor
 
 const file_mindd_admin_v1_admin_proto_rawDesc = "" +
 	"\n" +
-	"\x1amindd/admin/v1/admin.proto\x12\x0emindd.admin.v1\"\x17\n" +
+	"\x1amindd/admin/v1/admin.proto\x12\x0emindd.admin.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x17\n" +
 	"\x15ListNamespacesRequest\"\x8b\x01\n" +
 	"\x16ListNamespacesResponse\x122\n" +
 	"\x06server\x18\x01 \x01(\v2\x1a.mindd.admin.v1.ServerInfoR\x06server\x12=\n" +
@@ -348,9 +571,30 @@ const file_mindd_admin_v1_admin_proto_rawDesc = "" +
 	"\x05model\x18\x02 \x01(\tR\x05model\x12\x1e\n" +
 	"\n" +
 	"dimensions\x18\x03 \x01(\rR\n" +
-	"dimensions2h\n" +
+	"dimensions\"\x0f\n" +
+	"\rWhoAmIRequest\"\x81\x03\n" +
+	"\x0eWhoAmIResponse\x12\x16\n" +
+	"\x06tenant\x18\x01 \x01(\tR\x06tenant\x12\x14\n" +
+	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x18\n" +
+	"\asubject\x18\x03 \x01(\tR\asubject\x12\x16\n" +
+	"\x06issuer\x18\x04 \x01(\tR\x06issuer\x12\x19\n" +
+	"\btoken_id\x18\x05 \x01(\tR\atokenId\x129\n" +
+	"\n" +
+	"expires_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12\x1e\n" +
+	"\n" +
+	"namespaces\x18\a \x03(\tR\n" +
+	"namespaces\x12\x10\n" +
+	"\x03ops\x18\b \x03(\tR\x03ops\x12@\n" +
+	"\fkey_prefixes\x18\t \x03(\v2\x1d.mindd.admin.v1.KeyPrefixRuleR\vkeyPrefixes\x12)\n" +
+	"\x10tenant_isolation\x18\n" +
+	" \x01(\bR\x0ftenantIsolation\x12\x1a\n" +
+	"\bfeatures\x18\v \x03(\tR\bfeatures\"X\n" +
+	"\rKeyPrefixRule\x12+\n" +
+	"\x11namespace_pattern\x18\x01 \x01(\tR\x10namespacePattern\x12\x1a\n" +
+	"\bprefixes\x18\x02 \x03(\tR\bprefixes2\xb1\x01\n" +
 	"\x05Admin\x12_\n" +
-	"\x0eListNamespaces\x12%.mindd.admin.v1.ListNamespacesRequest\x1a&.mindd.admin.v1.ListNamespacesResponseB\xb5\x01\n" +
+	"\x0eListNamespaces\x12%.mindd.admin.v1.ListNamespacesRequest\x1a&.mindd.admin.v1.ListNamespacesResponse\x12G\n" +
+	"\x06WhoAmI\x12\x1d.mindd.admin.v1.WhoAmIRequest\x1a\x1e.mindd.admin.v1.WhoAmIResponseB\xb5\x01\n" +
 	"\x12com.mindd.admin.v1B\n" +
 	"AdminProtoP\x01Z9github.com/vibed-project/mindD/gen/mindd/admin/v1;adminv1\xa2\x02\x03MAX\xaa\x02\x0eMindd.Admin.V1\xca\x02\x0eMindd\\Admin\\V1\xe2\x02\x1aMindd\\Admin\\V1\\GPBMetadata\xea\x02\x10Mindd::Admin::V1b\x06proto3"
 
@@ -366,25 +610,33 @@ func file_mindd_admin_v1_admin_proto_rawDescGZIP() []byte {
 	return file_mindd_admin_v1_admin_proto_rawDescData
 }
 
-var file_mindd_admin_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_mindd_admin_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_mindd_admin_v1_admin_proto_goTypes = []any{
 	(*ListNamespacesRequest)(nil),  // 0: mindd.admin.v1.ListNamespacesRequest
 	(*ListNamespacesResponse)(nil), // 1: mindd.admin.v1.ListNamespacesResponse
 	(*ServerInfo)(nil),             // 2: mindd.admin.v1.ServerInfo
 	(*NamespaceInfo)(nil),          // 3: mindd.admin.v1.NamespaceInfo
 	(*EmbedderInfo)(nil),           // 4: mindd.admin.v1.EmbedderInfo
+	(*WhoAmIRequest)(nil),          // 5: mindd.admin.v1.WhoAmIRequest
+	(*WhoAmIResponse)(nil),         // 6: mindd.admin.v1.WhoAmIResponse
+	(*KeyPrefixRule)(nil),          // 7: mindd.admin.v1.KeyPrefixRule
+	(*timestamppb.Timestamp)(nil),  // 8: google.protobuf.Timestamp
 }
 var file_mindd_admin_v1_admin_proto_depIdxs = []int32{
 	2, // 0: mindd.admin.v1.ListNamespacesResponse.server:type_name -> mindd.admin.v1.ServerInfo
 	3, // 1: mindd.admin.v1.ListNamespacesResponse.namespaces:type_name -> mindd.admin.v1.NamespaceInfo
 	4, // 2: mindd.admin.v1.NamespaceInfo.embedder:type_name -> mindd.admin.v1.EmbedderInfo
-	0, // 3: mindd.admin.v1.Admin.ListNamespaces:input_type -> mindd.admin.v1.ListNamespacesRequest
-	1, // 4: mindd.admin.v1.Admin.ListNamespaces:output_type -> mindd.admin.v1.ListNamespacesResponse
-	4, // [4:5] is the sub-list for method output_type
-	3, // [3:4] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	8, // 3: mindd.admin.v1.WhoAmIResponse.expires_at:type_name -> google.protobuf.Timestamp
+	7, // 4: mindd.admin.v1.WhoAmIResponse.key_prefixes:type_name -> mindd.admin.v1.KeyPrefixRule
+	0, // 5: mindd.admin.v1.Admin.ListNamespaces:input_type -> mindd.admin.v1.ListNamespacesRequest
+	5, // 6: mindd.admin.v1.Admin.WhoAmI:input_type -> mindd.admin.v1.WhoAmIRequest
+	1, // 7: mindd.admin.v1.Admin.ListNamespaces:output_type -> mindd.admin.v1.ListNamespacesResponse
+	6, // 8: mindd.admin.v1.Admin.WhoAmI:output_type -> mindd.admin.v1.WhoAmIResponse
+	7, // [7:9] is the sub-list for method output_type
+	5, // [5:7] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_mindd_admin_v1_admin_proto_init() }
@@ -398,7 +650,7 @@ func file_mindd_admin_v1_admin_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_mindd_admin_v1_admin_proto_rawDesc), len(file_mindd_admin_v1_admin_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
