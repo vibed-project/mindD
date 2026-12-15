@@ -45,12 +45,15 @@ type Deps struct {
 	Verifier      auth.TokenVerifier
 	Policy        policy.Engine
 	MeterProvider metric.MeterProvider
-	KV            *kv.Registry
-	Episodic      *episodic.Registry
-	Semantic      *semantic.Registry
-	Artifact      *artifact.Registry
-	Lease         *lease.Registry
-	Graph         *graph.Registry
+	// TenantLabel adds the caller's tenant to the mindd.op.duration metric
+	// (config observability.metrics.tenant_label).
+	TenantLabel bool
+	KV          *kv.Registry
+	Episodic    *episodic.Registry
+	Semantic    *semantic.Registry
+	Artifact    *artifact.Registry
+	Lease       *lease.Registry
+	Graph       *graph.Registry
 	// Admin is the optional cross-namespace introspection service. When nil the
 	// Admin RPC is not served.
 	Admin *admin.Service
@@ -85,13 +88,13 @@ func New(cfg config.ServerConfig, deps Deps) (*Server, error) {
 	// Interceptor chain order: recovery → observability → auth → policy → service.
 	unaryChain := []grpc.UnaryServerInterceptor{
 		interceptor.RecoveryUnary(deps.Logger),
-		interceptor.ObservabilityUnary(deps.Logger, deps.MeterProvider),
+		interceptor.ObservabilityUnary(deps.Logger, deps.MeterProvider, interceptor.WithTenantLabel(deps.TenantLabel)),
 		interceptor.AuthUnary(deps.Verifier),
 		interceptor.PolicyUnary(deps.Policy),
 	}
 	streamChain := []grpc.StreamServerInterceptor{
 		interceptor.RecoveryStream(deps.Logger),
-		interceptor.ObservabilityStream(deps.Logger, deps.MeterProvider),
+		interceptor.ObservabilityStream(deps.Logger, deps.MeterProvider, interceptor.WithTenantLabel(deps.TenantLabel)),
 		interceptor.AuthStream(deps.Verifier),
 		interceptor.PolicyStream(deps.Policy),
 	}

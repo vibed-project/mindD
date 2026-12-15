@@ -172,6 +172,9 @@ type MetricsConfig struct {
 	Exporter   string           `koanf:"exporter"` // "prometheus" | "otlp" | "none"
 	Prometheus PrometheusConfig `koanf:"prometheus"`
 	OTLP       OTLPConfig       `koanf:"otlp"` // only when exporter=otlp
+	// TenantLabel adds a tenant label to mindd.op.duration. Off by default: it
+	// multiplies the number of series by the number of tenants.
+	TenantLabel bool `koanf:"tenant_label"`
 }
 
 type PrometheusConfig struct {
