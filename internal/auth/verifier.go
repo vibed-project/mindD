@@ -14,25 +14,42 @@ type TokenVerifier interface {
 	Verify(ctx context.Context, token string) (*Capability, error)
 }
 
-// NewVerifier builds the verifier configured in cfg. With cfg.StrictOps it
-// also rejects tokens that grant a bare verb (see StrictOps).
+// keyedVerifier is a verifier of one token format, bound to one issuer.
+type keyedVerifier interface {
+	TokenVerifier
+	// keyIDs identifies its keys, for comparison only.
+	keyIDs() []string
+}
+
+// NewVerifier builds the verifier configured in cfg: the built-in issuer's,
+// and those in cfg.Issuers. With cfg.StrictOps it also rejects tokens that
+// grant a bare verb (see StrictOps).
 func NewVerifier(cfg config.AuthConfig) (TokenVerifier, error) {
 	var (
-		v   TokenVerifier
-		err error
+		builtin keyedVerifier
+		err     error
 	)
 	switch cfg.Verifier {
 	case "paseto":
-		v, err = NewPASETOVerifier(cfg.PASETO)
+		builtin, err = newPASETOVerifier(tokenIssuer, cfg.PASETO)
 	case "jwt":
-		v, err = NewJWTVerifier(cfg.JWT)
+		builtin, err = newJWTVerifier(tokenIssuer, cfg.JWT)
 	default:
 		return nil, fmt.Errorf("unknown verifier %q", cfg.Verifier)
 	}
-	if err != nil || !cfg.StrictOps {
-		return v, err
+	if err != nil {
+		return nil, err
 	}
-	return StrictOps(v), nil
+	var v TokenVerifier = builtin
+	if len(cfg.Issuers) > 0 {
+		if v, err = newIssuersVerifier(builtin, cfg.Issuers); err != nil {
+			return nil, err
+		}
+	}
+	if cfg.StrictOps {
+		v = StrictOps(v)
+	}
+	return v, nil
 }
 
 // StrictOps wraps v so that a token granting a bare verb ("get" rather than
@@ -65,7 +82,7 @@ func Features(v TokenVerifier) []string {
 // mints.
 type IssueOption func(*issueOptions)
 
-type issueOptions struct{ subject string }
+type issueOptions struct{ subject, issuer string }
 
 // WithSubject names the principal the agent acts for (claim sub). Without it,
 // or with "", the subject is the agent.
@@ -73,13 +90,22 @@ func WithSubject(subject string) IssueOption {
 	return func(o *issueOptions) { o.subject = subject }
 }
 
-// issueSubject is the sub claim for a token minted for agent with opts.
-func issueSubject(agent string, opts []IssueOption) string {
+// WithIssuer mints for an issuer configured in auth.issuers (claim iss), whose
+// key must then sign the token. Without it, or with "", the token is the
+// built-in issuer's.
+func WithIssuer(issuer string) IssueOption {
+	return func(o *issueOptions) { o.issuer = issuer }
+}
+
+func newIssueOptions(opts []IssueOption) issueOptions {
 	var o issueOptions
 	for _, opt := range opts {
 		opt(&o)
 	}
-	return subjectOr(o.subject, agent)
+	if o.issuer == "" {
+		o.issuer = tokenIssuer
+	}
+	return o
 }
 
 // subjectOr is the subject of a token: its sub claim, or its agent without one.

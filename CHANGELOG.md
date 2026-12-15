@@ -11,6 +11,12 @@ minor versions.
 
 ### Added
 
+- `auth.issuers` lets systems other than `mindctl` mint tokens with their own
+  key, PASETO or JWT. A token is accepted only under the name its key is
+  configured for, for the tenants that issuer may assert (`tenants`) and up to
+  its `max_ttl`. Reloaded on SIGHUP. `mindctl token issue --issuer` mints as a
+  configured issuer. See
+  [Token issuers](website/docs/concepts/capabilities.md#token-issuers).
 - `Admin/WhoAmI` returns what the caller's own token allows (tenant, agent,
   subject, issuer, expiry, namespaces, ops, key prefixes), whether the server
   isolates tenants, and which token restrictions it enforces, so that an issuer

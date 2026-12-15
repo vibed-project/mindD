@@ -108,6 +108,7 @@ func cmdTokenIssue(args []string) int {
 		subject      = fs.String("subject", "", "principal the agent acts for, e.g. user:alice or run:42 (default: the agent)")
 		nsList       = fs.String("ns", "", "comma-separated namespace patterns, e.g. 'kv/scratchpad,kv/tool-*' (required)")
 		opsList      = fs.String("ops", "kv.get,kv.put,kv.delete,kv.scan", "comma-separated allowed ops: <block>.<verb>, <block>.* or *")
+		issuer       = fs.String("issuer", "", "issuer name, when signing with the key of one configured in auth.issuers (default: the built-in issuer)")
 		ttl          = fs.Duration("ttl", time.Hour, "lifetime")
 		tokenID      = fs.String("jti", "", "optional token id")
 		keyPrefix    repeated
@@ -139,6 +140,7 @@ func cmdTokenIssue(args []string) int {
 			"prefer <block>.<verb> (kv.get) or <block>.* (kv.*). A server with auth.strict_ops rejects this token.\n",
 			strings.Join(bare, ", "))
 	}
+	opts := []auth.IssueOption{auth.WithSubject(*subject), auth.WithIssuer(*issuer)}
 	var tok string
 	switch *format {
 	case "paseto":
@@ -146,13 +148,13 @@ func cmdTokenIssue(args []string) int {
 			fmt.Fprintln(os.Stderr, "--secret-key-hex required (or set $MINDD_PASETO_SECRET_HEX)")
 			return 2
 		}
-		tok, err = auth.IssuePASETO(*secretHex, scope, *ttl, *tokenID, auth.WithSubject(*subject))
+		tok, err = auth.IssuePASETO(*secretHex, scope, *ttl, *tokenID, opts...)
 	case "jwt":
 		if *jwtSecret == "" {
 			fmt.Fprintln(os.Stderr, "--jwt-secret required (or set $MINDD_JWT_SECRET)")
 			return 2
 		}
-		tok, err = auth.IssueJWT([]byte(*jwtSecret), scope, *ttl, *tokenID, auth.WithSubject(*subject))
+		tok, err = auth.IssueJWT([]byte(*jwtSecret), scope, *ttl, *tokenID, opts...)
 	default:
 		fmt.Fprintln(os.Stderr, "unknown --format", *format)
 		return 2

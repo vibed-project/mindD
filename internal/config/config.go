@@ -191,6 +191,54 @@ type AuthConfig struct {
 	StrictOps bool         `koanf:"strict_ops"`
 	PASETO    PASETOConfig `koanf:"paseto"`
 	JWT       JWTConfig    `koanf:"jwt"`
+	// Issuers are trusted to mint tokens beside the built-in issuer, whose
+	// keys are PASETO or JWT above.
+	Issuers []IssuerConfig `koanf:"issuers"`
+}
+
+// BuiltinIssuer is the iss claim of tokens signed with the keys under
+// auth.paseto or auth.jwt.
+const BuiltinIssuer = "mindd"
+
+// IssuerConfig is one additional token issuer: its keys, and the limits on
+// what a token signed with them may claim.
+type IssuerConfig struct {
+	// Name is the iss claim its tokens must carry.
+	Name string `koanf:"name"`
+	// Exactly one of PASETO and JWT holds its verification keys. The format
+	// need not be the one auth.verifier names.
+	PASETO *PASETOConfig `koanf:"paseto"`
+	JWT    *JWTConfig    `koanf:"jwt"`
+	// Tenants lists the tenants its tokens may claim: exact names, a prefix
+	// with a trailing "*", or "*" for any. Required.
+	Tenants []string `koanf:"tenants"`
+	// MaxTTL bounds the lifetime of its tokens (exp - iat). Required.
+	MaxTTL time.Duration `koanf:"max_ttl"`
+}
+
+func (i IssuerConfig) validate() error {
+	switch {
+	case i.Name == "":
+		return fmt.Errorf("name required")
+	case i.Name == BuiltinIssuer:
+		return fmt.Errorf("the name is reserved for the keys under auth.paseto and auth.jwt")
+	case (i.PASETO == nil) == (i.JWT == nil):
+		return fmt.Errorf("exactly one of paseto and jwt required")
+	case i.PASETO != nil && len(i.PASETO.AllKeys()) == 0:
+		return fmt.Errorf("paseto: public_key_hex or public_key_hexes required")
+	case i.JWT != nil && i.JWT.Alg == "":
+		return fmt.Errorf("jwt.alg required")
+	case len(i.Tenants) == 0:
+		return fmt.Errorf(`tenants required: the tenants it may assert ("*" for any)`)
+	case i.MaxTTL <= 0:
+		return fmt.Errorf("max_ttl required: the longest token lifetime, e.g. 1h")
+	}
+	for _, t := range i.Tenants {
+		if t == "" || strings.Contains(strings.TrimSuffix(t, "*"), "*") {
+			return fmt.Errorf(`tenants: %q must be a name, a prefix with a trailing "*", or "*"`, t)
+		}
+	}
+	return nil
 }
 
 type PASETOConfig struct {
@@ -354,6 +402,16 @@ func (c *Config) Validate() error {
 		}
 	default:
 		return fmt.Errorf("unknown auth.verifier %q (expected paseto|jwt)", c.Auth.Verifier)
+	}
+	issuers := make(map[string]bool, len(c.Auth.Issuers))
+	for i, iss := range c.Auth.Issuers {
+		if err := iss.validate(); err != nil {
+			return fmt.Errorf("auth.issuers[%d] %q: %w", i, iss.Name, err)
+		}
+		if issuers[iss.Name] {
+			return fmt.Errorf("auth.issuers: duplicate name %q", iss.Name)
+		}
+		issuers[iss.Name] = true
 	}
 
 	backendByName := make(map[string]BackendConfig, len(c.Backends))

@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"crypto/rsa"
+	"crypto/sha256"
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
@@ -17,13 +18,23 @@ import (
 )
 
 type jwtVerifier struct {
+	issuer string
 	alg    string
 	secret []byte
 	pubs   []*rsa.PublicKey
 }
 
+// NewJWTVerifier accepts tokens of the built-in issuer.
 func NewJWTVerifier(cfg config.JWTConfig) (TokenVerifier, error) {
-	v := &jwtVerifier{alg: cfg.Alg}
+	v, err := newJWTVerifier(tokenIssuer, cfg)
+	if err != nil {
+		return nil, err
+	}
+	return v, nil
+}
+
+func newJWTVerifier(issuer string, cfg config.JWTConfig) (*jwtVerifier, error) {
+	v := &jwtVerifier{issuer: issuer, alg: cfg.Alg}
 	switch cfg.Alg {
 	case "HS256":
 		if cfg.SecretEnv == "" {
@@ -64,6 +75,19 @@ func NewJWTVerifier(cfg config.JWTConfig) (TokenVerifier, error) {
 	return v, nil
 }
 
+// keyIDs names the keys by a digest, so that an HS256 secret cannot leak
+// through them.
+func (v *jwtVerifier) keyIDs() []string {
+	if v.alg == "HS256" {
+		return []string{fmt.Sprintf("hs256:%x", sha256.Sum256(v.secret))}
+	}
+	ids := make([]string, len(v.pubs))
+	for i, pub := range v.pubs {
+		ids[i] = fmt.Sprintf("rs256:%x", sha256.Sum256(x509.MarshalPKCS1PublicKey(pub)))
+	}
+	return ids
+}
+
 func loadPEM(spec string) ([]byte, error) {
 	if strings.HasPrefix(spec, "-----BEGIN") {
 		return []byte(spec), nil
@@ -85,7 +109,7 @@ type jwtClaims struct {
 func (v *jwtVerifier) Verify(_ context.Context, token string) (*Capability, error) {
 	parser := jwt.NewParser(
 		jwt.WithValidMethods([]string{v.alg}),
-		jwt.WithIssuer(tokenIssuer),
+		jwt.WithIssuer(v.issuer),
 		jwt.WithExpirationRequired(),
 	)
 
@@ -167,14 +191,15 @@ func IssueJWT(secret []byte, scope Scope, ttl time.Duration, tokenID string, opt
 		return "", fmt.Errorf("jwt: tenant required")
 	}
 	now := time.Now().UTC()
+	o := newIssueOptions(opts)
 	claims := &jwtClaims{
 		Tenant:     scope.Tenant,
 		Agent:      scope.Agent,
 		Namespaces: scope.NamespacePattern,
 		Ops:        scope.AllowedOps,
 		RegisteredClaims: jwt.RegisteredClaims{
-			Issuer:    tokenIssuer,
-			Subject:   issueSubject(scope.Agent, opts),
+			Issuer:    o.issuer,
+			Subject:   subjectOr(o.subject, scope.Agent),
 			ID:        tokenID,
 			IssuedAt:  jwt.NewNumericDate(now),
 			NotBefore: jwt.NewNumericDate(now),

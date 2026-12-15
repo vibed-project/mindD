@@ -172,9 +172,14 @@ auth:
     public_pems:                        # RS256 rotation
       - /etc/.../jwt-new.pem
       - /etc/.../jwt-old.pem
+  issuers:                        # further trusted issuers; default none
+    - name: hived-keeper          # the iss claim its tokens carry
+      paseto: { public_key_hexes: ["<keeper-public-key>"] }   # or jwt: {...}
+      tenants: ["colony-*"]       # tenants it may assert
+      max_ttl: 1h                 # longest token lifetime
 ```
 
-Only one verifier is active at a time. `verifier: paseto` requires at least one
+Only one verifier is active at a time for the built-in issuer. `verifier: paseto` requires at least one
 PASETO public key; `verifier: jwt` requires `alg`, and an unrecognised `alg`
 fails later, when the verifier is built. `public_key_hexes` is consulted first,
 then `public_key_hex` if not already present; `public_pem`/`public_pems` are
@@ -184,6 +189,11 @@ mindD only verifies, so it never needs a private key. `auth.paseto` has a
 `private_key_hex` field in the struct that nothing reads; `mindctl token issue`
 takes the signing key from `--secret-key-hex` or `$MINDD_PASETO_SECRET_HEX`
 instead. Do not put a private key in this file.
+
+Each entry in `issuers` needs a `name` (unique, not `mindd`), exactly one of
+`paseto` and `jwt` with the same fields as above, `tenants` and `max_ttl`. None
+has a default. Two issuers cannot share a key. See
+[Token issuers](../concepts/capabilities.md#token-issuers).
 
 :::danger Do not use the example key
 `configs/example.yaml`, `configs/compose.yaml` and the quickstart all set
@@ -387,7 +397,7 @@ differ, so one can be encrypted while another stays plaintext. See
 
 | Section | Hot-reloadable? |
 |---|---|
-| `auth.verifier`, keys and `strict_ops` | yes |
+| `auth.verifier`, keys, `issuers` and `strict_ops` | yes |
 | `policy.*` | yes |
 | `observability.logging.level` | yes |
 | `server.*`, `observability.tracing`/`metrics`, `backends`, `namespaces`, `encryption`, `tenant_isolation` | restart required |
