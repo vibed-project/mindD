@@ -12,7 +12,8 @@ import (
 )
 
 // methodToOp resolves a fully-qualified gRPC method name to a building-block op
-// for policy hooks. Methods not listed here bypass policy.
+// for policy hooks. Methods not listed here bypass policy; a test in
+// internal/server names the ones that may (Admin/WhoAmI).
 var methodToOp = map[string]struct {
 	op    auth.Op
 	block string

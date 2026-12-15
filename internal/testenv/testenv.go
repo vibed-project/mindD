@@ -13,6 +13,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/vibed-project/mindD/internal/admin"
 	"github.com/vibed-project/mindD/internal/artifact"
 	artifactmem "github.com/vibed-project/mindD/internal/artifact/drivers/memory"
 	"github.com/vibed-project/mindD/internal/auth"
@@ -91,6 +92,7 @@ func New(t *testing.T) *Env {
 	srv, err := server.New(config.ServerConfig{ShutdownTimeout: 2 * time.Second}, server.Deps{
 		Logger: logs.Logger, Verifier: verifier,
 		KV: kvReg, Episodic: epReg, Semantic: semReg, Artifact: artReg, Lease: leaseReg, Graph: graphReg,
+		Admin: admin.NewService(&config.Config{}, verifier, nil, "test", "none"),
 	})
 	require.NoError(t, err)
 	lis, err := net.Listen("tcp", "127.0.0.1:0")

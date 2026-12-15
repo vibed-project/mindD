@@ -3,9 +3,10 @@ package client
 import "encoding/json"
 
 // readMethods lists, by service, the RPCs that are safe to send again. A test
-// holds this list equal to the methods the server classes as reads.
+// holds this list equal to the methods the server classes as reads, plus the
+// reads that are exempt from policy.
 var readMethods = map[string][]string{
-	"mindd.admin.v1.Admin":       {"ListNamespaces"},
+	"mindd.admin.v1.Admin":       {"ListNamespaces", "WhoAmI"},
 	"mindd.artifact.v1.Artifact": {"Get", "Stat", "List"},
 	"mindd.episodic.v1.Episodic": {"Range", "Tail"},
 	"mindd.graph.v1.Graph":       {"GetNode", "Neighbors", "Traverse", "ListDerived"},

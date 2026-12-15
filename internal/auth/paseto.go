@@ -74,6 +74,7 @@ func tokenToCapability(tok *paseto.Token) (*Capability, error) {
 		return nil, authErr("paseto: missing tenant claim: %v", err)
 	}
 	_ = tok.Get("agent", &agent)
+	c.Subject = subjectOr(c.Subject, agent)
 
 	var ns, ops []string
 	if err := tok.Get("namespaces", &ns); err != nil {
@@ -107,7 +108,7 @@ func tokenToCapability(tok *paseto.Token) (*Capability, error) {
 
 // IssuePASETO mints a PASETO v4.public token signed by secretKeyHex carrying
 // the given scope. Used by the dev issuer and tests.
-func IssuePASETO(secretKeyHex string, scope Scope, ttl time.Duration, tokenID string) (string, error) {
+func IssuePASETO(secretKeyHex string, scope Scope, ttl time.Duration, tokenID string, opts ...IssueOption) (string, error) {
 	if secretKeyHex == "" {
 		return "", fmt.Errorf("paseto: private_key_hex required")
 	}
@@ -125,8 +126,8 @@ func IssuePASETO(secretKeyHex string, scope Scope, ttl time.Duration, tokenID st
 	tok.SetIssuedAt(now)
 	tok.SetNotBefore(now)
 	tok.SetExpiration(now.Add(ttl))
-	if scope.Agent != "" {
-		tok.SetSubject(scope.Agent)
+	if sub := issueSubject(scope.Agent, opts); sub != "" {
+		tok.SetSubject(sub)
 	}
 	if tokenID != "" {
 		tok.SetJti(tokenID)

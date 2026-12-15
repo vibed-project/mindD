@@ -587,7 +587,7 @@ class _Graph:
 
 
 class _Admin:
-    """Cross-namespace server introspection. Requires the ``admin.inspect`` op."""
+    """Cross-namespace server introspection, and the caller's own token."""
 
     def __init__(self, channel: grpc.Channel):
         self._stub = admin_pb2_grpc.AdminStub(channel)
@@ -595,9 +595,17 @@ class _Admin:
     def list_namespaces(self) -> admin_pb2.ListNamespacesResponse:
         """List every configured namespace with its block, backend, driver, live
         item count (when the driver reports one cheaply — see ``has_count``), and
-        embedder (semantic only), plus the server version/commit.
+        embedder (semantic only), plus the server version/commit. Requires the
+        ``admin.inspect`` op.
         """
         return self._stub.ListNamespaces(admin_pb2.ListNamespacesRequest())
+
+    def who_am_i(self) -> admin_pb2.WhoAmIResponse:
+        """Return what this client's token allows: tenant, agent, subject,
+        expiry, namespaces, ops and key prefixes, plus the token restrictions
+        the server enforces (``features``). Needs a valid token but no op.
+        """
+        return self._stub.WhoAmI(admin_pb2.WhoAmIRequest())
 
 
 # ---------------------------------------------------------------------------

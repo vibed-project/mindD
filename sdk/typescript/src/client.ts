@@ -72,7 +72,7 @@ import type {
   Subgraph,
 } from "./gen/mindd/graph/v1/graph_pb.js";
 import { Admin } from "./gen/mindd/admin/v1/admin_pb.js";
-import type { ListNamespacesResponse } from "./gen/mindd/admin/v1/admin_pb.js";
+import type { ListNamespacesResponse, WhoAmIResponse } from "./gen/mindd/admin/v1/admin_pb.js";
 
 /** A caller-supplied record for `semantic.upsert`. */
 export type SemanticRecordInput = MessageInitShape<typeof RecordSchema>;
@@ -750,6 +750,15 @@ class AdminClient {
    */
   listNamespaces(): Promise<ListNamespacesResponse> {
     return this.stub.listNamespaces({});
+  }
+
+  /**
+   * Return what this client's token allows: tenant, agent, subject, expiry,
+   * namespaces, ops and key prefixes, plus the token restrictions the server
+   * enforces (`features`). Needs a valid token but no op.
+   */
+  whoAmI(): Promise<WhoAmIResponse> {
+    return this.stub.whoAmI({});
   }
 }
 

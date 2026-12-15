@@ -4,13 +4,15 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file mindd/admin/v1/admin.proto.
  */
 export const file_mindd_admin_v1_admin: GenFile = /*@__PURE__*/
-  fileDesc("ChptaW5kZC9hZG1pbi92MS9hZG1pbi5wcm90bxIObWluZGQuYWRtaW4udjEiFwoVTGlzdE5hbWVzcGFjZXNSZXF1ZXN0IncKFkxpc3ROYW1lc3BhY2VzUmVzcG9uc2USKgoGc2VydmVyGAEgASgLMhoubWluZGQuYWRtaW4udjEuU2VydmVySW5mbxIxCgpuYW1lc3BhY2VzGAIgAygLMh0ubWluZGQuYWRtaW4udjEuTmFtZXNwYWNlSW5mbyItCgpTZXJ2ZXJJbmZvEg8KB3ZlcnNpb24YASABKAkSDgoGY29tbWl0GAIgASgJIqQBCg1OYW1lc3BhY2VJbmZvEg0KBWJsb2NrGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHYmFja2VuZBgDIAEoCRIOCgZkcml2ZXIYBCABKAkSEgoKaXRlbV9jb3VudBgFIAEoAxIRCgloYXNfY291bnQYBiABKAgSLgoIZW1iZWRkZXIYByABKAsyHC5taW5kZC5hZG1pbi52MS5FbWJlZGRlckluZm8iQwoMRW1iZWRkZXJJbmZvEhAKCHByb3ZpZGVyGAEgASgJEg0KBW1vZGVsGAIgASgJEhIKCmRpbWVuc2lvbnMYAyABKA0yaAoFQWRtaW4SXwoOTGlzdE5hbWVzcGFjZXMSJS5taW5kZC5hZG1pbi52MS5MaXN0TmFtZXNwYWNlc1JlcXVlc3QaJi5taW5kZC5hZG1pbi52MS5MaXN0TmFtZXNwYWNlc1Jlc3BvbnNlQjtaOWdpdGh1Yi5jb20vdmliZWQtcHJvamVjdC9taW5kRC9nZW4vbWluZGQvYWRtaW4vdjE7YWRtaW52MWIGcHJvdG8z");
+  fileDesc("ChptaW5kZC9hZG1pbi92MS9hZG1pbi5wcm90bxIObWluZGQuYWRtaW4udjEiFwoVTGlzdE5hbWVzcGFjZXNSZXF1ZXN0IncKFkxpc3ROYW1lc3BhY2VzUmVzcG9uc2USKgoGc2VydmVyGAEgASgLMhoubWluZGQuYWRtaW4udjEuU2VydmVySW5mbxIxCgpuYW1lc3BhY2VzGAIgAygLMh0ubWluZGQuYWRtaW4udjEuTmFtZXNwYWNlSW5mbyItCgpTZXJ2ZXJJbmZvEg8KB3ZlcnNpb24YASABKAkSDgoGY29tbWl0GAIgASgJIqQBCg1OYW1lc3BhY2VJbmZvEg0KBWJsb2NrGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHYmFja2VuZBgDIAEoCRIOCgZkcml2ZXIYBCABKAkSEgoKaXRlbV9jb3VudBgFIAEoAxIRCgloYXNfY291bnQYBiABKAgSLgoIZW1iZWRkZXIYByABKAsyHC5taW5kZC5hZG1pbi52MS5FbWJlZGRlckluZm8iQwoMRW1iZWRkZXJJbmZvEhAKCHByb3ZpZGVyGAEgASgJEg0KBW1vZGVsGAIgASgJEhIKCmRpbWVuc2lvbnMYAyABKA0iDwoNV2hvQW1JUmVxdWVzdCKUAgoOV2hvQW1JUmVzcG9uc2USDgoGdGVuYW50GAEgASgJEg0KBWFnZW50GAIgASgJEg8KB3N1YmplY3QYAyABKAkSDgoGaXNzdWVyGAQgASgJEhAKCHRva2VuX2lkGAUgASgJEi4KCmV4cGlyZXNfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCm5hbWVzcGFjZXMYByADKAkSCwoDb3BzGAggAygJEjMKDGtleV9wcmVmaXhlcxgJIAMoCzIdLm1pbmRkLmFkbWluLnYxLktleVByZWZpeFJ1bGUSGAoQdGVuYW50X2lzb2xhdGlvbhgKIAEoCBIQCghmZWF0dXJlcxgLIAMoCSI8Cg1LZXlQcmVmaXhSdWxlEhkKEW5hbWVzcGFjZV9wYXR0ZXJuGAEgASgJEhAKCHByZWZpeGVzGAIgAygJMrEBCgVBZG1pbhJfCg5MaXN0TmFtZXNwYWNlcxIlLm1pbmRkLmFkbWluLnYxLkxpc3ROYW1lc3BhY2VzUmVxdWVzdBomLm1pbmRkLmFkbWluLnYxLkxpc3ROYW1lc3BhY2VzUmVzcG9uc2USRwoGV2hvQW1JEh0ubWluZGQuYWRtaW4udjEuV2hvQW1JUmVxdWVzdBoeLm1pbmRkLmFkbWluLnYxLldob0FtSVJlc3BvbnNlQjtaOWdpdGh1Yi5jb20vdmliZWQtcHJvamVjdC9taW5kRC9nZW4vbWluZGQvYWRtaW4vdjE7YWRtaW52MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message mindd.admin.v1.ListNamespacesRequest
@@ -154,9 +156,128 @@ export const EmbedderInfoSchema: GenMessage<EmbedderInfo> = /*@__PURE__*/
   messageDesc(file_mindd_admin_v1_admin, 4);
 
 /**
+ * @generated from message mindd.admin.v1.WhoAmIRequest
+ */
+export type WhoAmIRequest = Message<"mindd.admin.v1.WhoAmIRequest"> & {
+};
+
+/**
+ * Describes the message mindd.admin.v1.WhoAmIRequest.
+ * Use `create(WhoAmIRequestSchema)` to create a new message.
+ */
+export const WhoAmIRequestSchema: GenMessage<WhoAmIRequest> = /*@__PURE__*/
+  messageDesc(file_mindd_admin_v1_admin, 5);
+
+/**
+ * @generated from message mindd.admin.v1.WhoAmIResponse
+ */
+export type WhoAmIResponse = Message<"mindd.admin.v1.WhoAmIResponse"> & {
+  /**
+   * @generated from field: string tenant = 1;
+   */
+  tenant: string;
+
+  /**
+   * The workload that calls.
+   *
+   * @generated from field: string agent = 2;
+   */
+  agent: string;
+
+  /**
+   * The principal the agent acts for; the agent when the token names none.
+   *
+   * @generated from field: string subject = 3;
+   */
+  subject: string;
+
+  /**
+   * @generated from field: string issuer = 4;
+   */
+  issuer: string;
+
+  /**
+   * @generated from field: string token_id = 5;
+   */
+  tokenId: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp expires_at = 6;
+   */
+  expiresAt?: Timestamp | undefined;
+
+  /**
+   * Namespace patterns the token reaches, as "<block>/<name>".
+   *
+   * @generated from field: repeated string namespaces = 7;
+   */
+  namespaces: string[];
+
+  /**
+   * @generated from field: repeated string ops = 8;
+   */
+  ops: string[];
+
+  /**
+   * Where the token is confined to key prefixes, ordered by pattern. Empty when
+   * it is not confined. A namespace no pattern matches is not confined.
+   *
+   * @generated from field: repeated mindd.admin.v1.KeyPrefixRule key_prefixes = 9;
+   */
+  keyPrefixes: KeyPrefixRule[];
+
+  /**
+   * Whether the server keeps each tenant's data apart.
+   *
+   * @generated from field: bool tenant_isolation = 10;
+   */
+  tenantIsolation: boolean;
+
+  /**
+   * Token restrictions this server enforces at present: "key_prefixes", and
+   * "strict_ops" while auth.strict_ops is on. A server ignores a claim it does
+   * not know, so an issuer checks this list before it relies on one.
+   *
+   * @generated from field: repeated string features = 11;
+   */
+  features: string[];
+};
+
+/**
+ * Describes the message mindd.admin.v1.WhoAmIResponse.
+ * Use `create(WhoAmIResponseSchema)` to create a new message.
+ */
+export const WhoAmIResponseSchema: GenMessage<WhoAmIResponse> = /*@__PURE__*/
+  messageDesc(file_mindd_admin_v1_admin, 6);
+
+/**
+ * @generated from message mindd.admin.v1.KeyPrefixRule
+ */
+export type KeyPrefixRule = Message<"mindd.admin.v1.KeyPrefixRule"> & {
+  /**
+   * "*" when the token confines every namespace alike.
+   *
+   * @generated from field: string namespace_pattern = 1;
+   */
+  namespacePattern: string;
+
+  /**
+   * @generated from field: repeated string prefixes = 2;
+   */
+  prefixes: string[];
+};
+
+/**
+ * Describes the message mindd.admin.v1.KeyPrefixRule.
+ * Use `create(KeyPrefixRuleSchema)` to create a new message.
+ */
+export const KeyPrefixRuleSchema: GenMessage<KeyPrefixRule> = /*@__PURE__*/
+  messageDesc(file_mindd_admin_v1_admin, 7);
+
+/**
  * Admin exposes read-only server introspection: which namespaces exist, how
- * they are configured, and their live item counts. It is cross-namespace and
- * requires the admin.inspect op (no per-namespace scope is checked).
+ * they are configured, and their live item counts; and what the caller's own
+ * token allows. It is cross-namespace: no per-namespace scope is checked.
  *
  * Every RPC requires a capability token in the gRPC metadata key
  * "x-mindd-capability" with value "Bearer <token>".
@@ -165,12 +286,25 @@ export const EmbedderInfoSchema: GenMessage<EmbedderInfo> = /*@__PURE__*/
  */
 export const Admin: GenService<{
   /**
+   * ListNamespaces requires the admin.inspect op.
+   *
    * @generated from rpc mindd.admin.v1.Admin.ListNamespaces
    */
   listNamespaces: {
     methodKind: "unary";
     input: typeof ListNamespacesRequestSchema;
     output: typeof ListNamespacesResponseSchema;
+  },
+  /**
+   * WhoAmI returns the verified claims of the token the call was made with.
+   * Any valid token may call it: it needs no op and policy rules do not apply.
+   *
+   * @generated from rpc mindd.admin.v1.Admin.WhoAmI
+   */
+  whoAmI: {
+    methodKind: "unary";
+    input: typeof WhoAmIRequestSchema;
+    output: typeof WhoAmIResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_mindd_admin_v1_admin, 0);

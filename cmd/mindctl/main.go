@@ -64,6 +64,7 @@ Data plane (needs a running server + a token):
   mindctl episodic tail <ns> [--historical] [--after-cursor N]
   mindctl graph neighbors <ns> <node-id> [--limit N] [--edge-types a,b]
   mindctl ns ls
+  mindctl whoami                           Show what the token allows
 
 Data-plane verbs share --addr (default $MINDD_ADDR or 127.0.0.1:7777),
 --token (default $MINDD_TOKEN), and --tls.
@@ -103,7 +104,8 @@ func cmdTokenIssue(args []string) int {
 		secretHex    = fs.String("secret-key-hex", os.Getenv("MINDD_PASETO_SECRET_HEX"), "PASETO v4 secret (hex). Defaults to $MINDD_PASETO_SECRET_HEX")
 		jwtSecret    = fs.String("jwt-secret", os.Getenv("MINDD_JWT_SECRET"), "HS256 secret. Defaults to $MINDD_JWT_SECRET")
 		tenant       = fs.String("tenant", "", "tenant id (required)")
-		agent        = fs.String("agent", "", "agent id")
+		agent        = fs.String("agent", "", "agent id: the workload that calls")
+		subject      = fs.String("subject", "", "principal the agent acts for, e.g. user:alice or run:42 (default: the agent)")
 		nsList       = fs.String("ns", "", "comma-separated namespace patterns, e.g. 'kv/scratchpad,kv/tool-*' (required)")
 		opsList      = fs.String("ops", "kv.get,kv.put,kv.delete,kv.scan", "comma-separated allowed ops: <block>.<verb>, <block>.* or *")
 		ttl          = fs.Duration("ttl", time.Hour, "lifetime")
@@ -144,13 +146,13 @@ func cmdTokenIssue(args []string) int {
 			fmt.Fprintln(os.Stderr, "--secret-key-hex required (or set $MINDD_PASETO_SECRET_HEX)")
 			return 2
 		}
-		tok, err = auth.IssuePASETO(*secretHex, scope, *ttl, *tokenID)
+		tok, err = auth.IssuePASETO(*secretHex, scope, *ttl, *tokenID, auth.WithSubject(*subject))
 	case "jwt":
 		if *jwtSecret == "" {
 			fmt.Fprintln(os.Stderr, "--jwt-secret required (or set $MINDD_JWT_SECRET)")
 			return 2
 		}
-		tok, err = auth.IssueJWT([]byte(*jwtSecret), scope, *ttl, *tokenID)
+		tok, err = auth.IssueJWT([]byte(*jwtSecret), scope, *ttl, *tokenID, auth.WithSubject(*subject))
 	default:
 		fmt.Fprintln(os.Stderr, "unknown --format", *format)
 		return 2

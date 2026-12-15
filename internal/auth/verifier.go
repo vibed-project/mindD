@@ -42,6 +42,54 @@ func StrictOps(v TokenVerifier) TokenVerifier { return strictOps{v} }
 
 type strictOps struct{ next TokenVerifier }
 
+// Token restrictions a server can enforce, as Admin/WhoAmI reports them.
+const (
+	FeatureKeyPrefixes = "key_prefixes"
+	FeatureStrictOps   = "strict_ops"
+)
+
+// Features lists the token restrictions that are enforced while v verifies
+// tokens. It looks through a VerifierHolder, so it follows a reload.
+func Features(v TokenVerifier) []string {
+	if h, ok := v.(*VerifierHolder); ok {
+		v = h.Verifier()
+	}
+	features := []string{FeatureKeyPrefixes}
+	if _, ok := v.(strictOps); ok {
+		features = append(features, FeatureStrictOps)
+	}
+	return features
+}
+
+// IssueOption sets an optional claim of a token that IssuePASETO or IssueJWT
+// mints.
+type IssueOption func(*issueOptions)
+
+type issueOptions struct{ subject string }
+
+// WithSubject names the principal the agent acts for (claim sub). Without it,
+// or with "", the subject is the agent.
+func WithSubject(subject string) IssueOption {
+	return func(o *issueOptions) { o.subject = subject }
+}
+
+// issueSubject is the sub claim for a token minted for agent with opts.
+func issueSubject(agent string, opts []IssueOption) string {
+	var o issueOptions
+	for _, opt := range opts {
+		opt(&o)
+	}
+	return subjectOr(o.subject, agent)
+}
+
+// subjectOr is the subject of a token: its sub claim, or its agent without one.
+func subjectOr(subject, agent string) string {
+	if subject == "" {
+		return agent
+	}
+	return subject
+}
+
 // ErrBareOp is returned for a token rejected by StrictOps.
 var ErrBareOp = errors.New("token grants a bare op; auth.strict_ops requires <block>.<verb>, <block>.* or *")
 

@@ -20,6 +20,7 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	Admin_ListNamespaces_FullMethodName = "/mindd.admin.v1.Admin/ListNamespaces"
+	Admin_WhoAmI_FullMethodName         = "/mindd.admin.v1.Admin/WhoAmI"
 )
 
 // AdminClient is the client API for Admin service.
@@ -27,13 +28,17 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
 // Admin exposes read-only server introspection: which namespaces exist, how
-// they are configured, and their live item counts. It is cross-namespace and
-// requires the admin.inspect op (no per-namespace scope is checked).
+// they are configured, and their live item counts; and what the caller's own
+// token allows. It is cross-namespace: no per-namespace scope is checked.
 //
 // Every RPC requires a capability token in the gRPC metadata key
 // "x-mindd-capability" with value "Bearer <token>".
 type AdminClient interface {
+	// ListNamespaces requires the admin.inspect op.
 	ListNamespaces(ctx context.Context, in *ListNamespacesRequest, opts ...grpc.CallOption) (*ListNamespacesResponse, error)
+	// WhoAmI returns the verified claims of the token the call was made with.
+	// Any valid token may call it: it needs no op and policy rules do not apply.
+	WhoAmI(ctx context.Context, in *WhoAmIRequest, opts ...grpc.CallOption) (*WhoAmIResponse, error)
 }
 
 type adminClient struct {
@@ -54,18 +59,32 @@ func (c *adminClient) ListNamespaces(ctx context.Context, in *ListNamespacesRequ
 	return out, nil
 }
 
+func (c *adminClient) WhoAmI(ctx context.Context, in *WhoAmIRequest, opts ...grpc.CallOption) (*WhoAmIResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WhoAmIResponse)
+	err := c.cc.Invoke(ctx, Admin_WhoAmI_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AdminServer is the server API for Admin service.
 // All implementations must embed UnimplementedAdminServer
 // for forward compatibility.
 //
 // Admin exposes read-only server introspection: which namespaces exist, how
-// they are configured, and their live item counts. It is cross-namespace and
-// requires the admin.inspect op (no per-namespace scope is checked).
+// they are configured, and their live item counts; and what the caller's own
+// token allows. It is cross-namespace: no per-namespace scope is checked.
 //
 // Every RPC requires a capability token in the gRPC metadata key
 // "x-mindd-capability" with value "Bearer <token>".
 type AdminServer interface {
+	// ListNamespaces requires the admin.inspect op.
 	ListNamespaces(context.Context, *ListNamespacesRequest) (*ListNamespacesResponse, error)
+	// WhoAmI returns the verified claims of the token the call was made with.
+	// Any valid token may call it: it needs no op and policy rules do not apply.
+	WhoAmI(context.Context, *WhoAmIRequest) (*WhoAmIResponse, error)
 	mustEmbedUnimplementedAdminServer()
 }
 
@@ -78,6 +97,9 @@ type UnimplementedAdminServer struct{}
 
 func (UnimplementedAdminServer) ListNamespaces(context.Context, *ListNamespacesRequest) (*ListNamespacesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListNamespaces not implemented")
+}
+func (UnimplementedAdminServer) WhoAmI(context.Context, *WhoAmIRequest) (*WhoAmIResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WhoAmI not implemented")
 }
 func (UnimplementedAdminServer) mustEmbedUnimplementedAdminServer() {}
 func (UnimplementedAdminServer) testEmbeddedByValue()               {}
@@ -118,6 +140,24 @@ func _Admin_ListNamespaces_Handler(srv interface{}, ctx context.Context, dec fun
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Admin_WhoAmI_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WhoAmIRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServer).WhoAmI(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Admin_WhoAmI_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServer).WhoAmI(ctx, req.(*WhoAmIRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Admin_ServiceDesc is the grpc.ServiceDesc for Admin service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -128,6 +168,10 @@ var Admin_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListNamespaces",
 			Handler:    _Admin_ListNamespaces_Handler,
+		},
+		{
+			MethodName: "WhoAmI",
+			Handler:    _Admin_WhoAmI_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -103,7 +103,7 @@ func newDeps(t *testing.T) (server.Deps, func(ops ...string) string) {
 	return server.Deps{
 		Logger: logs.Logger, Verifier: verifier,
 		KV: kvReg, Episodic: epReg, Semantic: semReg, Artifact: artReg, Lease: leaseReg, Graph: graphReg,
-		Admin: admin.NewService(&config.Config{}, nil, "test", "none"),
+		Admin: admin.NewService(&config.Config{}, nil, nil, "test", "none"),
 	}, mint
 }
 

@@ -11,6 +11,16 @@ minor versions.
 
 ### Added
 
+- `Admin/WhoAmI` returns what the caller's own token allows (tenant, agent,
+  subject, issuer, expiry, namespaces, ops, key prefixes), whether the server
+  isolates tenants, and which token restrictions it enforces, so that an issuer
+  can check before it relies on `key_prefixes`. Any valid token may call it; it
+  needs no op and policy rules do not apply. `mindctl whoami`, and
+  `admin.who_am_i()` / `admin.whoAmI()` in the SDKs. See
+  [Admin](website/docs/blocks/admin.md#whoami).
+- Tokens can name a subject, the principal the agent acts for, apart from the
+  agent: `mindctl token issue --subject`. Without one the subject is the agent,
+  as before.
 - Key-prefix scope for capability tokens (#64): the optional claim
   `key_prefixes` confines a token to keys under given prefixes, in every
   namespace (a list) or per namespace pattern (an object). Enforced on `kv`

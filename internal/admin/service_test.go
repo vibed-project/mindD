@@ -44,7 +44,7 @@ func adminCtx(ops ...string) context.Context {
 }
 
 func TestListNamespaces(t *testing.T) {
-	s := NewService(testConfig(), sources(), "1.2.3", "abc123")
+	s := NewService(testConfig(), nil, sources(), "1.2.3", "abc123")
 	resp, err := s.ListNamespaces(adminCtx("admin.inspect"), &adminv1.ListNamespacesRequest{})
 	require.NoError(t, err)
 
@@ -80,7 +80,7 @@ func TestListNamespaces(t *testing.T) {
 }
 
 func TestListNamespaces_AuthGate(t *testing.T) {
-	s := NewService(testConfig(), sources(), "v", "c")
+	s := NewService(testConfig(), nil, sources(), "v", "c")
 
 	// No capability at all.
 	_, err := s.ListNamespaces(context.Background(), &adminv1.ListNamespacesRequest{})

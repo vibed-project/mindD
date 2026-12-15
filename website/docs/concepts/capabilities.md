@@ -10,7 +10,10 @@ Every request to mindD carries a signed bearer token in the gRPC metadata key
 **who** is allowed to do **what**:
 
 - `tenant`, the top-level isolation boundary. Required.
-- `agent`, an informational id, useful in audit.
+- `agent`, an informational id: the workload that calls.
+- `sub`, optional: the principal the agent acts for, such as an end user
+  (`user:alice`) or a run (`run:42`). It is the agent when the token has none.
+  mindD reports it through `WhoAmI` and grants nothing by it.
 - `namespaces`, a list of glob patterns (for example `kv/scratchpad`,
   `kv/tool-*`).
 - `ops`, a list of permitted operations (`kv.put`, `episodic.append`, `*`).
@@ -39,6 +42,7 @@ mindctl token issue \
 | `--tenant` | none, **required** | tenant the token acts as |
 | `--ns` | none, **required** | comma-separated namespace glob patterns |
 | `--agent` | empty | informational agent id |
+| `--subject` | the agent | the principal the agent acts for, for example `user:alice` |
 | `--ops` | `kv.get,kv.put,kv.delete,kv.scan` | comma-separated ops |
 | `--ttl` | `1h` | token lifetime |
 | `--format` | `paseto` | `paseto` or `jwt` |
@@ -66,6 +70,18 @@ A bare verb such as `get` matches that verb in every block that has it,
 including blocks added later. Mint fully-qualified ops (`kv.get`) or block
 wildcards (`kv.*`) instead, and see [strict op matching](#strict-op-matching).
 :::
+
+## What a token allows
+
+`Admin/WhoAmI` returns the verified claims of the token it is called with, and
+the token restrictions the server enforces. Any valid token may call it; it
+needs no op.
+
+```bash
+mindctl whoami
+```
+
+See [Admin](../blocks/admin.md#whoami).
 
 ## Strict op matching
 
@@ -139,7 +155,7 @@ block wildcard or `*`.
 |---|---|
 | `semantic.get` | `Semantic/Get` and `MultiGet`: reading records by id |
 | `semantic.scan` | `Semantic/Scan`: enumerating a namespace |
-| `admin.inspect` | the `Admin` service: introspection of every namespace (up to v0.3.0 a bare `inspect` reached it) |
+| `admin.inspect` | `Admin/ListNamespaces`: introspection of every namespace (up to v0.3.0 a bare `inspect` reached it) |
 
 Ops added in later releases follow the same rule.
 
@@ -157,6 +173,7 @@ Ops added in later releases follow the same rule.
 
 `ListDerived` uses an existing op in each block: `semantic.search` for
 `Semantic/ListDerived` and `graph.query` for `Graph/ListDerived`.
+`Admin/WhoAmI` needs no op.
 
 ## Authority chain
 
