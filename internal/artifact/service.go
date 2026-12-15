@@ -71,8 +71,11 @@ func (s *Service) keyDriver(ctx context.Context, requested, key string, op auth.
 func (s *Service) Put(stream artifactv1.Artifact_PutServer) error {
 	ctx := stream.Context()
 	first, err := stream.Recv()
+	if errors.Is(err, io.EOF) {
+		return status.Error(codes.InvalidArgument, "expected PutInit: the stream ended")
+	}
 	if err != nil {
-		return status.Errorf(codes.InvalidArgument, "expected PutInit: %v", err)
+		return err // a policy refusal or a broken stream, with its own status
 	}
 	init := first.GetInit()
 	if init == nil {
