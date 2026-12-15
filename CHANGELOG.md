@@ -11,6 +11,8 @@ minor versions.
 
 ### Added
 
+- `observability.metrics.tenant_label` (default `false`) adds a `tenant` label
+  to `mindd.op.duration`.
 - `auth.issuers` lets systems other than `mindctl` mint tokens with their own
   key, PASETO or JWT. A token is accepted only under the name its key is
   configured for, for the tenants that issuer may assert (`tenants`) and up to
@@ -130,6 +132,12 @@ minor versions.
 
 ### Changed
 
+- Access-log lines and spans name the caller of every call with a verified
+  token: `tenant`, `agent`, `subject`, `token_id` and `issuer`, plus `block`,
+  `op` and `namespace`. Streaming calls now carry their namespace in the log,
+  the span and `mindd.op.duration`; `artifact.put` is the exception. Logs can
+  now hold personal data if your tokens name people. See
+  [Observability](website/docs/ops/observability.md#logs).
 - `mindctl token issue` mints `kv.get,kv.put,kv.delete,kv.scan` when `--ops`
   is not given, instead of the verb-only `get,put,delete,scan`, and warns when
   `--ops` holds a bare verb.

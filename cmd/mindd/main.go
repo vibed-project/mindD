@@ -220,6 +220,7 @@ func run() error {
 		Verifier:        verifierHolder,
 		Policy:          policyHolder,
 		MeterProvider:   metrics.MeterProvider,
+		TenantLabel:     cfg.Observability.Metrics.TenantLabel,
 		KV:              kvReg,
 		Episodic:        epReg,
 		Semantic:        semReg,
