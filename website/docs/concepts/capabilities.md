@@ -44,6 +44,7 @@ mindctl token issue \
 | `--agent` | empty | informational agent id |
 | `--subject` | the agent | the principal the agent acts for, for example `user:alice` |
 | `--ops` | `kv.get,kv.put,kv.delete,kv.scan` | comma-separated ops |
+| `--issuer` | the built-in issuer | issuer name, when signing with the key of one configured in [`auth.issuers`](#token-issuers) |
 | `--ttl` | `1h` | token lifetime |
 | `--format` | `paseto` | `paseto` or `jwt` |
 | `--secret-key-hex` | `$MINDD_PASETO_SECRET_HEX` | PASETO signing key |
@@ -70,6 +71,42 @@ A bare verb such as `get` matches that verb in every block that has it,
 including blocks added later. Mint fully-qualified ops (`kv.get`) or block
 wildcards (`kv.*`) instead, and see [strict op matching](#strict-op-matching).
 :::
+
+## Token issuers
+
+The keys under `auth.paseto` or `auth.jwt` belong to the built-in issuer, whose
+tokens carry `iss: mindd` and may claim any tenant. Another system, such as an
+orchestrator or an identity provider, can mint tokens with its own key once it
+is listed:
+
+```yaml
+auth:
+  paseto: { public_key_hex: "<your key>" }
+  issuers:
+    - name: hived-keeper
+      paseto: { public_key_hexes: ["<keeper public key>"] }
+      tenants: ["colony-*"]
+      max_ttl: 1h
+```
+
+A token signed with that key is accepted only if:
+
+- its `iss` is the issuer's `name`. A key speaks for the issuer it is listed
+  under and no other, so two issuers cannot share one;
+- its `tenant` matches `tenants`: exact names, a prefix with a trailing `*`, or
+  `*` for any;
+- its lifetime, `exp` minus `iat`, is at most `max_ttl`. Both claims are
+  required.
+
+Anything else is `Unauthenticated`. An issuer may use PASETO or JWT whatever
+`auth.verifier` says. The limits cover tenant and lifetime only: within its
+tenants, an issuer can grant every namespace and op. Set `tenants` narrowly, and
+turn on [tenant isolation](./tenant-isolation.md) if issuers must not reach
+each other's data.
+
+Issuers reload on SIGHUP, so removing one ends its tokens at once. For tests,
+`mindctl token issue --issuer hived-keeper --secret-key-hex <its key>` mints
+as that issuer.
 
 ## What a token allows
 

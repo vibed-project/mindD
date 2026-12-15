@@ -11,13 +11,24 @@ import (
 	"github.com/vibed-project/mindD/internal/config"
 )
 
-const tokenIssuer = "mindd"
+// tokenIssuer is the built-in issuer, which mindctl mints for by default.
+const tokenIssuer = config.BuiltinIssuer
 
 type pasetoVerifier struct {
-	pubs []paseto.V4AsymmetricPublicKey
+	issuer string
+	pubs   []paseto.V4AsymmetricPublicKey
 }
 
+// NewPASETOVerifier accepts tokens of the built-in issuer.
 func NewPASETOVerifier(cfg config.PASETOConfig) (TokenVerifier, error) {
+	v, err := newPASETOVerifier(tokenIssuer, cfg)
+	if err != nil {
+		return nil, err
+	}
+	return v, nil
+}
+
+func newPASETOVerifier(issuer string, cfg config.PASETOConfig) (*pasetoVerifier, error) {
 	keys := cfg.AllKeys()
 	if len(keys) == 0 {
 		return nil, fmt.Errorf("paseto: at least one public key required")
@@ -30,13 +41,21 @@ func NewPASETOVerifier(cfg config.PASETOConfig) (TokenVerifier, error) {
 		}
 		pubs = append(pubs, pub)
 	}
-	return &pasetoVerifier{pubs: pubs}, nil
+	return &pasetoVerifier{issuer: issuer, pubs: pubs}, nil
+}
+
+func (v *pasetoVerifier) keyIDs() []string {
+	ids := make([]string, len(v.pubs))
+	for i, pub := range v.pubs {
+		ids[i] = "paseto:" + pub.ExportHex()
+	}
+	return ids
 }
 
 func (v *pasetoVerifier) Verify(_ context.Context, token string) (*Capability, error) {
 	parser := paseto.NewParser()
 	parser.AddRule(paseto.NotExpired())
-	parser.AddRule(paseto.IssuedBy(tokenIssuer))
+	parser.AddRule(paseto.IssuedBy(v.issuer))
 	var lastErr error
 	for _, pub := range v.pubs {
 		tok, err := parser.ParseV4Public(pub, token, nil)
@@ -122,11 +141,12 @@ func IssuePASETO(secretKeyHex string, scope Scope, ttl time.Duration, tokenID st
 
 	now := time.Now().UTC()
 	tok := paseto.NewToken()
-	tok.SetIssuer(tokenIssuer)
+	o := newIssueOptions(opts)
+	tok.SetIssuer(o.issuer)
 	tok.SetIssuedAt(now)
 	tok.SetNotBefore(now)
 	tok.SetExpiration(now.Add(ttl))
-	if sub := issueSubject(scope.Agent, opts); sub != "" {
+	if sub := subjectOr(o.subject, scope.Agent); sub != "" {
 		tok.SetSubject(sub)
 	}
 	if tokenID != "" {
