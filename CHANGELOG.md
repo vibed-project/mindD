@@ -158,6 +158,11 @@ minor versions.
 
 ### Security
 
+- PASETO tokens are refused before their `nbf` time, as JWTs already were; the
+  claim used to be ignored, so a token minted for later use worked at once. One
+  minute of clock skew is allowed, and a malformed `nbf` is refused. Tokens
+  minted by `mindctl` are not affected.
+
 - A bare `inspect` grant no longer reaches `admin.inspect`: the Admin service's
   cross-namespace introspection now needs `admin.inspect`, `admin.*` or `*`.
   Up to 0.3.0 a token minted with `--ops inspect` for leases also gained it.

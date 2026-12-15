@@ -20,6 +20,8 @@ Every request to mindD carries a signed bearer token in the gRPC metadata key
 - `key_prefixes`, optional: confines the token to keys under given prefixes
   inside its namespaces (see [Key-prefix scope](#key-prefix-scope)).
 - `exp`, the expiration.
+- `nbf`, optional: the token is refused before this time. PASETO tokens get one
+  minute of allowance for clock skew, JWTs none.
 
 Two signature formats are supported: **PASETO v4.public** (the default) and
 **JWT** (HS256 or RS256). Both are pluggable behind a `TokenVerifier`
@@ -226,7 +228,7 @@ Failures map to gRPC codes:
 |---|---|
 | Header missing | `Unauthenticated` |
 | Bad signature, malformed token | `Unauthenticated` |
-| Token expired | `Unauthenticated` |
+| Token expired, or before its `nbf` | `Unauthenticated` |
 | Namespace not covered by scope | `PermissionDenied` |
 | Op not in scope | `PermissionDenied` |
 
