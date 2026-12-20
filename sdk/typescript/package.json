@@ -63,7 +63,7 @@
   },
   "devDependencies": {
     "@types/node": "^20.19.43",
-    "ai": "^7.1.5",
+    "ai": "^7.1.13",
     "typescript": "^7.0.2"
   }
 }
