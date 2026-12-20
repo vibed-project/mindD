@@ -11,6 +11,20 @@ Lease, and Graph, over gRPC and HTTP, in a couple of minutes. Two paths:
 rather grab a released binary or the published image, see
 [Install](./install.md).
 
+:::tip See it work first
+The [stack demo](https://vibed.run/docs/getting-started/try-the-stack)
+has a chapter for mindD. Tokens limited to one scope, two tenants that cannot see each other, and
+memory that survives a restart. It generates its own keypair.
+
+```bash
+git clone https://github.com/vibed-project/vibeD.git
+vibeD/demo/demo.sh up mindd
+vibeD/demo/demo.sh down    # removes it again
+```
+
+It needs Podman or Docker with Compose, curl and jq.
+:::
+
 :::danger This page uses a publicly known keypair
 The PASETO keypair below is a **development key whose private half is
 committed to this repository**. It appears in `configs/example.yaml`,
