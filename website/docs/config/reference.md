@@ -139,6 +139,7 @@ observability:
     prometheus:                   # only when exporter=prometheus
       addr: ":9090"               # default ":9090"
       path: /metrics              # default "/metrics"
+    tenant_label: false           # true adds a tenant label to mindd.op.duration
     otlp:                         # only when exporter=otlp (push; no /metrics endpoint)
       endpoint: localhost:4317    # same shape as tracing.otlp
       insecure: true

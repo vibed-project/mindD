@@ -66,6 +66,7 @@ func authenticate(ctx context.Context, v auth.TokenVerifier, method string) (con
 	if cap.Expired(time.Now()) {
 		return nil, status.Error(codes.Unauthenticated, "token expired")
 	}
+	recordCapability(ctx, cap)
 	return auth.WithCapability(ctx, cap), nil
 }
 
