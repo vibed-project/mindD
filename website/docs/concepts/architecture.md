@@ -36,8 +36,8 @@ the caller's token. Every call then passes the interceptor chain and a block
 service, whose registry hands it to the namespace's driver: PostgreSQL for
 five blocks (pgvector for `semantic`, which also calls an embedding model),
 a filesystem or an S3-compatible store for `artifact`. Records point at their
-sources with `derived_from`. Solid lines work on `main`; the context plane is
-not in a release yet, and MCP over HTTP is planned but not built.
+sources with `derived_from`. Solid lines work in v0.4.0, where the context
+plane is a preview; `mindd-context` also serves [MCP over HTTP](../ops/context.md#mcp).
 
 ## Request flow
 
@@ -123,7 +123,7 @@ full restart. See [Hot reload](../config/hot-reload.md).
 
 These limits apply to the `mindd` sidecar. Data intake and context serving
 belong to a separate, optional **context plane**: clients of the public API
-that run outside the sidecar. Both halves are on `main` as previews and not yet
-released: [`mindd-ingest`](../ops/ingest.md) takes documents in, and
+that run outside the sidecar. Both halves are previews, released from v0.4.0:
+[`mindd-ingest`](../ops/ingest.md) takes documents in, and
 [`mindd-context`](../ops/context.md) composes recall across the blocks. See
 [ADR-0004](https://github.com/vibed-project/mindD/blob/main/docs/adr/0004-context-plane.md).

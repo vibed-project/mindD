@@ -9,6 +9,54 @@ minor versions.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
+Scoped tokens for orchestrators and workload identity: further token issuers
+with key-prefix scope, audience checks and `Admin/WhoAmI`, so that a system
+such as hiveD can mint each agent a narrow token; optional SPIFFE workload
+identity, with a token-only port for callers that hold no SVID; TLS for the
+HTTP/JSON gateway; and the context plane (`mindd-ingest`, `mindd-context`) as
+previews in the release archives and the image. It also fixes how policy
+applies to artifact uploads. **Everyone on 0.3.0 should upgrade; read the
+upgrade notes first.**
+
+### Upgrading from 0.3.0
+
+Check these before you replace a running server.
+
+- **Policy rules that match on `namespace` now apply to `Artifact/Put`.** An
+  upload that your rules did not reach before may now be denied or rate
+  limited, and under `default: deny` an upload needs a namespace `allow` rule.
+  A refused upload returns the policy's status instead of `InvalidArgument`.
+- **A bare `inspect` grant no longer reaches `admin.inspect`.** Reissue any
+  token that relied on it with `admin.inspect` (or `admin.*`).
+- **PASETO tokens are refused before their `nbf` time** (one minute of clock
+  skew allowed). Tokens minted by `mindctl` carry no future `nbf` and are not
+  affected; check tokens from other issuers.
+- **`mindctl mcp` tools return JSON objects** with declared output schemas, and
+  `kv_get` returns `{found, value, version}`. A host or prompt that parsed the
+  old text answers must adapt.
+- **`mindctl token issue` without `--ops`** now grants
+  `kv.get,kv.put,kv.delete,kv.scan` instead of the bare verbs.
+- **Access-log lines name the caller** (`tenant`, `agent`, `subject`,
+  `token_id`, `issuer`). Logs can hold personal data if your tokens name
+  people: review who reads them and how long you keep them.
+- **`s3` artifact driver:** existing configuration keeps working on the new
+  AWS SDK client. An `access_key_env` or `secret_key_env` that names an empty
+  variable is now a startup error: set the variable, or drop both keys to use
+  the AWS default credential chain.
+- **Postgres:** no new migration. Schema changes now run under one advisory
+  lock; recorded versions are unchanged, so a 0.3.0 server runs against the
+  same database if you roll back.
+- **Building from source** (`go install`, `make build`) needs Go 1.27.
+- **Helm:** the chart is 0.4.0 and its default image tag `v0.4.0`. If you set
+  `image.tag` yourself, update it. The image now also holds `mindd-ingest` and
+  `mindd-context`.
+- Everything else that is new is off by default: `auth.issuers`,
+  `auth.audience`, `auth.strict_ops`, `tenant_isolation_required`,
+  `server.http.tls`, `server.spiffe` and `server.spiffe.token_only`. Tokens
+  without `key_prefixes` behave as before. Protos changed only additively.
+
 ### Added
 
 - `auth.audience` and `auth.issuers[].audience` (default empty: not checked).
@@ -240,6 +288,21 @@ minor versions.
 - `github.com/klauspost/compress` 1.20.1 → 1.20.2 (GO-2026-6865, a panic on
   two-block frames). No mindD code calls the affected function; updated so
   govulncheck stays clean.
+
+### Known limitations
+
+- **Capability ops still match on the bare verb** for the ops that predate
+  0.2.0, unless `auth.strict_ops` is on.
+- **`tenant_isolation` defaults to false.**
+- Leases compare an application-clock expiry with the database clock, and
+  expired leases are never reclaimed from storage.
+- The gRPC reflection service is on by default and exempt from auth.
+- The check for namespaces sharing a semantic table compares connection
+  strings.
+- The Helm chart's Service does not expose the `server.spiffe.token_only`
+  ports.
+- `mindd-ingest` and `mindd-context` are previews: their configuration, the
+  `mindd.context.v1` API and the MCP tools may still change.
 
 ## [0.3.0] - 2026-12-06
 
@@ -562,7 +625,8 @@ a policy engine, OpenTelemetry tracing and Prometheus metrics.
 - The gRPC reflection service is registered unconditionally and is exempt from
   auth, so an exposed sidecar reveals its schema to unauthenticated callers.
 
-[Unreleased]: https://github.com/vibed-project/mindD/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/vibed-project/mindD/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/vibed-project/mindD/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/vibed-project/mindD/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/vibed-project/mindD/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/vibed-project/mindD/releases/tag/v0.1.0

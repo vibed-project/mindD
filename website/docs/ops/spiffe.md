@@ -5,9 +5,8 @@ sidebar_position: 1.5
 
 # SPIFFE workload identity (optional)
 
-:::note Not yet released
-`server.spiffe` and `server.spiffe.token_only` are on `main` and ship in the
-next release.
+:::note Since v0.4.0
+`server.spiffe` and `server.spiffe.token_only` are in v0.4.0 and later.
 :::
 
 On a platform that runs [SPIRE](https://spiffe.io/docs/latest/spire-about/)

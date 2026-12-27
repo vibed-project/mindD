@@ -10,11 +10,10 @@ it reads documents from sources and stores them, and what it makes of them, in
 mindD. It is a **client** of mindD. It never touches a database or a driver; it
 calls the same gRPC API as any agent, with a token of its own.
 
-:::info Not released yet
-`mindd-ingest` is on `main` and ships in the next release; v0.3.0 and earlier
-do not include it. Until then, build it from a checkout (`make build` produces
-`bin/mindd-ingest`) or build the container image yourself (see
-[Docker image](../deploy/docker.md#build-it-yourself)).
+:::info Released in v0.4.0
+`mindd-ingest` ships in the release archives and the container image from
+v0.4.0 on; v0.3.0 and earlier do not include it. You can also build it from a
+checkout (`make build` produces `bin/mindd-ingest`).
 :::
 
 :::note Preview
@@ -385,9 +384,8 @@ Alert on `lag` growing past a few intervals, and on a rising `failed` count.
 
 The image holds `mindd-ingest` beside `mindd`, and the Helm chart runs it as its
 own Deployment when `ingest.enabled` is true (it is off by default). The
-Deployment uses the same `image.repository` and `image.tag` as `mindd`; the
-v0.3.0 image has no `mindd-ingest`, so until the next release set `image.tag`
-to an image you built from `main`. Create the
+Deployment uses the same `image.repository` and `image.tag` as `mindd`, so use
+v0.4.0 or later: the v0.3.0 image has no `mindd-ingest`. Create the
 token Secret first; the chart never renders a token:
 
 ```bash

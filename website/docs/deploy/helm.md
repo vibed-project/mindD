@@ -56,7 +56,7 @@ multi-arch image. Override only if you mirror it:
 helm install mindd deploy/helm/mindd \
   --set config.auth.paseto.public_key_hex=<hex> \
   --set image.repository=registry.internal/mindd \
-  --set image.tag=v0.3.0
+  --set image.tag=v0.4.0
 ```
 
 ## What gets rendered
@@ -224,8 +224,8 @@ the CA that signed mindd's certificate.
 | `ingest.config.listen.http` | unset | where `push` sources receive pushes; adds a container port, a readiness probe and the ingest Service |
 | `ingest.service.type`, `ingest.service.port` | `ClusterIP`, `8082` | the ingest Service |
 
-The chart's default image (v0.3.0) does not contain `mindd-ingest`; it ships
-in the next release. Until then set `image.tag` to an image built from `main`.
+The chart's default image (v0.4.0) contains `mindd-ingest`. Images of v0.3.0
+and earlier do not.
 
 ### Context service
 
@@ -265,7 +265,7 @@ context:
 With `context.config.mindd.addr` empty it reaches this release's `mindd`
 Service, in plaintext unless `tls.enabled`; then set
 `context.config.mindd.tls.ca_file` to the CA that signed mindd's certificate.
-Like `mindd-ingest`, it ships in the next release's image.
+Like `mindd-ingest`, it is in the image from v0.4.0 on.
 
 ### Prometheus operator scrape
 

@@ -4,7 +4,7 @@
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Go](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white)](go.mod)
-[![Release](https://img.shields.io/badge/release-v0.3.0-blue)](https://github.com/vibed-project/mindD/releases/tag/v0.3.0)
+[![Release](https://img.shields.io/badge/release-v0.4.0-blue)](https://github.com/vibed-project/mindD/releases/tag/v0.4.0)
 [![Docs](https://img.shields.io/badge/docs-vibed--project.github.io%2FmindD-blue)](https://vibed-project.github.io/mindD/)
 
 mindD runs as a co-process to one or more agents and exposes a small,
@@ -32,7 +32,7 @@ one observability story.
 
 ## Status
 
-**v0.3.0 is tagged and released.** Container images
+**v0.4.0 is tagged and released.** Container images
 (`ghcr.io/vibed-project/mindd`), cross-platform binaries and `go install` all
 work; see [Install](website/docs/install.md). All six building blocks are
 implemented, with the memory-optimisation work (bitemporal lifecycle, hybrid
@@ -61,10 +61,12 @@ What works:
 - Drivers: in-memory, Postgres / pgvector, local filesystem, S3-compatible
   object storage.
 - Real embedders: fake (tests), Ollama (local dev), OpenAI (prod).
-- gRPC TCP + UDS listeners, optional TLS / mTLS, plus an HTTP/JSON
-  gateway via grpc-gateway.
+- gRPC TCP + UDS listeners and an HTTP/JSON gateway via grpc-gateway, each
+  with optional TLS / mTLS, or SPIFFE workload identity (X.509-SVIDs) with a
+  token-only port for callers that hold no SVID.
 - Capability tokens (PASETO v4.public default, JWT optional) with
-  multi-key rotation.
+  multi-key rotation, further token issuers (`auth.issuers`), key-prefix
+  scope, audience checks, and `Admin/WhoAmI`.
 - YAML policy engine — `allow` / `deny` / `rate_limit` / `cap` (per-request
   cost bounds), hot-reloadable.
 - OpenTelemetry tracing (stdout / OTLP), Prometheus `/metrics` — including a
@@ -77,8 +79,8 @@ What works:
 - Multi-stage Docker image (distroless `nonroot`) + Helm chart.
 
 What's not in yet: bidi-streaming RPCs. See the Known limitations section of
-[CHANGELOG.md](CHANGELOG.md) for what v0.3.0 does not enforce yet.
-**Upgrading from v0.1.0?** Read the upgrade notes there first.
+[CHANGELOG.md](CHANGELOG.md) for what v0.4.0 does not enforce yet.
+**Upgrading?** Read the upgrade notes for your version there first.
 
 ## Quickstart
 
@@ -138,9 +140,9 @@ cd sdk/python && pip install -e ".[dev]"
 ## Docker
 
 ```bash
-docker pull ghcr.io/vibed-project/mindd:v0.3.0
+docker pull ghcr.io/vibed-project/mindd:v0.4.0
 # or build it yourself:
-make docker DOCKER_TAG=v0.3.0      # produces mindd:v0.3.0
+make docker DOCKER_TAG=v0.4.0      # produces mindd:v0.4.0
 ```
 
 `configs/example.yaml` binds `127.0.0.1`, which is unreachable from outside the
@@ -155,7 +157,7 @@ manager, UID 65532.
 ```bash
 helm install mindd deploy/helm/mindd \
   --set config.auth.paseto.public_key_hex=<your-public-key-hex> \
-  --set image.tag=v0.3.0
+  --set image.tag=v0.4.0
 ```
 
 `image.repository` defaults to `ghcr.io/vibed-project/mindd`. The chart ships

@@ -39,12 +39,12 @@ the next tagged release; there are no backports to earlier tags.
 | Version | Supported |
 |---------|-----------|
 | `main` | ✅ |
-| `v0.3.x` (latest tag) | ✅ |
+| `v0.4.x` (latest tag) | ✅ |
 | Older tags | ❌ |
 
 ## Verifying releases
 
-Releases after v0.3.0 sign the container image and `checksums.txt` with
+Releases from v0.4.0 on sign the container image and `checksums.txt` with
 Sigstore cosign (keyless). The certificate identity is
 `https://github.com/vibed-project/mindD/.github/workflows/release.yml@refs/tags/<tag>`
 with issuer `https://token.actions.githubusercontent.com`. See
@@ -73,8 +73,8 @@ Mint tokens with fully-qualified ops (`kv.get`, `kv.put`) or block wildcards
 (`kv.*`) rather than bare verbs. For the ops that predate v0.2.0, capability
 matching also accepts the bare verb, which then applies in every block that
 has it. Up to v0.3.0 that included `admin.inspect`, so a token minted with
-`--ops inspect` for leases also gained cross-namespace introspection; from the
-next release `admin.inspect`, like `semantic.get` and `semantic.scan`, needs a
+`--ops inspect` for leases also gained cross-namespace introspection; from
+v0.4.0 `admin.inspect`, like `semantic.get` and `semantic.scan`, needs a
 qualified grant. Set `auth.strict_ops: true` to reject every token that grants
 a bare verb.
 
@@ -99,11 +99,11 @@ partition and leaves only the token's namespace pattern between them. Set it to
 ### Do not expose the sidecar
 
 mindD is designed to run as a co-process next to its agents. The gRPC
-reflection service is registered unconditionally and is exempt from
-authentication, so an internet-reachable sidecar reveals its full schema to
-anonymous callers. Bind to loopback or a private network, and terminate TLS at
-an ingress if you need the HTTP/JSON gateway remotely — the gateway itself has
-no TLS option in this release.
+reflection service is on by default and is exempt from authentication, so an
+internet-reachable sidecar reveals its full schema to anonymous callers. Set
+`server.grpc.reflection: false` on a shared deployment, bind to loopback or a
+private network, and turn on TLS (`server.grpc.tls`, `server.http.tls`) or
+SPIFFE (`server.spiffe`) whenever a listener crosses a host boundary.
 
 ## What we consider in scope
 
@@ -119,6 +119,6 @@ no TLS option in this release.
 ## What we already know
 
 The **Known limitations** section of [CHANGELOG.md](CHANGELOG.md) lists the
-weaknesses we have already found and documented for v0.3.0. Reports that match
+weaknesses we have already found and documented for v0.4.0. Reports that match
 those are still welcome — especially with a sharper exploit than we expect —
 but they will not be treated as new findings.
