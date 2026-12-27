@@ -41,6 +41,9 @@ type Service struct {
 	Config   Config
 	Recorder Recorder
 	Logger   *slog.Logger
+	// Gate, if set, admits a caller before anything is read: it returns the
+	// context to read under, or the error to answer with.
+	Gate func(ctx context.Context, token string) (context.Context, error)
 }
 
 // callerToken is the token the caller sent, without its "Bearer " prefix:
@@ -91,6 +94,12 @@ func (s *Service) RecallAs(ctx context.Context, token string, req *contextv1.Rec
 	start := time.Now()
 	if token == "" {
 		return nil, status.Error(codes.Unauthenticated, "recall needs the caller's token")
+	}
+	if s.Gate != nil {
+		var err error
+		if ctx, err = s.Gate(ctx, token); err != nil {
+			return nil, err
+		}
 	}
 	p, err := s.plan(req)
 	if err != nil {

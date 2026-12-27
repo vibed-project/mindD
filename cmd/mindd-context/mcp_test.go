@@ -221,6 +221,10 @@ func TestMCPTransport(t *testing.T) {
 	assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
 	assert.Contains(t, resp.Header.Get("WWW-Authenticate"), `Bearer realm="mindd-context"`)
 
+	resp = post(initBody, map[string]string{"Authorization": "Bearer v4.public.forged"})
+	assert.Equal(t, http.StatusUnauthorized, resp.StatusCode, "a token mindd refuses is turned away at the door")
+	assert.Contains(t, resp.Header.Get("WWW-Authenticate"), `error="invalid_token"`)
+
 	resp = post(initBody, map[string]string{"Authorization": "Bearer " + tok})
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 	assert.Empty(t, resp.Header.Get("Mcp-Session-Id"), "stateless: no session")
