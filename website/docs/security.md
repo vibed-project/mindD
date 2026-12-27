@@ -94,10 +94,14 @@ callers. Set `server.grpc.reflection: false` on a shared deployment.
 :::
 
 - Bind the gRPC listener to loopback, a UDS, or a private network.
-- The HTTP/JSON gateway has **no TLS option** in this release. Terminate TLS at
-  an ingress if you need it remotely.
-- Turn on TLS or mTLS on the gRPC TCP listener when it crosses a host boundary.
-  See [TLS and mTLS](./ops/tls.md).
+- Turn on TLS or mTLS on the gRPC TCP listener and on the HTTP/JSON gateway
+  (`server.http.tls`) when either crosses a host boundary. Without it, tokens
+  cross the network in clear text. See [TLS and mTLS](./ops/tls.md).
+
+:::warning Plain HTTP across hosts
+Both listeners are plaintext by default. Do not reach either from another host
+without TLS, here or at a proxy in front.
+:::
 
 ## Encrypt values at rest when the substrate is not trusted
 

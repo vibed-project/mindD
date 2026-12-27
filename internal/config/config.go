@@ -123,8 +123,10 @@ type GRPCConfig struct {
 // ReflectionOn reports whether the reflection service is registered.
 func (g GRPCConfig) ReflectionOn() bool { return g.Reflection == nil || *g.Reflection }
 
-// TLSConfig enables TLS on the gRPC TCP listener. UDS is always plaintext
-// since access is gated by filesystem permissions.
+// TLSConfig enables TLS on the gRPC TCP listener or the HTTP/JSON gateway.
+// UDS is always plaintext since access is gated by filesystem permissions.
+// The files are read again when they change, so a rotated certificate is
+// served without a restart.
 //
 // Setting ClientCAFile turns on mTLS: every client must present a certificate
 // chained to that CA. Capability tokens still apply on top — mTLS authenticates
@@ -144,6 +146,10 @@ type TLSConfig struct {
 // with the JSON request body, matching gRPC's URL scheme.
 type HTTPConfig struct {
 	Addr string `koanf:"addr"`
+	// TLS turns on TLS, or mTLS with ClientCAFile, on the gateway, with the
+	// same settings as the gRPC listener. Certificates are read again when
+	// their files change.
+	TLS *TLSConfig `koanf:"tls"`
 }
 
 type ObservabilityConfig struct {
@@ -393,6 +399,14 @@ func (c *Config) applyDefaults() {
 func (c *Config) Validate() error {
 	if c.Server.GRPC.TCP == "" && c.Server.GRPC.UDS == "" {
 		return fmt.Errorf("at least one of server.grpc.tcp or server.grpc.uds must be set")
+	}
+	if t := c.Server.HTTP.TLS; t != nil && (t.CertFile != "" || t.KeyFile != "" || t.ClientCAFile != "") {
+		switch {
+		case c.Server.HTTP.Addr == "":
+			return fmt.Errorf("server.http.tls is set but server.http.addr is empty")
+		case t.CertFile == "" || t.KeyFile == "":
+			return fmt.Errorf("server.http.tls: cert_file and key_file required")
+		}
 	}
 	switch c.Auth.Verifier {
 	case "paseto":

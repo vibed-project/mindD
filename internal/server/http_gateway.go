@@ -26,7 +26,10 @@ import (
 // The Authorization header and the capability header
 // "x-mindd-capability" are forwarded as gRPC metadata so the server-side
 // auth interceptor sees them.
-func NewHTTPGateway(ctx context.Context, grpcAddr string) (http.Handler, error) {
+//
+// extra dial options are added to the gateway's connection, for example a
+// dialer from Server.InProcess.
+func NewHTTPGateway(ctx context.Context, grpcAddr string, extra ...grpc.DialOption) (http.Handler, error) {
 	if grpcAddr == "" {
 		return nil, fmt.Errorf("http gateway: grpc addr required")
 	}
@@ -42,9 +45,9 @@ func NewHTTPGateway(ctx context.Context, grpcAddr string) (http.Handler, error) 
 		runtime.WithMarshalerOption(runtime.MIMEWildcard, &runtime.JSONPb{}),
 	)
 
-	dialOpts := []grpc.DialOption{
+	dialOpts := append([]grpc.DialOption{
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
-	}
+	}, extra...)
 
 	// gRPC dial target. Bare host:port works as-is; a filesystem path is
 	// rewritten to a unix:// URI.

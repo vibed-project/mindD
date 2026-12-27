@@ -88,6 +88,11 @@ server:
       require_client_cert: true
   http:
     addr: "127.0.0.1:8080"        # grpc-gateway; unset/empty = disabled
+    tls:                          # optional; the same keys as server.grpc.tls
+      cert_file: /etc/.../server.crt
+      key_file:  /etc/.../server.key
+      client_ca_file: /etc/.../client-ca.crt   # set -> mTLS
+      require_client_cert: true
   shutdown_timeout: 10s           # default 10s
 ```
 
@@ -98,6 +103,7 @@ server:
 | `server.grpc.tls` | absent (plaintext) |
 | `server.grpc.reflection` | `true` (switch off on a shared deployment) |
 | `server.http.addr` | empty (gateway disabled) |
+| `server.http.tls` | absent (plaintext) |
 | `server.shutdown_timeout` | `10s` |
 
 :::note The TCP listener cannot be turned off
@@ -113,9 +119,17 @@ stays plaintext. `MinVersion` is forced to TLS 1.3 and ALPN is `h2`. With
 `RequireAndVerifyClientCert`; with `require_client_cert: false` it uses
 `VerifyClientCertIfGiven`.
 
-Setting `server.http.addr` with no gRPC listener is a startup error. The
-gateway dials the local gRPC listener with **insecure** credentials, so
-enabling `server.grpc.tls` breaks the gateway's own dial. The gateway mirrors
+`server.http.tls` takes the same keys with the same meaning; its ALPN is `h2`
+and `http/1.1`. On it, a `tls:` block with any key set but `cert_file` or
+`key_file` missing is a startup error, and so is one without
+`server.http.addr`. Both listeners read their certificate, key and client CA
+again when the files change (checked at most once a second), so a rotated
+certificate is served without a restart; a change that does not load keeps the
+previous certificate and logs a warning.
+
+The gateway reaches the gRPC server over the local gRPC listener in plaintext.
+When `server.grpc.tls` is set it reaches it in process instead, so it needs no
+certificate even when the gRPC listener requires one. The gateway mirrors
 `kv`, `episodic`, `semantic`, `artifact` and `lease` only; `graph` and `admin`
 have no HTTP route. See [HTTP / JSON gateway](../clients/http-gateway.md).
 
@@ -405,6 +419,7 @@ differ, so one can be encrypted while another stays plaintext. See
 | `auth.verifier`, keys, `issuers` and `strict_ops` | yes |
 | `policy.*` | yes |
 | `observability.logging.level` | yes |
+| TLS certificate, key and client CA files (`server.grpc.tls`, `server.http.tls`) | read again when the files change |
 | `server.*`, `observability.tracing`/`metrics`, `backends`, `namespaces`, `encryption`, `tenant_isolation` | restart required |
 
 See [Hot reload](./hot-reload.md) for the contract.
