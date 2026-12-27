@@ -11,6 +11,12 @@ minor versions.
 
 ### Added
 
+- `mindd-context` checks each caller's token with mindD's `Admin/WhoAmI`
+  before doing any work, so a refused token fails at once: `UNAUTHENTICATED`
+  over gRPC and HTTP, `401` with `error="invalid_token"` on `/mcp`. Accepted
+  tokens are cached by hash for at most 60 seconds and never past their expiry;
+  new metric `mindd_context_token_checks_total{result}`. Against an older mindD
+  the check is skipped. See [Context](website/docs/ops/context.md#calling-it).
 - `observability.metrics.tenant_label` (default `false`) adds a `tenant` label
   to `mindd.op.duration`.
 - `auth.issuers` lets systems other than `mindctl` mint tokens with their own

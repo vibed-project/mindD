@@ -7,9 +7,12 @@ import (
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/vibed-project/mindD/internal/mcptools"
 	planecfg "github.com/vibed-project/mindD/internal/plane/config"
+	"github.com/vibed-project/mindD/internal/plane/edge"
 	"github.com/vibed-project/mindD/internal/recall"
 	"github.com/vibed-project/mindD/internal/version"
 	"github.com/vibed-project/mindD/pkg/client"
@@ -50,12 +53,13 @@ func requestToken(_ context.Context, req *mcp.CallToolRequest) (string, error) {
 
 // mcpHandler serves /mcp: streamable HTTP, stateless, so any replica can take
 // any request and no session id is kept. In front of the SDK's handler, in
-// order: the Origin check, the bearer check, and the body limit.
-func mcpHandler(cfg planecfg.MCP, srv *mcp.Server, log *slog.Logger) http.Handler {
+// order: the Origin check, the bearer check, the token check with mindd, and
+// the body limit.
+func mcpHandler(cfg planecfg.MCP, srv *mcp.Server, chk *edge.Checker, log *slog.Logger) http.Handler {
 	h := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv }, &mcp.StreamableHTTPOptions{
 		Stateless: true, JSONResponse: true, Logger: log,
 	})
-	return checkOrigin(cfg.AllowedOrigins, requireBearer(http.MaxBytesHandler(h, maxHTTPBody)))
+	return checkOrigin(cfg.AllowedOrigins, requireBearer(checkToken(chk, http.MaxBytesHandler(h, maxHTTPBody))))
 }
 
 // checkOrigin refuses browser requests from origins not on the allowlist, so
@@ -92,9 +96,28 @@ func checkOrigin(allowed []string, next http.Handler) http.Handler {
 	})
 }
 
+// checkToken asks mindd about the bearer token before the request reaches the
+// MCP server. A token mindd refuses gets 401 with error="invalid_token", which
+// tells an MCP host to get a new one, rather than a tool error per call.
+func checkToken(chk *edge.Checker, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		me, err := chk.Check(r.Context(), recall.Bearer(r.Header.Get("Authorization")))
+		switch status.Code(err) {
+		case codes.OK:
+			next.ServeHTTP(w, r.WithContext(edge.WithCaller(r.Context(), me)))
+		case codes.Unauthenticated:
+			w.Header().Set("WWW-Authenticate", `Bearer realm="mindd-context", error="invalid_token", error_description="mindD did not accept this token"`)
+			http.Error(w, "invalid token: "+status.Convert(err).Message(), http.StatusUnauthorized)
+		default:
+			w.Header().Set("Retry-After", "5")
+			http.Error(w, "the token could not be checked: mindD is unavailable", http.StatusServiceUnavailable)
+		}
+	})
+}
+
 // requireBearer answers a request without a bearer token with 401 and a
 // WWW-Authenticate challenge, as MCP's authorization spec asks. The token
-// itself is checked by mindd on every read it authorizes.
+// itself is checked by checkToken, and by mindd on every read it authorizes.
 func requireBearer(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if recall.Bearer(r.Header.Get("Authorization")) == "" {

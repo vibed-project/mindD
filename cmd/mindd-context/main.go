@@ -37,6 +37,7 @@ import (
 	"github.com/vibed-project/mindD/internal/config"
 	"github.com/vibed-project/mindD/internal/obs"
 	planecfg "github.com/vibed-project/mindD/internal/plane/config"
+	"github.com/vibed-project/mindD/internal/plane/edge"
 	"github.com/vibed-project/mindD/internal/plane/telemetry"
 	"github.com/vibed-project/mindD/internal/recall"
 	"github.com/vibed-project/mindD/internal/version"
@@ -183,12 +184,22 @@ func cmdServe(ctx context.Context, cfgPath string, ready func(string, string)) e
 		log.Info("serving metrics", "addr", ms.Addr, "path", ms.Path)
 	}
 
+	// Every caller's token is checked with mindd before any work is done for
+	// it; mindd still authorizes each read.
+	chk := &edge.Checker{WhoAmI: edge.ClientWhoAmI(c), Recorder: rec.TokenCheck, Logger: log}
 	svc := &recall.Service{
 		Backend: recall.ClientBackend{Client: c}, Config: recallConfig(cfg.Recall), Recorder: rec, Logger: log,
+		Gate: func(ctx context.Context, token string) (context.Context, error) {
+			me, err := chk.Check(ctx, token)
+			if err != nil {
+				return nil, err
+			}
+			return edge.WithCaller(ctx, me), nil
+		},
 	}
 	var mcpH http.Handler
 	if cfg.MCP.On() && cfg.Listen.HTTPEnabled() {
-		mcpH = mcpHandler(cfg.MCP, mcpServer(cfg.MCP, c, svc), log)
+		mcpH = mcpHandler(cfg.MCP, mcpServer(cfg.MCP, c, svc), chk, log)
 	}
 	return serve(ctx, cfg.Listen, svc, mcpH, log, ready)
 }

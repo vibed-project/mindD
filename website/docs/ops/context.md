@@ -83,6 +83,16 @@ the `x-mindd-capability` metadata key (or an `Authorization` header) as
 `Bearer <token>`. A token that reads is enough: `semantic.search`,
 `graph.query`, `episodic.range` and `kv.get` on the namespaces in question.
 
+Before it reads anything, the service checks the token with mindD's
+[`Admin/WhoAmI`](../blocks/admin.md#whoami), which needs no op. A token mindD
+refuses fails at once with `UNAUTHENTICATED`; while mindD cannot be reached the
+call fails with mindD's code, such as `UNAVAILABLE`. An accepted token is
+trusted for at most 60 seconds, and never past its expiry, before mindD is
+asked again, so a token mindD stops accepting (its issuer or key removed) can
+still start calls here for up to a minute. Every read is still authorized by
+mindD itself. Against a mindD older than `WhoAmI` the check is skipped, with
+one warning in the log.
+
 ```bash
 curl -s http://127.0.0.1:7781/mindd.context.v1.Context/Recall \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
@@ -147,7 +157,9 @@ protocol revision from 2024-11-05 to 2026-07-28 is negotiated.
 
 Each request carries the caller's capability token as
 `Authorization: Bearer <token>`. A request without one gets `401` and a
-`WWW-Authenticate: Bearer` challenge. mindD checks the token on every read or
+`WWW-Authenticate: Bearer` challenge; one whose token mindD refuses gets `401`
+with `error="invalid_token"`, which tells the host to get a new token, and
+`503` while mindD cannot check it. mindD checks the token on every read or
 write a tool makes, so a tool can never do more than the token allows.
 
 | Tool | Does |
@@ -204,3 +216,4 @@ listener. With `observability.metrics.addr` set:
 | `mindd_context_recall_empty_total` | |
 | `mindd_context_lane_errors_total` | `lane`, `code` |
 | `mindd_context_budget_dropped_total` | |
+| `mindd_context_token_checks_total` | `result`: `cached`, `verified`, `rejected`, `error`, `unsupported` |

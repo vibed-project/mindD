@@ -19,12 +19,14 @@ import (
 //	mindd_context_recall_empty_total
 //	mindd_context_lane_errors_total{lane,code}
 //	mindd_context_budget_dropped_total
+//	mindd_context_token_checks_total{result}     cached, verified, rejected, error, unsupported
 type Context struct {
 	duration metric.Float64Histogram
 	items    metric.Int64Counter
 	empty    metric.Int64Counter
 	errors   metric.Int64Counter
 	dropped  metric.Int64Counter
+	checks   metric.Int64Counter
 }
 
 var _ recall.Recorder = (*Context)(nil)
@@ -51,6 +53,10 @@ func NewContext(mp metric.MeterProvider) (*Context, error) {
 	}
 	if c.errors, err = m.Int64Counter("mindd.context.lane.errors",
 		metric.WithDescription("Lane reads that failed, by lane and gRPC code.")); err != nil {
+		return nil, err
+	}
+	if c.checks, err = m.Int64Counter("mindd.context.token.checks",
+		metric.WithDescription("Caller tokens checked at the edge, by result.")); err != nil {
 		return nil, err
 	}
 	if c.dropped, err = m.Int64Counter("mindd.context.budget.dropped",
@@ -84,4 +90,9 @@ func (c *Context) Recall(d time.Duration, kinds map[string]int, dropped int) {
 	if dropped > 0 {
 		c.dropped.Add(ctx, int64(dropped))
 	}
+}
+
+// TokenCheck counts one check of a caller's token at the edge.
+func (c *Context) TokenCheck(result string) {
+	c.checks.Add(context.Background(), 1, metric.WithAttributes(attribute.String("result", result)))
 }
