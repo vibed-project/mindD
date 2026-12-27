@@ -24,6 +24,14 @@ minor versions.
   token. `mindd-context` and `mindd-ingest` connect with `mindd.tls.spiffe`.
   The Helm chart gains `extraVolumes` and `extraVolumeMounts` for mindd. See
   [SPIFFE workload identity](website/docs/ops/spiffe.md).
+- `server.spiffe.token_only` (off by default): a SPIFFE-mode mindD can also
+  serve callers that have no SVID, such as hiveD Cells, on their own gRPC port
+  (`grpc_tcp`), HTTP/JSON port (`http_addr`) or both. These serve TLS, with
+  mindD's SVID or the files in `token_only.tls`, and ask for no client
+  certificate. Every call there needs a capability token, `admins` never
+  applies, and access log lines carry `listener`. The mTLS listeners still
+  refuse every peer without an allowed SVID. See
+  [Callers without an SVID](website/docs/ops/spiffe.md#callers-without-an-svid).
 - TLS and mTLS for the HTTP/JSON gateway: `server.http.tls`, with the same
   keys as `server.grpc.tls`. Unset, the gateway serves plaintext as before.
   See [TLS and mTLS](website/docs/ops/tls.md#the-httpjson-gateway).

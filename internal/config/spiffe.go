@@ -29,6 +29,60 @@ type SPIFFEConfig struct {
 	// Admins are SPIFFE IDs, in the same form, that may call the Admin
 	// service (admin.inspect) without a token. Empty means none.
 	Admins []string `koanf:"admins"`
+	// TokenOnly, if set, opens a second gRPC listener, HTTP/JSON gateway or
+	// both for callers that have no SVID, such as hiveD Cells. Off by default.
+	TokenOnly *TokenOnlyConfig `koanf:"token_only"`
+}
+
+// TokenOnlyConfig is the token-only listener of a SPIFFE-mode mindD. It serves
+// TLS without asking for a client certificate, so a caller needs no SVID, and
+// every call there needs a capability token: an admin SVID gives nothing on
+// it. The mTLS listeners keep refusing every peer without an allowed SVID.
+type TokenOnlyConfig struct {
+	// GRPCTCP is the address of the token-only gRPC listener, e.g.
+	// "0.0.0.0:7778". Empty: none.
+	GRPCTCP string `koanf:"grpc_tcp"`
+	// HTTPAddr is the address of the token-only HTTP/JSON gateway, e.g.
+	// "0.0.0.0:8081". Empty: none.
+	HTTPAddr string `koanf:"http_addr"`
+	// TLS names a server certificate and key to serve on these listeners,
+	// for example one with a DNS name that callers without the trust bundle
+	// can verify. Unset: mindD serves its X.509-SVID. A client CA is not
+	// allowed: these listeners ask for no client certificate.
+	TLS *TLSConfig `koanf:"tls"`
+}
+
+func (t *TokenOnlyConfig) validate(srv ServerConfig) error {
+	if t == nil {
+		return nil
+	}
+	if t.GRPCTCP == "" && t.HTTPAddr == "" {
+		return errors.New("grpc_tcp or http_addr required")
+	}
+	taken := map[string]string{}
+	for _, a := range []struct{ key, addr string }{
+		{"server.grpc.tcp", srv.GRPC.TCP},
+		{"server.http.addr", srv.HTTP.Addr},
+		{"grpc_tcp", t.GRPCTCP},
+		{"http_addr", t.HTTPAddr},
+	} {
+		if a.addr == "" {
+			continue
+		}
+		if other, ok := taken[a.addr]; ok {
+			return fmt.Errorf("%s is %q, the same address as %s: the token-only listener needs its own port", a.key, a.addr, other)
+		}
+		taken[a.addr] = a.key
+	}
+	if c := t.TLS; c != nil {
+		switch {
+		case c.ClientCAFile != "" || c.RequireClientCert:
+			return errors.New("tls: client_ca_file and require_client_cert are not allowed: the token-only listener asks for no client certificate")
+		case (c.CertFile == "") != (c.KeyFile == ""):
+			return errors.New("tls: cert_file and key_file required together")
+		}
+	}
+	return nil
 }
 
 func (s *SPIFFEConfig) validate(srv ServerConfig) error {
@@ -53,6 +107,9 @@ func (s *SPIFFEConfig) validate(srv ServerConfig) error {
 	}
 	if srv.HTTP.TLS != nil && srv.HTTP.TLS.CertFile != "" {
 		return errors.New("server.http.tls is set too: SPIFFE serves the gateway with its SVID; remove one")
+	}
+	if err := s.TokenOnly.validate(srv); err != nil {
+		return fmt.Errorf("token_only: %w", err)
 	}
 	return nil
 }

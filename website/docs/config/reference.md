@@ -111,6 +111,12 @@ server:
     socket: unix:///run/spire/agent/public/api.sock
     allowed_peers: ["spiffe://example.org/hived/*/keeper"]
     admins: ["spiffe://example.org/ops/mindctl"]
+    token_only:                   # optional; for callers without an SVID
+      grpc_tcp: "0.0.0.0:7778"    # TLS, no client certificate, token on every call
+      http_addr: "0.0.0.0:8081"   # the same for the HTTP/JSON gateway
+      tls:                        # optional; unset serves mindD's SVID
+        cert_file: /etc/.../token.crt
+        key_file:  /etc/.../token.key
   shutdown_timeout: 10s           # default 10s
 ```
 
@@ -123,6 +129,7 @@ server:
 | `server.http.addr` | empty (gateway disabled) |
 | `server.http.tls` | absent (plaintext) |
 | `server.spiffe` | absent (no SPIFFE); see [SPIFFE workload identity](../ops/spiffe.md) |
+| `server.spiffe.token_only` | absent (no token-only listener); see [Callers without an SVID](../ops/spiffe.md#callers-without-an-svid) |
 | `server.shutdown_timeout` | `10s` |
 
 :::note The TCP listener cannot be turned off
