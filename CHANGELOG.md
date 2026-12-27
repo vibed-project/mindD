@@ -136,6 +136,14 @@ minor versions.
   which covers every archive, with a `checksums.txt.sigstore.json` bundle.
   See [Install → Verify signatures](website/docs/install.md#verify-signatures).
 
+### Fixed
+
+- Postgres drivers make their schema changes under one advisory lock. Replicas
+  that started together against an empty or older database could fail with
+  `duplicate key value violates unique constraint "pg_type_typname_nsp_index"`
+  (or `pg_extension_name_index`) and exit. The migration runners of kv,
+  episodic and lease are now one shared runner; recorded versions are unchanged.
+
 ### Changed
 
 - Access-log lines and spans name the caller of every call with a verified

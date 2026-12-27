@@ -316,6 +316,10 @@ stores nodes and edges in shared `graph_*` tables and runs the bounded walk in
 Go inside a read transaction.
 
 Postgres migrations always run at startup; there is no config key to skip them.
+Every driver makes its schema changes under one Postgres advisory lock, so
+replicas that start together against one database wait for each other instead
+of failing. The lock is held only while a driver checks and changes its
+schema, and is released when that connection closes, even if mindD crashes.
 
 ## namespaces
 
