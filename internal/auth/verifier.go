@@ -31,9 +31,9 @@ func NewVerifier(cfg config.AuthConfig) (TokenVerifier, error) {
 	)
 	switch cfg.Verifier {
 	case "paseto":
-		builtin, err = newPASETOVerifier(tokenIssuer, cfg.PASETO)
+		builtin, err = newPASETOVerifier(tokenIssuer, cfg.Audience, cfg.PASETO)
 	case "jwt":
-		builtin, err = newJWTVerifier(tokenIssuer, cfg.JWT)
+		builtin, err = newJWTVerifier(tokenIssuer, cfg.Audience, cfg.JWT)
 	default:
 		return nil, fmt.Errorf("unknown verifier %q", cfg.Verifier)
 	}
@@ -90,7 +90,7 @@ func Features(v TokenVerifier) []string {
 // mints.
 type IssueOption func(*issueOptions)
 
-type issueOptions struct{ subject, issuer string }
+type issueOptions struct{ subject, issuer, audience string }
 
 // WithSubject names the principal the agent acts for (claim sub). Without it,
 // or with "", the subject is the agent.
@@ -103,6 +103,28 @@ func WithSubject(subject string) IssueOption {
 // built-in issuer's.
 func WithIssuer(issuer string) IssueOption {
 	return func(o *issueOptions) { o.issuer = issuer }
+}
+
+// WithAudience names the service the token is for (claim aud). Without it, or
+// with "", the token has no aud claim.
+func WithAudience(audience string) IssueOption {
+	return func(o *issueOptions) { o.audience = audience }
+}
+
+// audienceOK reports whether an aud claim, a string or a list of strings,
+// names want. An empty want accepts anything.
+func audienceOK(aud any, want string) bool {
+	switch a := aud.(type) {
+	case string:
+		return a == want
+	case []any:
+		for _, v := range a {
+			if s, ok := v.(string); ok && s == want {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func newIssueOptions(opts []IssueOption) issueOptions {

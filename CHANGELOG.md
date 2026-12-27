@@ -11,6 +11,11 @@ minor versions.
 
 ### Added
 
+- `auth.audience` and `auth.issuers[].audience` (default empty: not checked).
+  When set, a token of that issuer must carry that `aud`, or a list holding
+  it, so a token minted for another service is refused. `mindctl token issue
+  --audience` mints one. See
+  [Audience](website/docs/concepts/capabilities.md#audience).
 - Optional SPIFFE workload identity, `server.spiffe` (off by default). mindD
   takes its X.509-SVID from the Workload API and serves the gRPC listener and
   the HTTP/JSON gateway over mTLS, admitting only the SPIFFE IDs in

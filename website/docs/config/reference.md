@@ -194,6 +194,7 @@ provider and no `/metrics` server. In `otlp` metrics mode there is no
 auth:
   verifier: paseto                # paseto | jwt; default paseto
   strict_ops: false               # true rejects tokens that grant a bare verb; default false until 1.0
+  audience: ""                    # aud the built-in issuer's tokens must carry; default empty (not checked)
   paseto:
     public_key_hex: "..."         # singular; back-compat
     public_key_hexes:             # rotation list; all keys are trusted
@@ -211,6 +212,7 @@ auth:
       paseto: { public_key_hexes: ["<keeper-public-key>"] }   # or jwt: {...}
       tenants: ["colony-*"]       # tenants it may assert
       max_ttl: 1h                 # longest token lifetime
+      audience: mindd             # optional; aud its tokens must carry
 ```
 
 Only one verifier is active at a time for the built-in issuer. `verifier: paseto` requires at least one
@@ -226,8 +228,10 @@ instead. Do not put a private key in this file.
 
 Each entry in `issuers` needs a `name` (unique, not `mindd`), exactly one of
 `paseto` and `jwt` with the same fields as above, `tenants` and `max_ttl`. None
-has a default. Two issuers cannot share a key. See
-[Token issuers](../concepts/capabilities.md#token-issuers).
+has a default. Two issuers cannot share a key. `audience`, on `auth` and on
+each issuer, is optional: when set, a token must carry that `aud` (or a list
+holding it). See [Token issuers](../concepts/capabilities.md#token-issuers) and
+[Audience](../concepts/capabilities.md#audience).
 
 :::danger Do not use the example key
 `configs/example.yaml`, `configs/compose.yaml` and the quickstart all set
@@ -435,7 +439,7 @@ differ, so one can be encrypted while another stays plaintext. See
 
 | Section | Hot-reloadable? |
 |---|---|
-| `auth.verifier`, keys, `issuers` and `strict_ops` | yes |
+| `auth.verifier`, keys, `issuers`, `strict_ops` and `audience` | yes |
 | `policy.*` | yes |
 | `observability.logging.level` | yes |
 | TLS certificate, key and client CA files (`server.grpc.tls`, `server.http.tls`) | read again when the files change |

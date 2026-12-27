@@ -109,6 +109,7 @@ func cmdTokenIssue(args []string) int {
 		nsList       = fs.String("ns", "", "comma-separated namespace patterns, e.g. 'kv/scratchpad,kv/tool-*' (required)")
 		opsList      = fs.String("ops", "kv.get,kv.put,kv.delete,kv.scan", "comma-separated allowed ops: <block>.<verb>, <block>.* or *")
 		issuer       = fs.String("issuer", "", "issuer name, when signing with the key of one configured in auth.issuers (default: the built-in issuer)")
+		audience     = fs.String("audience", "", "aud claim: the service the token is for, checked where auth.audience or the issuer's audience is set (default: none)")
 		ttl          = fs.Duration("ttl", time.Hour, "lifetime")
 		tokenID      = fs.String("jti", "", "optional token id")
 		keyPrefix    repeated
@@ -140,7 +141,7 @@ func cmdTokenIssue(args []string) int {
 			"prefer <block>.<verb> (kv.get) or <block>.* (kv.*). A server with auth.strict_ops rejects this token.\n",
 			strings.Join(bare, ", "))
 	}
-	opts := []auth.IssueOption{auth.WithSubject(*subject), auth.WithIssuer(*issuer)}
+	opts := []auth.IssueOption{auth.WithSubject(*subject), auth.WithIssuer(*issuer), auth.WithAudience(*audience)}
 	var tok string
 	switch *format {
 	case "paseto":
