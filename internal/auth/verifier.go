@@ -68,8 +68,16 @@ const (
 // Features lists the token restrictions that are enforced while v verifies
 // tokens. It looks through a VerifierHolder, so it follows a reload.
 func Features(v TokenVerifier) []string {
-	if h, ok := v.(*VerifierHolder); ok {
-		v = h.Verifier()
+	for {
+		if h, ok := v.(*VerifierHolder); ok {
+			v = h.Verifier()
+			continue
+		}
+		if u, ok := v.(interface{ Unwrap() TokenVerifier }); ok {
+			v = u.Unwrap()
+			continue
+		}
+		break
 	}
 	features := []string{FeatureKeyPrefixes}
 	if _, ok := v.(strictOps); ok {
