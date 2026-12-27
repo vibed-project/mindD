@@ -8,7 +8,7 @@ sidebar_position: 4
 mindD stores an agent's memory: cached tool results, conversation history,
 embeddings, blobs and locks. A compromised sidecar therefore exposes everything
 the agents around it have read or written. This page is the deployment
-checklist, the list of weaknesses we already know about in v0.3.0, and how to
+checklist, the list of weaknesses we already know about in v0.4.0, and how to
 report one we do not.
 
 ## Turn on tenant isolation if you are multi-tenant
@@ -147,6 +147,17 @@ wait out the longest live token TTL, then drop the old key. On a suspected
 compromise, skip the overlap and remove the old key in one `SIGHUP`. See
 [Key rotation](./ops/key-rotation.md).
 
+## Fixed since v0.3.0
+
+v0.4.0 fixes three ways a token or a policy reached further than it should.
+Policy rules that match on `namespace` now apply to artifact uploads; up to
+v0.3.0 they never matched one. PASETO tokens are refused before their `nbf`.
+A bare `inspect` grant no longer reaches `admin.inspect`. It also updates
+`golang.org/x/net` for GO-2026-7051. Read the **Upgrading from 0.3.0**
+section of
+[CHANGELOG.md](https://github.com/vibed-project/mindD/blob/main/CHANGELOG.md)
+before you upgrade: rules and tokens that did nothing before now take effect.
+
 ## Fixed since v0.2.0
 
 v0.3.0 updates gRPC, `golang.org/x/net`, `golang.org/x/text` and
@@ -164,12 +175,9 @@ The **Security** and **Upgrading from 0.1.0** sections of
 [CHANGELOG.md](https://github.com/vibed-project/mindD/blob/main/CHANGELOG.md)
 list every fix and what to check before upgrading.
 
-## Known limitations in v0.3.0
+## Known limitations in v0.4.0
 
-These are the weaknesses we have found and documented. They are listed under
-**Known limitations** in
-[CHANGELOG.md](https://github.com/vibed-project/mindD/blob/main/CHANGELOG.md)
-as well.
+These are the weaknesses we have found and documented.
 
 | Limitation | Impact | What to do instead |
 |---|---|---|
@@ -179,6 +187,7 @@ as well.
 | Expired leases are never reclaimed from storage. | Rows accumulate in the `leases` table. Correctness is unaffected: expired leases are not honoured. | Prune out of band if the table grows. |
 | The check against two semantic namespaces sharing a Postgres table compares connection strings. | Two different strings for one database, or a second server on it, are not checked. | Keep table names distinct yourself. See [Semantic](./blocks/semantic.md). |
 | The gRPC reflection service is on by default and is exempt from auth. | An exposed sidecar reveals its schema to anonymous callers. | Set `server.grpc.reflection: false`, and do not expose the sidecar. |
+| Access logs and spans name the caller: `tenant`, `agent`, `subject`, `token_id` and `issuer`. | If your tokens name people, logs and traces hold personal data. | Limit who can read them and how long they are kept, or mint tokens whose agent and subject do not name people. See [Observability](./ops/observability.md#logs). |
 
 ## Supported versions
 
@@ -189,7 +198,7 @@ the next tagged release; there are no backports to earlier tags.
 | Version | Supported |
 |---------|-----------|
 | `main` | yes |
-| `v0.3.x` (latest tag) | yes |
+| `v0.4.x` (latest tag) | yes |
 | Older tags | no |
 
 ## Reporting a vulnerability

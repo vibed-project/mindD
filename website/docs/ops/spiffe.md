@@ -5,9 +5,8 @@ sidebar_position: 1.5
 
 # SPIFFE workload identity (optional)
 
-:::note Not yet released
-`server.spiffe` and `server.spiffe.token_only` are on `main` and ship in the
-next release.
+:::note Since v0.4.0
+`server.spiffe` and `server.spiffe.token_only` are in mindD v0.4.0 and later.
 :::
 
 On a platform that runs [SPIRE](https://spiffe.io/docs/latest/spire-about/)
@@ -164,9 +163,10 @@ services reach the mTLS port.
 
 ### hiveD
 
-Put hiveD's Keeper in `allowed_peers`, as above, and point the Cells at the
-token-only port: hiveD's mindD endpoint for Cells is
-`https://<mindd-host>:7778`. The Keeper mints each Run a token with
+This needs hiveD v0.5.0 or later; older releases mint no `aud` or
+`key_prefixes` and cannot reach a token-only port. Put hiveD's Keeper in
+`allowed_peers`, as above, and point the Cells at the token-only port:
+hiveD's mindD endpoint for Cells is `https://<mindd-host>:7778`. The Keeper mints each Run a token with
 `aud: mindd` and `key_prefixes`, as issuer `hived-keeper`. Let Cells reach only
 the token-only port, for example in Kubernetes:
 
