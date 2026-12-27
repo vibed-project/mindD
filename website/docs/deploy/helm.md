@@ -171,12 +171,18 @@ config:
       tls:
         cert_file: /etc/mindd/tls/tls.crt
         key_file:  /etc/mindd/tls/tls.key
+    http:
+      addr: "0.0.0.0:8080"
+      tls:                            # the HTTP/JSON gateway, same files
+        cert_file: /etc/mindd/tls/tls.crt
+        key_file:  /etc/mindd/tls/tls.key
 ```
 
 The chart mounts the named Secret at `/etc/mindd/tls/`. cert-manager produces
 Secrets in exactly the same `kubernetes.io/tls` shape. Both `cert_file` and
 `key_file` must be set; a `tls:` block with only `client_ca_file` is ignored and
-the listener stays plaintext.
+the listener stays plaintext. mindD reads the files again when cert-manager
+renews the Secret, so a new certificate needs no restart.
 
 ### Multiple replicas
 
@@ -291,8 +297,6 @@ namespaces, exporters and encryption keys. See
   you already run; the chart only references Secrets.
 - **Run Postgres, an object store or anything else.** Bring your own backends; the chart
   injects connection strings via env from your existing Secrets.
-- **Configure the gateway with TLS.** The HTTP gateway has no TLS option in
-  this release. Terminate at your ingress.
 - **Restrict network reach.** The gRPC reflection service is unauthenticated
   (see [Security](../security.md)); keep the Service `ClusterIP`, add a
   NetworkPolicy, and set `config.server.grpc.reflection: false` on a shared

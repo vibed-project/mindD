@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"crypto/tls"
-	"crypto/x509"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -18,6 +17,7 @@ import (
 	"google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/reflection"
+	"google.golang.org/grpc/test/bufconn"
 
 	adminv1 "github.com/vibed-project/mindD/gen/mindd/admin/v1"
 	artifactv1 "github.com/vibed-project/mindD/gen/mindd/artifact/v1"
@@ -171,25 +171,23 @@ func (s *Server) Start() (<-chan error, error) {
 		if err != nil {
 			return nil, fmt.Errorf("listen tcp %s: %w", s.cfg.GRPC.TCP, err)
 		}
-		tlsMode := "plaintext"
-		if s.cfg.GRPC.TLS != nil && s.cfg.GRPC.TLS.CertFile != "" {
-			tlsCfg, err := buildServerTLS(s.cfg.GRPC.TLS)
+		if TLSOn(s.cfg.GRPC.TLS) {
+			files, err := newCertFiles(s.cfg.GRPC.TLS, s.log)
 			if err != nil {
 				_ = lis.Close()
 				return nil, fmt.Errorf("tcp tls: %w", err)
 			}
-			lis = tls.NewListener(lis, tlsCfg)
-			tlsMode = "tls"
-			if s.cfg.GRPC.TLS.ClientCAFile != "" {
-				tlsMode = "mtls"
-			}
+			// gRPC requires h2 to be negotiated via ALPN. Without it, recent
+			// grpc-go versions fail the handshake with "missing selected ALPN
+			// property" (see grpc/grpc-go#434).
+			lis = tls.NewListener(lis, files.serverConfig([]string{"h2"}))
 		}
 		s.listeners = append(s.listeners, lis)
 		s.log.Info(
 			"listening",
 			slog.String("transport", "tcp"),
 			slog.String("addr", s.cfg.GRPC.TCP),
-			slog.String("security", tlsMode),
+			slog.String("security", TLSMode(s.cfg.GRPC.TLS)),
 		)
 		serveWG.Add(1)
 		go func() {
@@ -247,6 +245,16 @@ func (s *Server) ServeListener(lis net.Listener) <-chan error {
 	return errs
 }
 
+// InProcess serves the gRPC server on an in-memory listener as well, and
+// returns a dialer for it. The HTTP/JSON gateway uses it when the TCP
+// listener needs TLS or a client certificate, so that it does not need either.
+// Calls through it pass the same interceptors as every other call.
+func (s *Server) InProcess() func(context.Context, string) (net.Conn, error) {
+	lis := bufconn.Listen(1 << 20)
+	_ = s.ServeListener(lis)
+	return func(ctx context.Context, _ string) (net.Conn, error) { return lis.DialContext(ctx) }
+}
+
 // Shutdown gracefully stops the gRPC server. If ctx is cancelled before
 // shutdown completes, the server is force-stopped.
 func (s *Server) Shutdown(ctx context.Context) error {
@@ -264,46 +272,6 @@ func (s *Server) Shutdown(ctx context.Context) error {
 		_ = os.Remove(s.udsPath)
 	}
 	return nil
-}
-
-// buildServerTLS loads the server cert+key and optionally the client CA
-// bundle, returning a *tls.Config suitable for tls.NewListener.
-//
-// When ClientCAFile is set, ClientAuth is RequireAndVerifyClientCert if
-// RequireClientCert is true, otherwise VerifyClientCertIfGiven.
-func buildServerTLS(cfg *config.TLSConfig) (*tls.Config, error) {
-	if cfg.CertFile == "" || cfg.KeyFile == "" {
-		return nil, errors.New("tls: cert_file and key_file required")
-	}
-	cert, err := tls.LoadX509KeyPair(cfg.CertFile, cfg.KeyFile)
-	if err != nil {
-		return nil, fmt.Errorf("load keypair: %w", err)
-	}
-	out := &tls.Config{
-		Certificates: []tls.Certificate{cert},
-		MinVersion:   tls.VersionTLS13,
-		// gRPC requires h2 to be negotiated via ALPN. Without this, recent
-		// grpc-go versions fail the handshake with "missing selected ALPN
-		// property" (see grpc/grpc-go#434).
-		NextProtos: []string{"h2"},
-	}
-	if cfg.ClientCAFile != "" {
-		caPEM, err := os.ReadFile(cfg.ClientCAFile)
-		if err != nil {
-			return nil, fmt.Errorf("read client_ca_file: %w", err)
-		}
-		pool := x509.NewCertPool()
-		if !pool.AppendCertsFromPEM(caPEM) {
-			return nil, fmt.Errorf("client_ca_file: no PEM blocks parsed")
-		}
-		out.ClientCAs = pool
-		if cfg.RequireClientCert {
-			out.ClientAuth = tls.RequireAndVerifyClientCert
-		} else {
-			out.ClientAuth = tls.VerifyClientCertIfGiven
-		}
-	}
-	return out, nil
 }
 
 func prepareUDS(path string) error {

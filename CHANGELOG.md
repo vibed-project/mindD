@@ -11,6 +11,11 @@ minor versions.
 
 ### Added
 
+- TLS and mTLS for the HTTP/JSON gateway: `server.http.tls`, with the same
+  keys as `server.grpc.tls`. Unset, the gateway serves plaintext as before.
+  See [TLS and mTLS](website/docs/ops/tls.md#the-httpjson-gateway).
+- Both listeners read their certificate, key and client CA again when the files
+  change, so a rotated certificate is served without a restart.
 - `mindd-context` checks each caller's token with mindD's `Admin/WhoAmI`
   before doing any work, so a refused token fails at once: `UNAUTHENTICATED`
   over gRPC and HTTP, `401` with `error="invalid_token"` on `/mcp`. Accepted
@@ -138,6 +143,9 @@ minor versions.
 
 ### Fixed
 
+- The HTTP/JSON gateway works when `server.grpc.tls` is set. It dialled the
+  gRPC listener without TLS and failed; it now reaches the server in process,
+  so it needs no client certificate either.
 - Postgres drivers make their schema changes under one advisory lock. Replicas
   that started together against an empty or older database could fail with
   `duplicate key value violates unique constraint "pg_type_typname_nsp_index"`

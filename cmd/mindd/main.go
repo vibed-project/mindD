@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"time"
 
+	"google.golang.org/grpc"
+
 	"github.com/vibed-project/mindD/internal/admin"
 	"github.com/vibed-project/mindD/internal/artifact"
 	artfsdrv "github.com/vibed-project/mindD/internal/artifact/drivers/fs"
@@ -248,10 +250,14 @@ func run() error {
 		if grpcDial == "" {
 			grpcDial = cfg.Server.GRPC.UDS
 		}
-		if grpcDial == "" {
-			return fmt.Errorf("server.http.addr set but no grpc listener configured")
+		var gwOpts []grpc.DialOption
+		if server.TLSOn(cfg.Server.GRPC.TLS) || grpcDial == "" {
+			// The gateway has no certificate of its own: it reaches the gRPC
+			// server in process rather than through the TLS listener.
+			grpcDial = "passthrough:///in-process"
+			gwOpts = append(gwOpts, grpc.WithContextDialer(srv.InProcess()))
 		}
-		mux, err := server.NewHTTPGateway(ctx, grpcDial)
+		mux, err := server.NewHTTPGateway(ctx, grpcDial, gwOpts...)
 		if err != nil {
 			return fmt.Errorf("http gateway: %w", err)
 		}
@@ -260,14 +266,26 @@ func run() error {
 			Handler:           mux,
 			ReadHeaderTimeout: 5 * time.Second,
 		}
+		if server.TLSOn(cfg.Server.HTTP.TLS) {
+			if gatewayServer.TLSConfig, err = server.HTTPTLS(cfg.Server.HTTP.TLS, log); err != nil {
+				return fmt.Errorf("http gateway tls: %w", err)
+			}
+		}
 		log.Info(
 			"listening",
 			slog.String("transport", "http"),
 			slog.String("purpose", "gateway"),
 			slog.String("addr", cfg.Server.HTTP.Addr),
+			slog.String("security", server.TLSMode(cfg.Server.HTTP.TLS)),
 		)
 		go func() {
-			if err := gatewayServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			var err error
+			if gatewayServer.TLSConfig != nil {
+				err = gatewayServer.ListenAndServeTLS("", "")
+			} else {
+				err = gatewayServer.ListenAndServe()
+			}
+			if err != nil && !errors.Is(err, http.ErrServerClosed) {
 				gatewayServerErr <- err
 			}
 		}()
