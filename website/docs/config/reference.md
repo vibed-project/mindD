@@ -298,10 +298,12 @@ typo in `effect` or a missing `bucket.rate_per_second` fails at startup with a
 The whole `policy` block is reloaded on `SIGHUP`. See
 [Hot reload](./hot-reload.md).
 
-:::warning Namespace rules and streaming RPCs on v0.1.0
+:::warning Namespace rules and streaming RPCs before v0.4.0
 On v0.1.0, `match.namespace` and `cap` rules did not apply to `KV/Scan`,
 `Episodic/Range`, `Episodic/Tail`, `Artifact/Put`, `Artifact/Get` or
-`Artifact/List`. Fixed in v0.2.0. See [Security](../security.md).
+`Artifact/List`. v0.2.0 fixed this for every method but `Artifact/Put`: up to
+v0.3.0, rules that match on `namespace` never applied to an upload. Fixed in
+v0.4.0. See [Security](../security.md).
 :::
 
 ## backends

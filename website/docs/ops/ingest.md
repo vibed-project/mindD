@@ -10,15 +10,10 @@ it reads documents from sources and stores them, and what it makes of them, in
 mindD. It is a **client** of mindD. It never touches a database or a driver; it
 calls the same gRPC API as any agent, with a token of its own.
 
-:::info Not released yet
-`mindd-ingest` is on `main` and ships in the next release; v0.3.0 and earlier
-do not include it. Until then, build it from a checkout (`make build` produces
-`bin/mindd-ingest`) or build the container image yourself (see
-[Docker image](../deploy/docker.md#build-it-yourself)).
-:::
-
-:::note Preview
-Four connectors ship, [`fs`](#fs-a-directory-tree), [`s3`](#s3-a-bucket),
+:::note Preview, since v0.4.0
+`mindd-ingest` is in v0.4.0 and later; earlier releases do not include it.
+Its configuration and behaviour may still change. Four connectors ship,
+[`fs`](#fs-a-directory-tree), [`s3`](#s3-a-bucket),
 [`git`](#git-a-repository) and [`push`](#push-documents-sent-over-http), and
 one pipeline, [`text`](#the-text-pipeline), for plain text, Markdown, HTML, PDF,
 DOCX and PPTX. The binary ships in the release archives and in the container
@@ -385,10 +380,9 @@ Alert on `lag` growing past a few intervals, and on a rising `failed` count.
 
 The image holds `mindd-ingest` beside `mindd`, and the Helm chart runs it as its
 own Deployment when `ingest.enabled` is true (it is off by default). The
-Deployment uses the same `image.repository` and `image.tag` as `mindd`; the
-v0.3.0 image has no `mindd-ingest`, so until the next release set `image.tag`
-to an image you built from `main`. Create the
-token Secret first; the chart never renders a token:
+Deployment uses the same `image.repository` and `image.tag` as `mindd`, so
+the image must be v0.4.0 or later; older images have no `mindd-ingest`.
+Create the token Secret first; the chart never renders a token:
 
 ```bash
 kubectl create secret generic mindd-ingest-token --from-literal=token="$TOKEN"

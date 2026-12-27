@@ -17,11 +17,10 @@ token of the caller who asked, so a bundle never holds anything the caller
 could not have read from mindD directly. A caller with a narrower token gets
 the part of the bundle that token may read, and a warning for the rest.
 
-:::note Preview, not yet released
-`mindd-context` is on `main` and not in any release yet: the next release's
-archives and container image will carry it; until then build it from source
-with `make build` (see [Install](../install.md)). The API (`mindd.context.v1`)
-and the MCP tools may change before a release.
+:::note Preview, since v0.4.0
+`mindd-context` is in the v0.4.0 release archives and container image and in
+later ones (see [Install](../install.md)). The API (`mindd.context.v1`) and
+the MCP tools may still change between minor versions.
 :::
 
 ## Commands

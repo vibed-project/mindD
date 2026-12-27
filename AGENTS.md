@@ -21,15 +21,15 @@ six kinds of memory agent stacks keep reinventing:
 
 Agents talk to the sidecar; the sidecar talks to the substrate. The design
 follows Dapr's building-block model, narrowed to memory/state. Status is
-**feature-complete against the roadmap, pre-release**: all six blocks work, but
-nothing is released and proto shapes may still change.
+**pre-1.0**: all six blocks work and are released (latest tag in
+`CHANGELOG.md`), but proto shapes may still change between minor versions.
 
 Out of scope by design: the `mindd` sidecar is **not** an agent framework, an
 inference cache, a context-window compiler, or a vector DB; extraction, ranking
 judgment and prompt assembly never run inside it. Don't add those. That work
 belongs to the context plane, a client of the public API: `mindd-ingest`
 (`cmd/mindd-ingest`) and `mindd-context` (`cmd/mindd-context`, `internal/recall`),
-both preview and unreleased. See `docs/adr/0004-context-plane.md`.
+both released as previews. See `docs/adr/0004-context-plane.md`.
 
 ## Layout
 

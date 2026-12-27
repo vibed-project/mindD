@@ -9,6 +9,50 @@ minor versions.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
+Scoped and attributed access, workload identity, and the context plane in
+preview. Tokens can be confined to key prefixes, checked for their audience
+and minted by other issuers; mindD can take a SPIFFE identity and still serve
+callers without one on a token-only port; access logs and spans name the
+caller. `mindd-ingest` and `mindd-context` ship in the release archives, the
+image and the Helm chart. The release also fixes policy rules that never
+applied to artifact uploads and PASETO tokens used before their `nbf`.
+hiveD v0.5.0 is the first hiveD release that uses these tokens for its Cells.
+
+### Upgrading from 0.3.0
+
+Check these before you replace a running server.
+
+- **Tokens that relied on admin introspection.** A bare `inspect` grant no
+  longer reaches `Admin/ListNamespaces`. Reissue a token minted with `--ops
+  inspect` for that purpose with `admin.inspect`.
+- **Namespace policy rules now apply to `Artifact/Put`.** A `deny` rule now
+  blocks uploads, a `rate_limit` or `cap` rule now counts them, and under
+  `default: deny` a namespace `allow` rule now admits them. Check your rules
+  before you upgrade. A refused upload returns the policy's status, for
+  example `PermissionDenied` or `ResourceExhausted`, instead of
+  `InvalidArgument`.
+- **PASETO tokens are refused before their `nbf`**, with one minute of clock
+  skew. A token minted by another system for later use no longer works at
+  once. Tokens minted by `mindctl` are not affected.
+- **`mindctl mcp` returns other shapes.** `kv_get` returns `{found, value,
+  version}` instead of the raw value or `(not found)`; `kv_put`,
+  `semantic_upsert` and `episodic_append` return objects instead of
+  sentences; `episodic_range` fails when the stream breaks part-way. Update
+  prompts or scripts that parse the old text.
+- **`mindctl token issue` without `--ops`** now mints
+  `kv.get,kv.put,kv.delete,kv.scan` instead of `get,put,delete,scan`. Pass
+  `--ops` if a script needs other ops.
+- **S3 artifact credentials.** An `access_key_env` or `secret_key_env` that
+  names an empty or unset variable is now a startup error. Set the variable or
+  drop both keys to use the AWS default credential chain.
+- **Logs and spans name the caller**: `tenant`, `agent`, `subject`,
+  `token_id` and `issuer`. If your tokens name people, your logs and traces
+  now hold personal data. Check retention and access to them.
+- Configuration, the Postgres schema and the API are otherwise unchanged; every
+  new setting is off or keeps the old behaviour by default.
+
 ### Added
 
 - `auth.audience` and `auth.issuers[].audience` (default empty: not checked).
@@ -562,7 +606,8 @@ a policy engine, OpenTelemetry tracing and Prometheus metrics.
 - The gRPC reflection service is registered unconditionally and is exempt from
   auth, so an exposed sidecar reveals its schema to unauthenticated callers.
 
-[Unreleased]: https://github.com/vibed-project/mindD/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/vibed-project/mindD/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/vibed-project/mindD/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/vibed-project/mindD/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/vibed-project/mindD/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/vibed-project/mindD/releases/tag/v0.1.0
