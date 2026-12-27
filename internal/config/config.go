@@ -204,9 +204,12 @@ type AuthConfig struct {
 	Verifier string `koanf:"verifier"` // "paseto" | "jwt"
 	// StrictOps rejects every token that grants a bare verb ("get") instead
 	// of "<block>.<verb>", "<block>.*" or "*". Off by default until 1.0.
-	StrictOps bool         `koanf:"strict_ops"`
-	PASETO    PASETOConfig `koanf:"paseto"`
-	JWT       JWTConfig    `koanf:"jwt"`
+	StrictOps bool `koanf:"strict_ops"`
+	// Audience, if set, is the aud claim every token of the built-in issuer
+	// must carry (equal to it, or listing it). Empty: aud is not checked.
+	Audience string       `koanf:"audience"`
+	PASETO   PASETOConfig `koanf:"paseto"`
+	JWT      JWTConfig    `koanf:"jwt"`
 	// Issuers are trusted to mint tokens beside the built-in issuer, whose
 	// keys are PASETO or JWT above.
 	Issuers []IssuerConfig `koanf:"issuers"`
@@ -230,6 +233,9 @@ type IssuerConfig struct {
 	Tenants []string `koanf:"tenants"`
 	// MaxTTL bounds the lifetime of its tokens (exp - iat). Required.
 	MaxTTL time.Duration `koanf:"max_ttl"`
+	// Audience, if set, is the aud claim its tokens must carry (equal to it,
+	// or listing it). Empty: aud is not checked.
+	Audience string `koanf:"audience"`
 }
 
 func (i IssuerConfig) validate() error {

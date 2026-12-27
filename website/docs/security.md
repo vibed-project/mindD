@@ -85,6 +85,10 @@ is off by default so that existing tokens keep working; the default turns on at
 `--ops '*'`, which every example on this site uses for convenience, is a
 development shortcut, not a production scope.
 
+When an issuer mints tokens for several services, set `audience` on it (and
+`auth.audience` for the built-in issuer) so mindD refuses tokens meant for
+another service. See [Audience](./concepts/capabilities.md#audience).
+
 Namespace patterns are enforced on **every** RPC inside each service, before
 the driver is touched, so the token's `--ns` pattern is the boundary you can
 rely on most. See [Capability tokens](./concepts/capabilities.md).

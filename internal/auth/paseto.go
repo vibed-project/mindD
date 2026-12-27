@@ -19,20 +19,21 @@ const tokenIssuer = config.BuiltinIssuer
 const notBeforeLeeway = time.Minute
 
 type pasetoVerifier struct {
-	issuer string
-	pubs   []paseto.V4AsymmetricPublicKey
+	issuer   string
+	audience string
+	pubs     []paseto.V4AsymmetricPublicKey
 }
 
 // NewPASETOVerifier accepts tokens of the built-in issuer.
 func NewPASETOVerifier(cfg config.PASETOConfig) (TokenVerifier, error) {
-	v, err := newPASETOVerifier(tokenIssuer, cfg)
+	v, err := newPASETOVerifier(tokenIssuer, "", cfg)
 	if err != nil {
 		return nil, err
 	}
 	return v, nil
 }
 
-func newPASETOVerifier(issuer string, cfg config.PASETOConfig) (*pasetoVerifier, error) {
+func newPASETOVerifier(issuer, audience string, cfg config.PASETOConfig) (*pasetoVerifier, error) {
 	keys := cfg.AllKeys()
 	if len(keys) == 0 {
 		return nil, fmt.Errorf("paseto: at least one public key required")
@@ -45,7 +46,7 @@ func newPASETOVerifier(issuer string, cfg config.PASETOConfig) (*pasetoVerifier,
 		}
 		pubs = append(pubs, pub)
 	}
-	return &pasetoVerifier{issuer: issuer, pubs: pubs}, nil
+	return &pasetoVerifier{issuer: issuer, audience: audience, pubs: pubs}, nil
 }
 
 func (v *pasetoVerifier) keyIDs() []string {
@@ -64,6 +65,12 @@ func (v *pasetoVerifier) Verify(_ context.Context, token string) (*Capability, e
 	for _, pub := range v.pubs {
 		tok, err := parser.ParseV4Public(pub, token, nil)
 		if err == nil {
+			if v.audience != "" {
+				var aud any
+				if tok.Get("aud", &aud) != nil || !audienceOK(aud, v.audience) {
+					return nil, authErr("paseto: token is not for audience %q", v.audience)
+				}
+			}
 			return tokenToCapability(tok)
 		}
 		lastErr = err
@@ -164,6 +171,9 @@ func IssuePASETO(secretKeyHex string, scope Scope, ttl time.Duration, tokenID st
 	}
 	if tokenID != "" {
 		tok.SetJti(tokenID)
+	}
+	if o.audience != "" {
+		tok.SetAudience(o.audience)
 	}
 	if err := tok.Set("tenant", scope.Tenant); err != nil {
 		return "", err

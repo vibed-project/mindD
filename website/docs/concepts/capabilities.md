@@ -47,6 +47,7 @@ mindctl token issue \
 | `--subject` | the agent | the principal the agent acts for, for example `user:alice` |
 | `--ops` | `kv.get,kv.put,kv.delete,kv.scan` | comma-separated ops |
 | `--issuer` | the built-in issuer | issuer name, when signing with the key of one configured in [`auth.issuers`](#token-issuers) |
+| `--audience` | none | the `aud` claim: the service the token is for. See [Audience](#audience) |
 | `--ttl` | `1h` | token lifetime |
 | `--format` | `paseto` | `paseto` or `jwt` |
 | `--secret-key-hex` | `$MINDD_PASETO_SECRET_HEX` | PASETO signing key |
@@ -109,6 +110,28 @@ each other's data.
 Issuers reload on SIGHUP, so removing one ends its tokens at once. For tests,
 `mindctl token issue --issuer hived-keeper --secret-key-hex <its key>` mints
 as that issuer.
+
+### Audience
+
+An issuer that mints tokens for several services, such as hiveD's Keeper, puts
+the service each token is for in its `aud` claim. Set `audience` and mindD
+refuses a token minted for anything else, so a token a tool server received
+cannot be replayed against mindD:
+
+```yaml
+auth:
+  audience: mindd            # the built-in issuer's tokens
+  issuers:
+    - name: hived-keeper
+      audience: mindd        # this issuer's tokens
+      # ...
+```
+
+A token must then carry `aud` equal to the value, or a list that holds it;
+without `aud`, or for another audience, it is `Unauthenticated`. Unset, which
+is the default, `aud` is not looked at and every token works as before. Each
+issuer has its own setting; `auth.audience` covers only the built-in one. It
+reloads on SIGHUP. Turn it on once every issuer you trust sets `aud`.
 
 ## What a token allows
 

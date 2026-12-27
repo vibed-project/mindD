@@ -40,9 +40,9 @@ func newIssuersVerifier(builtin keyedVerifier, cfgs []config.IssuerConfig) (*iss
 		)
 		switch {
 		case c.PASETO != nil:
-			v, err = newPASETOVerifier(c.Name, *c.PASETO)
+			v, err = newPASETOVerifier(c.Name, c.Audience, *c.PASETO)
 		case c.JWT != nil:
-			v, err = newJWTVerifier(c.Name, *c.JWT)
+			v, err = newJWTVerifier(c.Name, c.Audience, *c.JWT)
 		default:
 			err = fmt.Errorf("no keys")
 		}

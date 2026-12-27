@@ -18,23 +18,24 @@ import (
 )
 
 type jwtVerifier struct {
-	issuer string
-	alg    string
-	secret []byte
-	pubs   []*rsa.PublicKey
+	issuer   string
+	audience string
+	alg      string
+	secret   []byte
+	pubs     []*rsa.PublicKey
 }
 
 // NewJWTVerifier accepts tokens of the built-in issuer.
 func NewJWTVerifier(cfg config.JWTConfig) (TokenVerifier, error) {
-	v, err := newJWTVerifier(tokenIssuer, cfg)
+	v, err := newJWTVerifier(tokenIssuer, "", cfg)
 	if err != nil {
 		return nil, err
 	}
 	return v, nil
 }
 
-func newJWTVerifier(issuer string, cfg config.JWTConfig) (*jwtVerifier, error) {
-	v := &jwtVerifier{issuer: issuer, alg: cfg.Alg}
+func newJWTVerifier(issuer, audience string, cfg config.JWTConfig) (*jwtVerifier, error) {
+	v := &jwtVerifier{issuer: issuer, audience: audience, alg: cfg.Alg}
 	switch cfg.Alg {
 	case "HS256":
 		if cfg.SecretEnv == "" {
@@ -107,16 +108,21 @@ type jwtClaims struct {
 }
 
 func (v *jwtVerifier) Verify(_ context.Context, token string) (*Capability, error) {
-	parser := jwt.NewParser(
+	popts := []jwt.ParserOption{
 		jwt.WithValidMethods([]string{v.alg}),
 		jwt.WithIssuer(v.issuer),
 		jwt.WithExpirationRequired(),
-	)
+	}
+	if v.audience != "" {
+		// A string or a list naming it; a token without aud is refused.
+		popts = append(popts, jwt.WithAudience(v.audience))
+	}
+	parser := jwt.NewParser(popts...)
 
 	var (
-		tok     *jwt.Token
-		err     error
-		claims  = &jwtClaims{}
+		tok    *jwt.Token
+		err    error
+		claims = &jwtClaims{}
 	)
 	switch v.alg {
 	case "HS256":
@@ -200,6 +206,7 @@ func IssueJWT(secret []byte, scope Scope, ttl time.Duration, tokenID string, opt
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer:    o.issuer,
 			Subject:   subjectOr(o.subject, scope.Agent),
+			Audience:  audienceClaim(o.audience),
 			ID:        tokenID,
 			IssuedAt:  jwt.NewNumericDate(now),
 			NotBefore: jwt.NewNumericDate(now),
@@ -218,4 +225,11 @@ func IssueJWT(secret []byte, scope Scope, ttl time.Duration, tokenID string, opt
 	}
 	t := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	return t.SignedString(secret)
+}
+
+func audienceClaim(aud string) jwt.ClaimStrings {
+	if aud == "" {
+		return nil
+	}
+	return jwt.ClaimStrings{aud}
 }
