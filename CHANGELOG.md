@@ -16,6 +16,12 @@ minor versions.
   See [TLS and mTLS](website/docs/ops/tls.md#the-httpjson-gateway).
 - Both listeners read their certificate, key and client CA again when the files
   change, so a rotated certificate is served without a restart.
+- mindD warns at startup when `tenant_isolation` is off and `auth.issuers`
+  trusts tokens for more than one tenant, and once at runtime when a token for
+  a second tenant arrives. `tenant_isolation_required: true` refuses to start
+  in the first case instead. A config without `auth.issuers`, or whose issuers
+  name one tenant, starts and serves as before. See
+  [Security](website/docs/security.md).
 - `mindd-context` checks each caller's token with mindD's `Admin/WhoAmI`
   before doing any work, so a refused token fails at once: `UNAUTHENTICATED`
   over gRPC and HTTP, `401` with `error="invalid_token"` on `/mcp`. Accepted

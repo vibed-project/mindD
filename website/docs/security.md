@@ -11,6 +11,35 @@ the agents around it have read or written. This page is the deployment
 checklist, the list of weaknesses we already know about in v0.3.0, and how to
 report one we do not.
 
+## Turn on tenant isolation if you are multi-tenant
+
+`tenant_isolation` defaults to `false`. With it off, every tenant shares one
+physical partition of each namespace, and only the token's namespace pattern
+separates them: two tenants holding tokens for `kv/scratchpad` read and write
+the same data.
+
+```yaml
+tenant_isolation: true
+```
+
+Set it to `true` for any deployment serving more than one trust domain, and set
+it **before** the first write. Enabling it later changes where data is
+addressed, so anything written under the un-prefixed namespace stops being
+visible to tenant-scoped reads. See
+[Tenant isolation](./concepts/tenant-isolation.md).
+
+mindD checks this at startup. When `tenant_isolation` is off and `auth.issuers`
+trusts tokens for more than one tenant (an issuer whose `tenants` holds a
+pattern such as `"*"` or `acme-*`, or issuers that between them name two
+tenants), it logs a warning. With `tenant_isolation_required: true` it refuses
+to start instead. The built-in issuer can sign a token for any tenant, which no
+config shows, so mindD also logs a warning, once, when a token for a second
+tenant arrives while isolation is off.
+
+```yaml
+tenant_isolation_required: true   # refuse to start a shared config without isolation
+```
+
 ## Generate your own signing keypair
 
 :::danger The keypair in the examples is public
@@ -64,23 +93,6 @@ Below the namespace, `key_prefixes` confines a token to one run's or one
 user's keys, so a leaked token cannot read a sibling's state. Every block
 enforces it. See
 [Key-prefix scope](./concepts/capabilities.md#key-prefix-scope).
-
-## Turn on tenant isolation if you are multi-tenant
-
-`tenant_isolation` defaults to `false`. With it off, every tenant shares one
-physical partition of each namespace, and only the token's namespace pattern
-separates them: two tenants holding tokens for `kv/scratchpad` read and write
-the same data.
-
-```yaml
-tenant_isolation: true
-```
-
-Set it to `true` for any deployment serving more than one trust domain, and set
-it **before** the first write. Enabling it later changes where data is
-addressed, so anything written under the un-prefixed namespace stops being
-visible to tenant-scoped reads. See
-[Tenant isolation](./concepts/tenant-isolation.md).
 
 ## Do not expose the sidecar
 
@@ -149,7 +161,7 @@ as well.
 | Limitation | Impact | What to do instead |
 |---|---|---|
 | Capability ops still match on the bare verb for the ops that predate v0.2.0. | A token minted with `--ops get` can read in every block that has `get`. | Mint fully-qualified ops or block wildcards, and set `auth.strict_ops: true`. |
-| `tenant_isolation` defaults to `false`. | Every tenant shares one physical store; only the namespace pattern separates them. | Set `tenant_isolation: true` from the start of a multi-tenant deployment. |
+| `tenant_isolation` defaults to `false`. | Every tenant shares one physical store; only the namespace pattern separates them. mindD warns at startup when `auth.issuers` trusts several tenants. | Set `tenant_isolation: true` from the start of a multi-tenant deployment, and `tenant_isolation_required: true` to refuse to start without it. |
 | Leases compare an application-clock expiry against the database clock. | Skew between the two can expire or extend a lease. | Keep NTP running on both, and renew comfortably ahead of `expires_at`. |
 | Expired leases are never reclaimed from storage. | Rows accumulate in the `leases` table. Correctness is unaffected: expired leases are not honoured. | Prune out of band if the table grows. |
 | The check against two semantic namespaces sharing a Postgres table compares connection strings. | Two different strings for one database, or a second server on it, are not checked. | Keep table names distinct yourself. See [Semantic](./blocks/semantic.md). |

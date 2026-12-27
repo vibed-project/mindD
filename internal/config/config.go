@@ -24,6 +24,10 @@ type Config struct {
 	// as before and existing data is unaffected. Enable it for multi-tenant
 	// deployments (all tokens must then carry a tenant).
 	TenantIsolation bool `koanf:"tenant_isolation"`
+	// TenantIsolationRequired refuses to start when the configuration trusts
+	// tokens for more than one tenant (SharedTenancy) and TenantIsolation is
+	// off. Without it mindD starts and logs a warning.
+	TenantIsolationRequired bool `koanf:"tenant_isolation_required"`
 	// Encryption holds the keyring for encryption at rest. Declaring keys does
 	// nothing on its own — a namespace opts in with `encrypt: true`.
 	Encryption EncryptionConfig `koanf:"encryption"`

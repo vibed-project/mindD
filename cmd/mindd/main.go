@@ -78,6 +78,17 @@ func run() error {
 	log := logSetup.Logger
 	slog.SetDefault(log)
 
+	// A deployment that trusts tokens for several tenants should isolate them.
+	warning, err := cfg.CheckTenancy()
+	if err != nil {
+		return err
+	}
+	if warning != "" {
+		log.Warn("tenant_isolation is off but "+warning+": tenants share one store. "+
+			"Set tenant_isolation: true before the first write (see the security page), "+
+			"or tenant_isolation_required: true to refuse to start")
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -130,6 +141,13 @@ func run() error {
 		return fmt.Errorf("auth: %w", err)
 	}
 	verifierHolder := auth.NewVerifierHolder(verifier)
+	var serverVerifier auth.TokenVerifier = verifierHolder
+	if !cfg.TenantIsolation {
+		serverVerifier = auth.WatchTenants(verifierHolder, func(first, other string) {
+			log.Warn("tokens for a second tenant while tenant_isolation is off: the tenants share one store",
+				slog.String("first_tenant", first), slog.String("tenant", other))
+		})
+	}
 
 	evict := obs.NewEvictionCounter()
 
@@ -219,7 +237,7 @@ func run() error {
 
 	srv, err := server.New(cfg.Server, server.Deps{
 		Logger:          log,
-		Verifier:        verifierHolder,
+		Verifier:        serverVerifier,
 		Policy:          policyHolder,
 		MeterProvider:   metrics.MeterProvider,
 		TenantLabel:     cfg.Observability.Metrics.TenantLabel,
