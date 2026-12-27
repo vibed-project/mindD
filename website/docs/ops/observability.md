@@ -129,8 +129,8 @@ Labels: `block`, `op`, `op_class` (`write` or `query`), `namespace`, and
 `code`. Only recognized building-block methods are recorded (health and
 reflection calls are skipped), so cardinality is bounded by
 `blocks x ops x namespaces x codes`. A streaming call takes its `namespace` from
-its first message, so it is empty when the call is rejected before one arrives,
-and for `artifact.put`. Up to v0.3.0 every streaming method carried an empty
+its first message (for `artifact.put`, its `init` part), so it is empty when the
+call is rejected before one arrives. Up to v0.3.0 every streaming method carried an empty
 `namespace`.
 
 `observability.metrics.tenant_label: true` adds a `tenant` label to this metric
