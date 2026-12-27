@@ -270,7 +270,7 @@ func run() error {
 
 	var (
 		gatewayServer    *http.Server
-		gatewayServerErr = make(chan error, 1)
+		gatewayServerErr = make(chan error, 2)
 	)
 	if cfg.Server.HTTP.Addr != "" {
 		grpcDial := cfg.Server.GRPC.TCP
@@ -319,6 +319,23 @@ func run() error {
 			}
 			if err != nil && !errors.Is(err, http.ErrServerClosed) {
 				gatewayServerErr <- err
+			}
+		}()
+	}
+
+	// The token-only gateway, when server.spiffe.token_only.http_addr is
+	// set, serves callers without an SVID, such as hiveD Cells.
+	tokenGateway, err := srv.TokenOnlyGateway(ctx)
+	if err != nil {
+		return err
+	}
+	if tokenGateway != nil {
+		go func() {
+			if err := tokenGateway.ListenAndServeTLS("", ""); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				select {
+				case gatewayServerErr <- fmt.Errorf("token-only gateway: %w", err):
+				default:
+				}
 			}
 		}()
 	}
@@ -372,6 +389,9 @@ func run() error {
 	}
 	if gatewayServer != nil {
 		_ = gatewayServer.Shutdown(shutdownCtx)
+	}
+	if tokenGateway != nil {
+		_ = tokenGateway.Shutdown(shutdownCtx)
 	}
 	log.Info("stopped")
 	return nil
@@ -1059,5 +1079,6 @@ func openSPIFFE(ctx context.Context, c *config.SPIFFEConfig, log *slog.Logger) (
 	}
 	return &server.SPIFFE{
 		SVID: src, Bundle: src, TrustDomain: td, AllowedPeers: c.AllowedPeers, Admins: c.Admins,
+		TokenOnly: c.TokenOnly,
 	}, func() { _ = src.Close() }, nil
 }

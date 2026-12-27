@@ -117,6 +117,11 @@ callers. Set `server.grpc.reflection: false` on a shared deployment.
   X.509-SVIDs and admits only the SPIFFE IDs you list. An SVID names the calling
   service; data calls still need a capability token. See
   [SPIFFE workload identity](./ops/spiffe.md).
+- Callers that must not hold an SVID, such as hiveD Cells, get their own port
+  with `server.spiffe.token_only`: TLS without a client certificate, a
+  capability token on every call, and no admin access by SVID. Keep that port
+  apart from the mTLS one with a NetworkPolicy or firewall. See
+  [Callers without an SVID](./ops/spiffe.md#callers-without-an-svid).
 
 :::warning Plain HTTP across hosts
 Both listeners are plaintext by default. Do not reach either from another host

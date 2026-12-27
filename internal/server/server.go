@@ -177,7 +177,7 @@ func New(cfg config.ServerConfig, deps Deps) (*Server, error) {
 // Start opens listeners and begins serving in background goroutines. Returns
 // the first listener error encountered via the returned error channel.
 func (s *Server) Start() (<-chan error, error) {
-	errs := make(chan error, 2)
+	errs := make(chan error, 3)
 	var serveWG sync.WaitGroup
 
 	if s.cfg.GRPC.TCP != "" {
@@ -213,6 +213,20 @@ func (s *Server) Start() (<-chan error, error) {
 			defer serveWG.Done()
 			if err := s.grpcSrv.Serve(lis); err != nil {
 				errs <- fmt.Errorf("tcp serve: %w", err)
+			}
+		}()
+	}
+
+	if s.tokenOnlyOn() {
+		lis, err := s.startTokenOnly()
+		if err != nil {
+			return nil, err
+		}
+		serveWG.Add(1)
+		go func() {
+			defer serveWG.Done()
+			if err := s.grpcSrv.Serve(lis); err != nil {
+				errs <- fmt.Errorf("token-only tcp serve: %w", err)
 			}
 		}()
 	}

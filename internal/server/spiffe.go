@@ -18,6 +18,7 @@ import (
 	"google.golang.org/grpc/peer"
 
 	"github.com/vibed-project/mindD/internal/auth"
+	"github.com/vibed-project/mindD/internal/config"
 )
 
 // SPIFFE serves the TCP listeners over mTLS with X.509-SVIDs and names the
@@ -35,6 +36,10 @@ type SPIFFE struct {
 	// path segment (path.Match).
 	AllowedPeers []string
 	Admins       []string
+	// TokenOnly, if set, adds listeners for callers without an SVID: TLS
+	// with no client certificate, a capability token on every call, and no
+	// admin access by SVID.
+	TokenOnly *config.TokenOnlyConfig
 }
 
 // SPIFFEIssuer is the issuer a capability derived from an admin SVID names.
@@ -101,6 +106,11 @@ func (s *SPIFFE) adminCapability(ctx context.Context, method string) *auth.Capab
 	if !strings.HasPrefix(method, "/mindd.admin.v1.Admin/") || len(s.Admins) == 0 {
 		return nil
 	}
+	// A token-only listener asks for no client certificate, so its calls
+	// have no SVID; say so here as well, so that it stays true.
+	if tokenOnlyListener(ctx) != "" {
+		return nil
+	}
 	id, st, ok := peerID(ctx)
 	if !ok || !id.MemberOf(s.TrustDomain) || !matchAny(s.Admins, id) {
 		return nil
@@ -128,10 +138,16 @@ func (plainInfo) AuthType() string { return "insecure" }
 func (peerTLSCreds) ServerHandshake(c net.Conn) (net.Conn, credentials.AuthInfo, error) {
 	tc, ok := c.(*tls.Conn)
 	if !ok {
+		if m, ok := c.(*markedConn); ok {
+			return c, tokenOnlyPlainInfo{credentials.CommonAuthInfo{SecurityLevel: credentials.NoSecurity}, m.name}, nil
+		}
 		return c, plainInfo{credentials.CommonAuthInfo{SecurityLevel: credentials.NoSecurity}}, nil
 	}
 	if err := tc.Handshake(); err != nil {
 		return nil, nil, err
+	}
+	if m, ok := tc.NetConn().(*markedConn); ok {
+		return tc, tokenOnlyTLSInfo{credentials.CommonAuthInfo{SecurityLevel: credentials.PrivacyAndIntegrity}, m.name}, nil
 	}
 	return tc, credentials.TLSInfo{
 		State:          tc.ConnectionState(),

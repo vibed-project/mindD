@@ -11,6 +11,7 @@ import (
 	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/trace"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/status"
 
 	"github.com/vibed-project/mindD/internal/auth"
@@ -138,6 +139,19 @@ func (s *observedStream) RecvMsg(m any) error {
 	return nil
 }
 
+// listenerName returns the name a listener gave the call's connection, such
+// as the token-only listener of a SPIFFE-mode mindD, or "" when it gave none.
+func listenerName(ctx context.Context) string {
+	p, ok := peer.FromContext(ctx)
+	if !ok {
+		return ""
+	}
+	if l, ok := p.AuthInfo.(interface{ Listener() string }); ok {
+		return l.Listener()
+	}
+	return ""
+}
+
 func (o *observer) annotate(ctx context.Context, method, namespace string, call *requestInfo, latency time.Duration, callErr error) {
 	level := slog.LevelInfo
 	code := "OK"
@@ -156,6 +170,9 @@ func (o *observer) annotate(ctx context.Context, method, namespace string, call 
 		spanAttrs = append(spanAttrs, attribute.String("mindd."+name, value))
 	}
 
+	if l := listenerName(ctx); l != "" {
+		add("listener", l)
+	}
 	tenant := ""
 	if c := call.capability; c != nil {
 		tenant = c.Scope.Tenant
