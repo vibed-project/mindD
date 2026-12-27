@@ -135,7 +135,7 @@ minor versions.
 - Access-log lines and spans name the caller of every call with a verified
   token: `tenant`, `agent`, `subject`, `token_id` and `issuer`, plus `block`,
   `op` and `namespace`. Streaming calls now carry their namespace in the log,
-  the span and `mindd.op.duration`; `artifact.put` is the exception. Logs can
+  the span and `mindd.op.duration`. Logs can
   now hold personal data if your tokens name people. See
   [Observability](website/docs/ops/observability.md#logs).
 - `mindctl token issue` mints `kv.get,kv.put,kv.delete,kv.scan` when `--ops`
@@ -165,6 +165,15 @@ minor versions.
   startup error. See [Artifact](website/docs/blocks/artifact.md#configuration).
 
 ### Security
+
+- Policy rules that match on `namespace` now apply to `Artifact/Put`. The
+  upload's namespace sits in its first message's `init` part, where the policy
+  check did not look, so up to 0.3.0 such rules never matched an upload: a
+  token covering an artifact namespace could store and replace artifacts there
+  although a rule denied it, rate limits keyed on namespace did not count
+  uploads, and under `default: deny` a namespace `allow` rule did not admit
+  them. Token scope was always enforced. A refused upload now returns the
+  policy's status instead of `InvalidArgument`.
 
 - PASETO tokens are refused before their `nbf` time, as JWTs already were; the
   claim used to be ignored, so a token minted for later use worked at once. One

@@ -7,6 +7,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	artifactv1 "github.com/vibed-project/mindD/gen/mindd/artifact/v1"
 	"github.com/vibed-project/mindD/internal/auth"
 	"github.com/vibed-project/mindD/internal/policy"
 )
@@ -240,12 +241,16 @@ func decide(ctx context.Context, eng policy.Engine, write bool, hook policy.Hook
 	return eng.PreRead(ctx, hook)
 }
 
-// namespaceFromRequest extracts the namespace field from request types that
-// expose it. Returns "" for types that don't.
+// namespaceFromRequest returns the namespace a request names: its own
+// namespace field, or that of the init part that opens an upload. It returns
+// "" for a message that names none.
 func namespaceFromRequest(req any) string {
 	type nsGetter interface{ GetNamespace() string }
 	if r, ok := req.(nsGetter); ok {
 		return r.GetNamespace()
+	}
+	if r, ok := req.(interface{ GetInit() *artifactv1.PutInit }); ok {
+		return r.GetInit().GetNamespace()
 	}
 	return ""
 }
