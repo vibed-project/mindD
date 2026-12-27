@@ -190,6 +190,10 @@ The in-memory drivers shipped as defaults are **per-replica**. Multiple
 replicas reading the same in-memory namespace will not see each other's data;
 point those namespaces at Postgres or S3.
 
+Replicas that start at the same time against one Postgres database take turns
+creating and upgrading tables (an advisory lock), so a rollout or a scale-up
+needs no init job for migrations.
+
 ### Ingest worker
 
 `ingest.enabled=true` adds a second Deployment that runs

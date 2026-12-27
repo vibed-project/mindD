@@ -14,9 +14,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
-	"path/filepath"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -25,6 +22,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/vibed-project/mindD/internal/kv"
+	"github.com/vibed-project/mindD/internal/pgschema"
 )
 
 //go:embed migrations/*.sql
@@ -69,7 +67,9 @@ func New(ctx context.Context, opts Options) (*Driver, error) {
 	}
 
 	if !opts.SkipMigrations {
-		if err := runMigrations(ctx, pool); err != nil {
+		if err := pgschema.Locked(ctx, pool, func(db pgschema.DB) error {
+			return pgschema.Migrate(ctx, db, migrationsFS, "migrations", "")
+		}); err != nil {
 			pool.Close()
 			return nil, fmt.Errorf("postgres: migrate: %w", err)
 		}
@@ -387,59 +387,3 @@ func (d *Driver) Scan(ctx context.Context, namespace string, opts kv.ScanOptions
 	return rows.Err()
 }
 
-// runMigrations applies any embedded migrations not yet recorded in
-// schema_migrations. Kept intentionally minimal (no golang-migrate dep) so the
-// walking-skeleton image stays small.
-func runMigrations(ctx context.Context, pool *pgxpool.Pool) error {
-	_, err := pool.Exec(ctx, `
-		CREATE TABLE IF NOT EXISTS schema_migrations (
-			version   text PRIMARY KEY,
-			applied_at timestamptz NOT NULL DEFAULT now()
-		)`)
-	if err != nil {
-		return err
-	}
-
-	entries, err := fs.ReadDir(migrationsFS, "migrations")
-	if err != nil {
-		return err
-	}
-	files := make([]string, 0, len(entries))
-	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(e.Name(), ".up.sql") {
-			files = append(files, e.Name())
-		}
-	}
-	sort.Strings(files)
-
-	for _, name := range files {
-		version := strings.TrimSuffix(name, ".up.sql")
-		var applied bool
-		if err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version=$1)`, version).Scan(&applied); err != nil {
-			return err
-		}
-		if applied {
-			continue
-		}
-		body, err := migrationsFS.ReadFile(filepath.Join("migrations", name))
-		if err != nil {
-			return err
-		}
-		tx, err := pool.Begin(ctx)
-		if err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, string(body)); err != nil {
-			_ = tx.Rollback(ctx)
-			return fmt.Errorf("apply %s: %w", name, err)
-		}
-		if _, err := tx.Exec(ctx, `INSERT INTO schema_migrations (version) VALUES ($1)`, version); err != nil {
-			_ = tx.Rollback(ctx)
-			return err
-		}
-		if err := tx.Commit(ctx); err != nil {
-			return err
-		}
-	}
-	return nil
-}

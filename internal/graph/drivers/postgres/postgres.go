@@ -21,6 +21,7 @@ import (
 
 	"github.com/vibed-project/mindD/internal/graph"
 	"github.com/vibed-project/mindD/internal/lineage"
+	"github.com/vibed-project/mindD/internal/pgschema"
 )
 
 // Options configures a Driver.
@@ -57,7 +58,7 @@ func New(ctx context.Context, opts Options) (*Driver, error) {
 		return nil, fmt.Errorf("graph/postgres: ping: %w", err)
 	}
 	if !opts.SkipMigrations {
-		if err := ensureSchema(ctx, pool); err != nil {
+		if err := pgschema.Locked(ctx, pool, func(db pgschema.DB) error { return ensureSchema(ctx, db) }); err != nil {
 			pool.Close()
 			return nil, fmt.Errorf("graph/postgres: ensure schema: %w", err)
 		}
@@ -70,7 +71,7 @@ func (d *Driver) Close() error {
 	return nil
 }
 
-func ensureSchema(ctx context.Context, pool *pgxpool.Pool) error {
+func ensureSchema(ctx context.Context, db pgschema.DB) error {
 	stmts := []string{
 		`CREATE TABLE IF NOT EXISTS graph_nodes (
 			namespace  text        NOT NULL,
@@ -102,7 +103,7 @@ func ensureSchema(ctx context.Context, pool *pgxpool.Pool) error {
 		`CREATE INDEX IF NOT EXISTS graph_edges_derived_from ON graph_edges USING gin (derived_from jsonb_path_ops)`,
 	}
 	for _, s := range stmts {
-		if _, err := pool.Exec(ctx, s); err != nil {
+		if _, err := db.Exec(ctx, s); err != nil {
 			return err
 		}
 	}

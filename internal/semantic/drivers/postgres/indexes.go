@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vibed-project/mindD/internal/pgschema"
 )
 
 // Postgres cuts identifiers to this many bytes, without an error. Table and
@@ -72,7 +72,7 @@ func hashedIndexName(table, suffix string) string {
 }
 
 // ensureIndex creates ix on table unless the table already has it.
-func ensureIndex(ctx context.Context, pool *pgxpool.Pool, table string, ix tableIndex) error {
+func ensureIndex(ctx context.Context, db pgschema.DB, table string, ix tableIndex) error {
 	// The usual name. Where it is longer than Postgres allows, it is cut but
 	// still unique, and existing deployments have it under that name.
 	name := table + "_" + ix.suffix
@@ -81,7 +81,7 @@ func ensureIndex(ctx context.Context, pool *pgxpool.Pool, table string, ix table
 		// some lengths that name could have gone to a different index, so the
 		// definition decides.
 		var exists bool
-		err := pool.QueryRow(ctx, `
+		err := db.QueryRow(ctx, `
 			SELECT EXISTS (
 				SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
 				 WHERE i.indrelid = to_regclass($1) AND c.relname = $2
@@ -95,7 +95,7 @@ func ensureIndex(ctx context.Context, pool *pgxpool.Pool, table string, ix table
 		}
 		name = hashedIndexName(table, ix.suffix)
 	}
-	if _, err := pool.Exec(ctx, fmt.Sprintf(`CREATE INDEX IF NOT EXISTS %s ON %s %s`, name, table, ix.definition)); err != nil {
+	if _, err := db.Exec(ctx, fmt.Sprintf(`CREATE INDEX IF NOT EXISTS %s ON %s %s`, name, table, ix.definition)); err != nil {
 		return fmt.Errorf("create %s index on %s: %w", ix.suffix, table, err)
 	}
 	return nil

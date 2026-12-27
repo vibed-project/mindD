@@ -21,9 +21,11 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/pgvector/pgvector-go"
 
 	"github.com/vibed-project/mindD/internal/lineage"
+	"github.com/vibed-project/mindD/internal/pgschema"
 	"github.com/vibed-project/mindD/internal/semantic"
 )
 
@@ -112,7 +114,9 @@ func New(ctx context.Context, opts Options) (*Driver, error) {
 	tableName := tableIdentifier(opts.Namespace)
 
 	if !opts.SkipMigrations {
-		if err := ensureSchema(ctx, pool, tableName, opts.Dimensions, textSearch); err != nil {
+		if err := pgschema.Locked(ctx, pool, func(db pgschema.DB) error {
+			return ensureSchema(ctx, db, tableName, opts.Dimensions, textSearch)
+		}); err != nil {
 			pool.Close()
 			return nil, fmt.Errorf("semantic/postgres: ensure schema: %w", err)
 		}
@@ -945,14 +949,14 @@ func sqlNumericOp(op semantic.PredicateOp) string {
 	return ""
 }
 
-func ensureSchema(ctx context.Context, pool *pgxpool.Pool, table string, dim int, textSearch string) error {
-	if _, err := pool.Exec(ctx, `CREATE EXTENSION IF NOT EXISTS vector`); err != nil {
+func ensureSchema(ctx context.Context, db pgschema.DB, table string, dim int, textSearch string) error {
+	if _, err := db.Exec(ctx, `CREATE EXTENSION IF NOT EXISTS vector`); err != nil {
 		return fmt.Errorf("create extension vector: %w", err)
 	}
-	if _, err := pool.Exec(ctx, `CREATE EXTENSION IF NOT EXISTS pgcrypto`); err != nil {
+	if _, err := db.Exec(ctx, `CREATE EXTENSION IF NOT EXISTS pgcrypto`); err != nil {
 		return fmt.Errorf("create extension pgcrypto: %w", err)
 	}
-	if _, err := pool.Exec(ctx, fmt.Sprintf(`
+	if _, err := db.Exec(ctx, fmt.Sprintf(`
 		CREATE TABLE IF NOT EXISTS %s (
 			tenant     text        NOT NULL DEFAULT '',
 			id         text        NOT NULL,
@@ -985,13 +989,13 @@ func ensureSchema(ctx context.Context, pool *pgxpool.Pool, table string, dim int
 		`ALTER TABLE %s ADD COLUMN IF NOT EXISTS modality smallint NOT NULL DEFAULT 1`,
 		`ALTER TABLE %s ADD COLUMN IF NOT EXISTS derived_from jsonb NOT NULL DEFAULT '[]'`,
 	} {
-		if _, err := pool.Exec(ctx, fmt.Sprintf(alter, table)); err != nil {
+		if _, err := db.Exec(ctx, fmt.Sprintf(alter, table)); err != nil {
 			return fmt.Errorf("add column on %s: %w", table, err)
 		}
 	}
 	// Upgrade a pre-isolation table whose primary key is still (id) to the
 	// composite (tenant, id). Idempotent: a single-column PK is the old shape.
-	if _, err := pool.Exec(ctx, fmt.Sprintf(`
+	if _, err := db.Exec(ctx, fmt.Sprintf(`
 		DO $$
 		BEGIN
 			IF EXISTS (
@@ -1006,24 +1010,24 @@ func ensureSchema(ctx context.Context, pool *pgxpool.Pool, table string, dim int
 		return fmt.Errorf("upgrade primary key on %s: %w", table, err)
 	}
 	for _, ix := range tableIndexes(textSearch) {
-		if err := ensureIndex(ctx, pool, table, ix); err != nil {
+		if err := ensureIndex(ctx, db, table, ix); err != nil {
 			return err
 		}
 	}
 	// HNSW is the modern choice (pgvector >= 0.5.0). It fails on an older
 	// pgvector, which is tolerated: the index is an optimisation.
-	_ = ensureIndex(ctx, pool, table, vectorIndex)
+	_ = ensureIndex(ctx, db, table, vectorIndex)
 
 	// Sanity check: confirm pgvector is responsive.
 	var _v pgvector.Vector
-	if err := pool.QueryRow(ctx, `SELECT '[1,2,3]'::vector`).Scan(&_v); err != nil {
+	if err := db.QueryRow(ctx, `SELECT '[1,2,3]'::vector`).Scan(&_v); err != nil {
 		return fmt.Errorf("pgvector sanity check: %w", err)
 	}
 
 	// Disambiguate from any other migrations table (kv, episodic).
-	_, _ = pool.Exec(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
+	_, _ = db.Exec(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
 		version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`)
-	_, _ = pool.Exec(ctx, `INSERT INTO schema_migrations (version) VALUES ($1)
+	_, _ = db.Exec(ctx, `INSERT INTO schema_migrations (version) VALUES ($1)
 		ON CONFLICT (version) DO NOTHING`, "semantic_"+table)
 	return nil
 }
