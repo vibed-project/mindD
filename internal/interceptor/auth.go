@@ -19,9 +19,10 @@ const CapabilityHeader = wire.CapabilityHeader
 
 // AuthUnary builds a unary interceptor that verifies the bearer token in the
 // capability header and attaches the parsed Capability to the request context.
-func AuthUnary(v auth.TokenVerifier) grpc.UnaryServerInterceptor {
+func AuthUnary(v auth.TokenVerifier, opts ...AuthOption) grpc.UnaryServerInterceptor {
+	o := authOpts(opts)
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
-		newCtx, err := authenticate(ctx, v, info.FullMethod)
+		newCtx, err := o.authenticate(ctx, v, info.FullMethod)
 		if err != nil {
 			return nil, err
 		}
@@ -30,9 +31,10 @@ func AuthUnary(v auth.TokenVerifier) grpc.UnaryServerInterceptor {
 }
 
 // AuthStream is the streaming-call equivalent of AuthUnary.
-func AuthStream(v auth.TokenVerifier) grpc.StreamServerInterceptor {
+func AuthStream(v auth.TokenVerifier, opts ...AuthOption) grpc.StreamServerInterceptor {
+	o := authOpts(opts)
 	return func(srv any, ss grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
-		newCtx, err := authenticate(ss.Context(), v, info.FullMethod)
+		newCtx, err := o.authenticate(ss.Context(), v, info.FullMethod)
 		if err != nil {
 			return err
 		}
@@ -40,16 +42,45 @@ func AuthStream(v auth.TokenVerifier) grpc.StreamServerInterceptor {
 	}
 }
 
-func authenticate(ctx context.Context, v auth.TokenVerifier, method string) (context.Context, error) {
+// AuthOption configures AuthUnary and AuthStream.
+type AuthOption func(*authOptions)
+
+type authOptions struct {
+	peer func(ctx context.Context, method string) *auth.Capability
+}
+
+func authOpts(opts []AuthOption) authOptions {
+	var o authOptions
+	for _, f := range opts {
+		f(&o)
+	}
+	return o
+}
+
+// WithPeerCapability lets a call that carries no capability header be
+// authorized by its transport peer: f returns the capability of the verified
+// peer for the method, or nil. A call with a header is decided by its token
+// alone.
+func WithPeerCapability(f func(ctx context.Context, method string) *auth.Capability) AuthOption {
+	return func(o *authOptions) { o.peer = f }
+}
+
+func (o authOptions) authenticate(ctx context.Context, v auth.TokenVerifier, method string) (context.Context, error) {
 	if isPublicMethod(method) {
 		return ctx, nil
 	}
-	md, ok := metadata.FromIncomingContext(ctx)
-	if !ok {
-		return nil, status.Error(codes.Unauthenticated, "missing metadata")
-	}
+	md, _ := metadata.FromIncomingContext(ctx)
 	values := md.Get(CapabilityHeader)
 	if len(values) == 0 {
+		if o.peer != nil {
+			if cap := o.peer(ctx, method); cap != nil && !cap.Expired(time.Now()) {
+				recordCapability(ctx, cap)
+				return auth.WithCapability(ctx, cap), nil
+			}
+		}
+		if md == nil {
+			return nil, status.Error(codes.Unauthenticated, "missing metadata")
+		}
 		return nil, status.Errorf(codes.Unauthenticated, "missing %s header", CapabilityHeader)
 	}
 	tok := strings.TrimSpace(values[0])

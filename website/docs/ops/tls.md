@@ -9,6 +9,12 @@ The gRPC TCP listener and the HTTP/JSON gateway support TLS and mTLS, with
 the same settings. UDS connections are always plaintext. Filesystem permissions are the authz boundary, and TLS on a
 unix socket is just overhead.
 
+:::tip SPIFFE
+On a platform with SPIRE, `server.spiffe` serves both listeners with X.509-SVIDs
+from the Workload API instead of certificate files. See
+[SPIFFE workload identity](./spiffe.md).
+:::
+
 ## Modes
 
 | Setting | Behaviour |

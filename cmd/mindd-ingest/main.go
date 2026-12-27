@@ -104,9 +104,16 @@ type usageError struct{ error }
 
 // setup is what every command needs: the config, a logger and a client.
 type setup struct {
-	cfg    *planecfg.Ingest
-	log    *slog.Logger
-	client *client.Client
+	cfg     *planecfg.Ingest
+	log     *slog.Logger
+	client  *client.Client
+	release func()
+}
+
+// Close closes the client and its Workload API connection, if any.
+func (s *setup) Close() {
+	_ = s.client.Close()
+	s.release()
 }
 
 func newSetup(ctx context.Context, cfgPath string, stderr io.Writer) (*setup, error) {
@@ -120,15 +127,16 @@ func newSetup(ctx context.Context, cfgPath string, stderr io.Writer) (*setup, er
 	}
 	// obs.NewLogger writes to stderr, which is where the operator reads logs.
 	_ = stderr
-	opts, err := cfg.Mindd.Options()
+	opts, release, err := cfg.Mindd.Connect(ctx)
 	if err != nil {
 		return nil, err
 	}
 	c, err := client.Dial(ctx, cfg.Mindd.Addr, opts...)
 	if err != nil {
+		release()
 		return nil, fmt.Errorf("mindd.addr: %w", err)
 	}
-	return &setup{cfg: cfg, log: logs.Logger, client: c}, nil
+	return &setup{cfg: cfg, log: logs.Logger, client: c, release: release}, nil
 }
 
 // specs turns the configured sources into what the service runs.
@@ -175,7 +183,7 @@ func cmdValidate(ctx context.Context, cfgPath string, args []string, stdout, std
 	if err != nil {
 		return err
 	}
-	defer func() { _ = s.client.Close() }()
+	defer s.Close()
 
 	svc := &ingest.Service{Client: s.client, Logger: s.log}
 	problems := 0
@@ -253,7 +261,7 @@ func cmdSync(ctx context.Context, cfgPath string, args []string, stdout, stderr 
 	if err != nil {
 		return err
 	}
-	defer func() { _ = s.client.Close() }()
+	defer s.Close()
 	sp, ok := s.spec(name)
 	if !ok {
 		return usageError{fmt.Errorf("no source named %q in %s", name, cfgPath)}
@@ -291,7 +299,7 @@ func cmdRun(ctx context.Context, cfgPath string, args []string, stderr io.Writer
 	if err != nil {
 		return err
 	}
-	defer func() { _ = s.client.Close() }()
+	defer s.Close()
 
 	mcfg := config.MetricsConfig{Exporter: "none"}
 	if m := s.cfg.Observability.Metrics; m.Addr != "" {

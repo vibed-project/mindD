@@ -291,6 +291,28 @@ is also required for anything `SIGHUP` cannot swap: listeners, backends,
 namespaces, exporters and encryption keys. See
 [Hot reload](../config/hot-reload.md).
 
+### SPIFFE
+
+Mount the SPIRE agent's socket with `extraVolumes` and `extraVolumeMounts`,
+and set `config.server.spiffe`; see
+[SPIFFE workload identity](../ops/spiffe.md).
+
+```yaml
+extraVolumes:
+  - name: spire
+    hostPath: { path: /run/spire/agent-sockets, type: Directory }
+extraVolumeMounts:
+  - name: spire
+    mountPath: /run/spire/agent-sockets
+    readOnly: true
+config:
+  server:
+    spiffe:
+      trust_domain: example.org
+      socket: unix:///run/spire/agent-sockets/api.sock
+      allowed_peers: ["spiffe://example.org/hived/*/keeper"]
+```
+
 ## What the chart does NOT do
 
 - **Provision certificates.** Use cert-manager, external-secrets, or whatever

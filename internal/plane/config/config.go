@@ -6,6 +6,7 @@
 package config
 
 import (
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
@@ -15,6 +16,10 @@ import (
 	"time"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/spiffe/go-spiffe/v2/spiffeid"
+	"github.com/spiffe/go-spiffe/v2/spiffetls/tlsconfig"
+	"github.com/spiffe/go-spiffe/v2/workloadapi"
 
 	"github.com/vibed-project/mindD/pkg/client"
 )
@@ -57,6 +62,18 @@ type TLS struct {
 	CAFile string `yaml:"ca_file"`
 	// Insecure turns TLS off. For local development.
 	Insecure bool `yaml:"insecure"`
+	// SPIFFE connects over mTLS with this process's X.509-SVID from the
+	// SPIFFE Workload API, for a mindd that serves with server.spiffe.
+	SPIFFE *SPIFFE `yaml:"spiffe"`
+}
+
+// SPIFFE is the client side of SPIFFE mTLS.
+type SPIFFE struct {
+	// Socket is the Workload API address. Empty means SPIFFE_ENDPOINT_SOCKET.
+	Socket string `yaml:"socket"`
+	// ServerID is the SPIFFE ID mindd must present, e.g.
+	// "spiffe://example.org/mindd/prod". Required.
+	ServerID string `yaml:"server_id"`
 }
 
 // Validate reports a connection that cannot work.
@@ -79,6 +96,14 @@ func (m Mindd) validate(ownToken bool) error {
 	if m.TLS.Insecure && m.TLS.CAFile != "" {
 		errs = append(errs, errors.New("mindd.tls: ca_file and insecure are both set; choose one"))
 	}
+	if s := m.TLS.SPIFFE; s != nil {
+		if m.TLS.Insecure || m.TLS.CAFile != "" {
+			errs = append(errs, errors.New("mindd.tls.spiffe: ca_file and insecure do not apply with spiffe; remove them"))
+		}
+		if _, err := spiffeid.FromString(s.ServerID); err != nil {
+			errs = append(errs, fmt.Errorf("mindd.tls.spiffe.server_id: %w", err))
+		}
+	}
 	if m.Timeout < 0 {
 		errs = append(errs, errors.New("mindd.timeout must not be negative"))
 	}
@@ -87,10 +112,53 @@ func (m Mindd) validate(ownToken bool) error {
 
 // Options turns the connection into client options. It reads the CA file but
 // not the token, which is read on use. Without token_env and token_file the
-// client has no token source: every call must carry its own.
+// client has no token source: every call must carry its own. With
+// tls.spiffe, use Connect.
 func (m Mindd) Options() ([]client.Option, error) {
+	if m.TLS.SPIFFE != nil {
+		return nil, errors.New("mindd.tls.spiffe needs the Workload API: use Connect")
+	}
+	return m.options(nil)
+}
+
+// Connect is Options, and with tls.spiffe also connects to the SPIFFE Workload
+// API and waits for this process's first SVID. release closes that
+// connection; call it after the client is closed.
+func (m Mindd) Connect(ctx context.Context) (opts []client.Option, release func(), err error) {
+	s := m.TLS.SPIFFE
+	if s == nil {
+		opts, err = m.options(nil)
+		return opts, func() {}, err
+	}
+	id, err := spiffeid.FromString(s.ServerID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("mindd.tls.spiffe.server_id: %w", err)
+	}
+	var wopts []workloadapi.ClientOption
+	if s.Socket != "" {
+		wopts = append(wopts, workloadapi.WithAddr(s.Socket))
+	}
+	wctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	src, err := workloadapi.NewX509Source(wctx, workloadapi.WithClientOptions(wopts...))
+	if err != nil {
+		return nil, nil, fmt.Errorf("mindd.tls.spiffe: no SVID from the Workload API: %w", err)
+	}
+	tc := tlsconfig.MTLSClientConfig(src, src, tlsconfig.AuthorizeID(id))
+	tc.MinVersion = tls.VersionTLS13
+	opts, err = m.options(tc)
+	if err != nil {
+		_ = src.Close()
+		return nil, nil, err
+	}
+	return opts, func() { _ = src.Close() }, nil
+}
+
+func (m Mindd) options(spiffeTLS *tls.Config) ([]client.Option, error) {
 	var opts []client.Option
 	switch {
+	case spiffeTLS != nil:
+		opts = append(opts, client.WithTLS(spiffeTLS))
 	case m.TLS.Insecure:
 		opts = append(opts, client.WithInsecure())
 	case m.TLS.CAFile != "":

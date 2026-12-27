@@ -45,6 +45,8 @@ func TestEveryRegisteredMethodHasAPolicyMapping(t *testing.T) {
 		Lease:    lease.NewRegistry(),
 		Graph:    graph.NewRegistry(),
 		Admin:    admin.NewService(&config.Config{}, verifier, nil, "", ""),
+		// Not a service; set so that the check below passes it.
+		SPIFFE: &SPIFFE{},
 	}
 
 	// A service is registered only when its dependency is set, so a new one that

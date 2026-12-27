@@ -109,8 +109,11 @@ type PolicyCapConfig struct {
 }
 
 type ServerConfig struct {
-	GRPC            GRPCConfig    `koanf:"grpc"`
-	HTTP            HTTPConfig    `koanf:"http"`
+	GRPC GRPCConfig `koanf:"grpc"`
+	HTTP HTTPConfig `koanf:"http"`
+	// SPIFFE, if set, serves both TCP listeners over mTLS with X.509-SVIDs
+	// from the SPIFFE Workload API, in place of grpc.tls and http.tls.
+	SPIFFE          *SPIFFEConfig `koanf:"spiffe"`
 	ShutdownTimeout time.Duration `koanf:"shutdown_timeout"`
 }
 
@@ -403,6 +406,9 @@ func (c *Config) applyDefaults() {
 func (c *Config) Validate() error {
 	if c.Server.GRPC.TCP == "" && c.Server.GRPC.UDS == "" {
 		return fmt.Errorf("at least one of server.grpc.tcp or server.grpc.uds must be set")
+	}
+	if err := c.Server.SPIFFE.validate(c.Server); err != nil {
+		return fmt.Errorf("server.spiffe: %w", err)
 	}
 	if t := c.Server.HTTP.TLS; t != nil && (t.CertFile != "" || t.KeyFile != "" || t.ClientCAFile != "") {
 		switch {

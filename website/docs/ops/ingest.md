@@ -78,6 +78,7 @@ mindd:
   addr: "dns:///mindd:7777"
   token_env: MINDD_INGEST_TOKEN        # or token_file, which is re-read on every call
   tls: { ca_file: /etc/mindd/ca.crt }  # or insecure: true for local development
+  # or tls: { spiffe: { server_id: spiffe://example.org/mindd/prod } }, see SPIFFE workload identity
   timeout: 30s                         # optional default deadline
 state:
   kv: ingest-state                     # cursors and per-item state

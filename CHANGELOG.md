@@ -11,6 +11,14 @@ minor versions.
 
 ### Added
 
+- Optional SPIFFE workload identity, `server.spiffe` (off by default). mindD
+  takes its X.509-SVID from the Workload API and serves the gRPC listener and
+  the HTTP/JSON gateway over mTLS, admitting only the SPIFFE IDs in
+  `allowed_peers`; SVIDs rotate without a restart. The IDs in `admins` may call
+  the Admin service without a token. Data calls still need a capability
+  token. `mindd-context` and `mindd-ingest` connect with `mindd.tls.spiffe`.
+  The Helm chart gains `extraVolumes` and `extraVolumeMounts` for mindd. See
+  [SPIFFE workload identity](website/docs/ops/spiffe.md).
 - TLS and mTLS for the HTTP/JSON gateway: `server.http.tls`, with the same
   keys as `server.grpc.tls`. Unset, the gateway serves plaintext as before.
   See [TLS and mTLS](website/docs/ops/tls.md#the-httpjson-gateway).
