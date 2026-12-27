@@ -60,6 +60,10 @@ type Deps struct {
 	// TenantIsolation scopes every block's storage to the caller's tenant when
 	// true (config `tenant_isolation`). Off by default (single-tenant behavior).
 	TenantIsolation bool
+	// SPIFFE, if set, serves the TCP listener over mTLS with X.509-SVIDs
+	// instead of GRPC.TLS, and lets the SVIDs in SPIFFE.Admins call the Admin
+	// service without a token.
+	SPIFFE *SPIFFE
 }
 
 // Server owns the gRPC server and its listeners.
@@ -69,6 +73,7 @@ type Server struct {
 	grpcSrv   *grpc.Server
 	listeners []net.Listener
 	udsPath   string
+	spiffe    *SPIFFE
 }
 
 func New(cfg config.ServerConfig, deps Deps) (*Server, error) {
@@ -85,17 +90,26 @@ func New(cfg config.ServerConfig, deps Deps) (*Server, error) {
 		deps.Policy = policy.NoopEngine{}
 	}
 
+	var authOpts []interceptor.AuthOption
+	srvOpts := []grpc.ServerOption{}
+	if deps.SPIFFE != nil {
+		authOpts = append(authOpts, interceptor.WithPeerCapability(deps.SPIFFE.adminCapability))
+		// The TCP listener does the TLS handshake; these credentials hand
+		// its state, and so the peer's SVID, to each call.
+		srvOpts = append(srvOpts, grpc.Creds(peerTLSCreds{}))
+	}
+
 	// Interceptor chain order: recovery → observability → auth → policy → service.
 	unaryChain := []grpc.UnaryServerInterceptor{
 		interceptor.RecoveryUnary(deps.Logger),
 		interceptor.ObservabilityUnary(deps.Logger, deps.MeterProvider, interceptor.WithTenantLabel(deps.TenantLabel)),
-		interceptor.AuthUnary(deps.Verifier),
+		interceptor.AuthUnary(deps.Verifier, authOpts...),
 		interceptor.PolicyUnary(deps.Policy),
 	}
 	streamChain := []grpc.StreamServerInterceptor{
 		interceptor.RecoveryStream(deps.Logger),
 		interceptor.ObservabilityStream(deps.Logger, deps.MeterProvider, interceptor.WithTenantLabel(deps.TenantLabel)),
-		interceptor.AuthStream(deps.Verifier),
+		interceptor.AuthStream(deps.Verifier, authOpts...),
 		interceptor.PolicyStream(deps.Policy),
 	}
 
@@ -104,11 +118,11 @@ func New(cfg config.ServerConfig, deps Deps) (*Server, error) {
 		statsOpts = append(statsOpts, otelgrpc.WithMeterProvider(deps.MeterProvider))
 	}
 	statsHandler := otelgrpc.NewServerHandler(statsOpts...)
-	grpcSrv := grpc.NewServer(
+	grpcSrv := grpc.NewServer(append(srvOpts,
 		grpc.ChainUnaryInterceptor(unaryChain...),
 		grpc.ChainStreamInterceptor(streamChain...),
 		grpc.StatsHandler(statsHandler),
-	)
+	)...)
 
 	kvv1.RegisterKVServer(grpcSrv, kv.NewService(deps.KV, deps.TenantIsolation))
 	if deps.Episodic != nil {
@@ -157,7 +171,7 @@ func New(cfg config.ServerConfig, deps Deps) (*Server, error) {
 		reflection.Register(grpcSrv)
 	}
 
-	return &Server{cfg: cfg, log: deps.Logger, grpcSrv: grpcSrv}, nil
+	return &Server{cfg: cfg, log: deps.Logger, grpcSrv: grpcSrv, spiffe: deps.SPIFFE}, nil
 }
 
 // Start opens listeners and begins serving in background goroutines. Returns
@@ -171,7 +185,12 @@ func (s *Server) Start() (<-chan error, error) {
 		if err != nil {
 			return nil, fmt.Errorf("listen tcp %s: %w", s.cfg.GRPC.TCP, err)
 		}
-		if TLSOn(s.cfg.GRPC.TLS) {
+		security := TLSMode(s.cfg.GRPC.TLS)
+		switch {
+		case s.spiffe != nil:
+			lis = tls.NewListener(lis, s.spiffe.serverTLS([]string{"h2"}))
+			security = "spiffe-mtls"
+		case TLSOn(s.cfg.GRPC.TLS):
 			files, err := newCertFiles(s.cfg.GRPC.TLS, s.log)
 			if err != nil {
 				_ = lis.Close()
@@ -187,7 +206,7 @@ func (s *Server) Start() (<-chan error, error) {
 			"listening",
 			slog.String("transport", "tcp"),
 			slog.String("addr", s.cfg.GRPC.TCP),
-			slog.String("security", TLSMode(s.cfg.GRPC.TLS)),
+			slog.String("security", security),
 		)
 		serveWG.Add(1)
 		go func() {

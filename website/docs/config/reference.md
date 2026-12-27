@@ -106,6 +106,11 @@ server:
       key_file:  /etc/.../server.key
       client_ca_file: /etc/.../client-ca.crt   # set -> mTLS
       require_client_cert: true
+  spiffe:                         # optional; replaces both tls blocks
+    trust_domain: example.org
+    socket: unix:///run/spire/agent/public/api.sock
+    allowed_peers: ["spiffe://example.org/hived/*/keeper"]
+    admins: ["spiffe://example.org/ops/mindctl"]
   shutdown_timeout: 10s           # default 10s
 ```
 
@@ -117,6 +122,7 @@ server:
 | `server.grpc.reflection` | `true` (switch off on a shared deployment) |
 | `server.http.addr` | empty (gateway disabled) |
 | `server.http.tls` | absent (plaintext) |
+| `server.spiffe` | absent (no SPIFFE); see [SPIFFE workload identity](../ops/spiffe.md) |
 | `server.shutdown_timeout` | `10s` |
 
 :::note The TCP listener cannot be turned off

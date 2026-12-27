@@ -38,6 +38,7 @@ mindd-context --version
 mindd:
   addr: "dns:///mindd:7777"
   tls: { ca_file: /etc/mindd/ca.pem }   # or insecure: true for local development
+  # or tls: { spiffe: { server_id: spiffe://example.org/mindd/prod } }, see SPIFFE workload identity
   timeout: 10s
   # No token_env or token_file: the service sends each caller's own token.
 

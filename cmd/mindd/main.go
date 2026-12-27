@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/spiffe/go-spiffe/v2/spiffeid"
+	"github.com/spiffe/go-spiffe/v2/workloadapi"
 	"google.golang.org/grpc"
 
 	"github.com/vibed-project/mindD/internal/admin"
@@ -235,6 +237,12 @@ func run() error {
 	}
 	policyHolder := policy.NewHolder(polEngine)
 
+	sp, closeSPIFFE, err := openSPIFFE(ctx, cfg.Server.SPIFFE, log)
+	if err != nil {
+		return err
+	}
+	defer closeSPIFFE()
+
 	srv, err := server.New(cfg.Server, server.Deps{
 		Logger:          log,
 		Verifier:        serverVerifier,
@@ -249,6 +257,7 @@ func run() error {
 		Graph:           graphReg,
 		Admin:           adminSvc,
 		TenantIsolation: cfg.TenantIsolation,
+		SPIFFE:          sp,
 	})
 	if err != nil {
 		return err
@@ -269,7 +278,7 @@ func run() error {
 			grpcDial = cfg.Server.GRPC.UDS
 		}
 		var gwOpts []grpc.DialOption
-		if server.TLSOn(cfg.Server.GRPC.TLS) || grpcDial == "" {
+		if server.TLSOn(cfg.Server.GRPC.TLS) || sp != nil || grpcDial == "" {
 			// The gateway has no certificate of its own: it reaches the gRPC
 			// server in process rather than through the TLS listener.
 			grpcDial = "passthrough:///in-process"
@@ -284,7 +293,12 @@ func run() error {
 			Handler:           mux,
 			ReadHeaderTimeout: 5 * time.Second,
 		}
-		if server.TLSOn(cfg.Server.HTTP.TLS) {
+		security := server.TLSMode(cfg.Server.HTTP.TLS)
+		switch {
+		case sp != nil:
+			gatewayServer.TLSConfig = server.SPIFFEHTTPTLS(sp)
+			security = "spiffe-mtls"
+		case server.TLSOn(cfg.Server.HTTP.TLS):
 			if gatewayServer.TLSConfig, err = server.HTTPTLS(cfg.Server.HTTP.TLS, log); err != nil {
 				return fmt.Errorf("http gateway tls: %w", err)
 			}
@@ -294,7 +308,7 @@ func run() error {
 			slog.String("transport", "http"),
 			slog.String("purpose", "gateway"),
 			slog.String("addr", cfg.Server.HTTP.Addr),
-			slog.String("security", server.TLSMode(cfg.Server.HTTP.TLS)),
+			slog.String("security", security),
 		)
 		go func() {
 			var err error
@@ -1016,4 +1030,34 @@ func durationOpt(opts map[string]interface{}, key string, def time.Duration) tim
 		return def
 	}
 	return d
+}
+
+// openSPIFFE connects to the SPIFFE Workload API when server.spiffe is set,
+// and waits for the first SVID. Without it, it returns nil and changes
+// nothing.
+func openSPIFFE(ctx context.Context, c *config.SPIFFEConfig, log *slog.Logger) (*server.SPIFFE, func(), error) {
+	if c == nil {
+		return nil, func() {}, nil
+	}
+	td, err := spiffeid.TrustDomainFromString(c.TrustDomain)
+	if err != nil {
+		return nil, nil, fmt.Errorf("server.spiffe.trust_domain: %w", err)
+	}
+	var opts []workloadapi.ClientOption
+	if c.Socket != "" {
+		opts = append(opts, workloadapi.WithAddr(c.Socket))
+	}
+	wctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	src, err := workloadapi.NewX509Source(wctx, workloadapi.WithClientOptions(opts...))
+	if err != nil {
+		return nil, nil, fmt.Errorf("server.spiffe: no SVID from the Workload API: %w", err)
+	}
+	if svid, err := src.GetX509SVID(); err == nil {
+		log.Info("spiffe workload identity", slog.String("spiffe_id", svid.ID.String()),
+			slog.Time("expires", svid.Certificates[0].NotAfter))
+	}
+	return &server.SPIFFE{
+		SVID: src, Bundle: src, TrustDomain: td, AllowedPeers: c.AllowedPeers, Admins: c.Admins,
+	}, func() { _ = src.Close() }, nil
 }

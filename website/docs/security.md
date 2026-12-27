@@ -109,6 +109,10 @@ callers. Set `server.grpc.reflection: false` on a shared deployment.
 - Turn on TLS or mTLS on the gRPC TCP listener and on the HTTP/JSON gateway
   (`server.http.tls`) when either crosses a host boundary. Without it, tokens
   cross the network in clear text. See [TLS and mTLS](./ops/tls.md).
+- On a platform with SPIRE, `server.spiffe` serves both over mTLS with
+  X.509-SVIDs and admits only the SPIFFE IDs you list. An SVID names the calling
+  service; data calls still need a capability token. See
+  [SPIFFE workload identity](./ops/spiffe.md).
 
 :::warning Plain HTTP across hosts
 Both listeners are plaintext by default. Do not reach either from another host

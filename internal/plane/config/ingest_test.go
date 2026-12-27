@@ -1,6 +1,7 @@
 package config
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +10,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/vibed-project/mindD/internal/testenv/spiffetest"
 )
 
 const valid = `
@@ -121,4 +124,45 @@ func TestMindd_Options(t *testing.T) {
 	m.TLS.CAFile = bad
 	_, err = m.Options()
 	assert.ErrorContains(t, err, "holds no certificate")
+}
+
+func TestMindd_SPIFFE(t *testing.T) {
+	m := Mindd{Addr: "x:1", TokenEnv: "T", TLS: TLS{SPIFFE: &SPIFFE{ServerID: "spiffe://example.org/mindd/prod"}}}
+	require.NoError(t, m.Validate())
+	_, err := m.Options()
+	assert.ErrorContains(t, err, "use Connect", "Options cannot open the Workload API")
+
+	m.TLS.SPIFFE.ServerID = "https://example.org/mindd"
+	assert.ErrorContains(t, m.Validate(), "server_id")
+	m.TLS.SPIFFE.ServerID = "spiffe://example.org/mindd/prod"
+	m.TLS.Insecure = true
+	assert.ErrorContains(t, m.Validate(), "do not apply with spiffe")
+
+	// No Workload API at the socket: Connect fails and says why.
+	m.TLS.Insecure = false
+	m.TLS.SPIFFE.Socket = "unix://" + filepath.Join(t.TempDir(), "none.sock")
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	_, _, err = m.Connect(ctx)
+	assert.ErrorContains(t, err, "no SVID from the Workload API")
+
+	// Without SPIFFE, Connect is Options with nothing to release.
+	m = Mindd{Addr: "x:1", TokenEnv: "T", TLS: TLS{Insecure: true}}
+	opts, release, err := m.Connect(context.Background())
+	require.NoError(t, err)
+	release()
+	assert.Len(t, opts, 2)
+}
+
+func TestMindd_SPIFFEConnect(t *testing.T) {
+	ca := spiffetest.NewCA(t, "example.org")
+	api := spiffetest.StartWorkloadAPI(t, ca.SVID(t, "/mindd-context/test", time.Now().Add(time.Hour)), ca.Bundle())
+	m := Mindd{Addr: "x:1", TLS: TLS{SPIFFE: &SPIFFE{Socket: api.Addr, ServerID: "spiffe://example.org/mindd/prod"}}}
+	require.NoError(t, m.validate(false))
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	opts, release, err := m.Connect(ctx)
+	require.NoError(t, err)
+	defer release()
+	assert.Len(t, opts, 1, "the SPIFFE transport; no token source")
 }

@@ -114,6 +114,13 @@ config:
     - { block: artifact, name: blobs, backend: mem-default }
     - { block: lease, name: locks, backend: mem-default }
 
+# Extra volumes and mounts for the mindd container, for example the SPIRE
+# agent's socket for server.spiffe:
+#   extraVolumes: [{ name: spire, hostPath: { path: /run/spire/agent-sockets, type: Directory } }]
+#   extraVolumeMounts: [{ name: spire, mountPath: /run/spire/agent-sockets, readOnly: true }]
+extraVolumes: []
+extraVolumeMounts: []
+
 # Extra environment variables passed to the container. Use this to inject
 # secrets (e.g. Postgres DSN, S3 credentials) via env from an external Secret.
 env: []

@@ -148,10 +148,11 @@ func cmdServe(ctx context.Context, cfgPath string, ready func(string, string)) e
 		return fmt.Errorf("observability.logging: %w", err)
 	}
 	log := logs.Logger
-	opts, err := cfg.Mindd.Options()
+	opts, release, err := cfg.Mindd.Connect(ctx)
 	if err != nil {
 		return err
 	}
+	defer release()
 	c, err := client.Dial(ctx, cfg.Mindd.Addr, opts...)
 	if err != nil {
 		return fmt.Errorf("mindd.addr: %w", err)
